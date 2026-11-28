@@ -183,7 +183,7 @@
 
   var PLAN = [
     ['Page, Coming soon, email sign-up', true],
-    ['Check-Up: 20 positions, skill radar, ranked weaknesses', false],
+    ['Check-Up: 18 positions, skill radar, ranked weaknesses (preview works, needs an easier puzzle bank)', false],
     ['Your Record (weakness tags, history)', false],
     ['Daily Training and 4-week Sprints', false],
     ['Credits and review tickets', false],
@@ -196,6 +196,7 @@
     return '<div class="imp"><div class="imp-bar"><span class="imp-pill">Staff view, visitors see Coming soon</span><button class="secondary" id="impAs">View as visitor</button></div>' +
       '<h2>Pawniac Improve: build status</h2>' +
       '<div class="imp-card"><b>Plan</b><ul>' + PLAN.map(function(p){ return '<li class="' + (p[1] ? 'imp-done' : '') + '">' + esc(p[0]) + (p[1] ? ' (done)' : '') + '</li>'; }).join('') + '</ul></div>' +
+      '<div class="imp-card"><b>Check-Up (staff preview)</b><div class="hint">Try the first piece for real. Not visible to anyone else.</div><div id="impCk"><button id="impCkGo">Start the Check-Up</button></div></div>' +
       '<div class="imp-card"><b>Email sign-ups: ' + esc(n) + '</b>' +
       (list.length ? '<ul>' + list.slice(0, 200).map(function(x){ return '<li>' + esc(x.email) + ' <span class="hint">' + esc(x.ts ? new Date(x.ts).toLocaleDateString() : '') + '</span></li>'; }).join('') + '</ul>' : '<div class="hint">Nobody yet.</div>') +
       '</div></div>';
@@ -207,6 +208,7 @@
     if(admin() && !asVisitor){
       scr.innerHTML = staffHtml();
       var b = $('impAs'); if(b) b.onclick = function(){ asVisitor = true; draw(); };
+      var ck = $('impCkGo'); if(ck) ck.onclick = function(){ if(window.ImproveCheckup) window.ImproveCheckup.mount($('impCk')); };
     }else{
       scr.innerHTML = visitorHtml(admin() ? '<button class="secondary" id="impBack" style="align-self:flex-start">Back to staff view</button>' : '');
       var bb = $('impBack'); if(bb) bb.onclick = function(){ asVisitor = false; draw(); };
