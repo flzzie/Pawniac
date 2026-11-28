@@ -1,34 +1,20 @@
-// Pawniac Improve: the Check-Up (staff preview for now).
-// Bank: js/checkup_bank.js (engine-picked). 18 positions, 3 per area, each area adapts: right = next one harder, wrong = next one easier.
-// Bank: window.PAWNIAC_CHECKUP = [{i,f,s,r,a,t}] (a = area). Falls back to the easier puzzles in the main set.
+// Pawniac Improve: Check-Up, Record and Daily Training (staff preview for now).
+// Bank: js/checkup_bank.js, window.PAWNIAC_CHECKUP = [{i,f,s,r,a,t}] (engine-picked, one clear best move each).
+// Saved at hb/lab/record/<username> (private: only you and staff can read it).
 (function(){
   'use strict';
   var AREAS = ['Tactics','Calculation','Strategy','Opening','King and defence','Endgame'];
-  var PER = 3, START = 1300, STEP = 260, LO = 700, HI = 2300;
-  var MAP = [
-    ['Opening',['opening']],
-    ['Endgame',['endgame','pawnEndgame','rookEndgame','bishopEndgame','knightEndgame','queenEndgame','promotion','underPromotion']],
-    ['King and defence',['defensiveMove','exposedKing','kingsideAttack','queensideAttack','backRankMate','castling']],
-    ['Tactics',['fork','pin','skewer','discoveredAttack','discoveredCheck','doubleCheck','hangingPiece','trappedPiece','attraction','deflection','capturingDefender','intermezzo','interference','clearance','attackingF2F7']],
-    ['Strategy',['quietMove','zugzwang','advancedPawn','advantage']],
-    ['Calculation',['sacrifice','crushing','mate']]];
+  var PER = 3, START = 1300, STEP = 260, LO = 700, HI = 2300, DAILY = 5;
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-  function areaOf(p){
-    if(p.a && AREAS.indexOf(p.a) > -1) return p.a;
-    var t = String(p.t || '').split(/[ ,]+/);
-    for(var i = 0; i < MAP.length; i++) for(var j = 0; j < MAP[i][1].length; j++) if(t.indexOf(MAP[i][1][j]) > -1) return MAP[i][0];
-    return 'Calculation';
-  }
+  function num(x, d){ x = Number(x); return isFinite(x) ? x : (d || 0); }
+  function me(){ try{ return ME && ME.username ? ME.username : null; }catch(e){ return null; } }
+  function today(){ return window.PawniacDaily ? window.PawniacDaily.dayKey(0) : new Date().toISOString().slice(0, 10); }
+  function yesterday(){ return window.PawniacDaily ? window.PawniacDaily.dayKey(-1) : new Date(Date.now() - 864e5).toISOString().slice(0, 10); }
   function bank(){
-    var src = window.PAWNIAC_CHECKUP || window.PAWNIAC_LICHESS_SET || [], out = {};
+    var src = window.PAWNIAC_CHECKUP || [], out = {};
     AREAS.forEach(function(a){ out[a] = []; });
-    src.forEach(function(p){ if(p && p.f && p.s && p.s.length) out[areaOf(p)].push(p); });
+    src.forEach(function(p){ if(p && p.f && p.s && p.s.length && out[p.a]) out[p.a].push(p); });
     return out;
-  }
-  function pick(list, target, used){
-    var best = null, bd = 1e9;
-    list.forEach(function(p){ if(used[p.i]) return; var d = Math.abs((p.r || 1500) - target) + Math.random() * 60; if(d < bd){ bd = d; best = p; } });
-    return best;
   }
   var CSS = '.ck{display:flex;flex-direction:column;gap:14px}.ck .row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}' +
     '.ckb{position:relative;width:min(100%,380px);aspect-ratio:1;border-radius:10px;overflow:hidden;border:1px solid var(--line);user-select:none;touch-action:manipulation}' +
@@ -36,86 +22,163 @@
     '.ckb .sel{box-shadow:inset 0 0 0 4px var(--accent)}.ckb .tg:after{content:"";position:absolute;inset:36%;border-radius:50%;background:rgba(0,0,0,.25)}' +
     '.ckb img{position:absolute;width:12.5%;height:12.5%;pointer-events:none}' +
     '.ck .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.ck .bar span{display:block;height:100%;background:var(--accent)}' +
-    '.ck .side{flex:1 1 220px;display:flex;flex-direction:column;gap:10px}.ck h3{margin:0}.ck .res{display:flex;flex-direction:column;gap:12px}' +
-    '.ck .rk{display:flex;flex-direction:column;gap:3px}';
+    '.ck .side{flex:1 1 220px;display:flex;flex-direction:column;gap:10px}.ck h3{margin:0}.ck .rk{display:flex;flex-direction:column;gap:3px}' +
+    '.ck .acts{display:flex;gap:8px;flex-wrap:wrap}.ck .mini{display:flex;gap:4px;align-items:flex-end;height:46px}.ck .mini i{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:3px;opacity:.85}';
   var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
-  function mount(el){
-    var B = bank(), ST = { used:{}, area:0, n:0, target:{}, hist:[], p:null, ch:null, sel:null, flip:false, mine:null };
-    AREAS.forEach(function(a){ ST.target[a] = START; }); el._ck = ST;
-    function total(){ return AREAS.length * PER; }
-    function next(){
-      // interleave areas: round-robin so the test never feels like one long topic
-      var a = AREAS[ST.n % AREAS.length], p = pick(B[a], ST.target[a], ST.used);
-      if(!p){ var rest = AREAS.filter(function(x){ return pick(B[x], ST.target[x], ST.used); }); if(!rest.length) return finish(); a = rest[0]; p = pick(B[a], ST.target[a], ST.used); }
-      ST.used[p.i] = 1; ST.p = p; ST.a = a;
-      ST.ch = new Chess(p.f); ST.sel = null; ST.flip = ST.ch.turn() === 'b'; ST.mine = (p.s[0] || '');
-      draw();
-    }
-    function sqXY(f, r){ var x = f, y = 7 - r; if(ST.flip){ x = 7 - x; y = 7 - y; } return [x * 12.5, y * 12.5]; }
-    function name(f, r){ return 'abcdefgh'[f] + (r + 1); }
-    function boardHtml(){
-      var h = '', bd = ST.ch.board(), legal = {};
-      if(ST.sel) ST.ch.moves({square:ST.sel, verbose:true}).forEach(function(m){ legal[m.to] = 1; });
+  // ---- one board, one question ---------------------------------------------------------------
+  function board(el, p, onAnswer, head){
+    var ch = new Chess(p.f), sel = null, flip = ch.turn() === 'b', mine = p.s[0] || '', done = false;
+    function xy(f, r){ var x = f, y = 7 - r; if(flip){ x = 7 - x; y = 7 - y; } return [x * 12.5, y * 12.5]; }
+    function draw(){
+      var h = '', bd = ch.board(), legal = {};
+      if(sel) ch.moves({square:sel, verbose:true}).forEach(function(m){ legal[m.to] = 1; });
       for(var r = 0; r < 8; r++) for(var f = 0; f < 8; f++){
-        var xy = sqXY(f, r), n = name(f, r);
-        h += '<div class="sq ' + ((f + r) % 2 ? 'l' : 'd') + (ST.sel === n ? ' sel' : '') + (legal[n] ? ' tg' : '') + '" data-sq="' + n + '" style="left:' + xy[0] + '%;top:' + xy[1] + '%"></div>';
+        var q = xy(f, r), n = 'abcdefgh'[f] + (r + 1);
+        h += '<div class="sq ' + ((f + r) % 2 ? 'l' : 'd') + (sel === n ? ' sel' : '') + (legal[n] ? ' tg' : '') + '" data-sq="' + n + '" style="left:' + q[0] + '%;top:' + q[1] + '%"></div>';
       }
       for(var y = 0; y < 8; y++) for(var x = 0; x < 8; x++){
-        var pc = bd[y][x]; if(!pc) continue;
-        var xy2 = sqXY(x, 7 - y);
-        h += '<img src="/images/' + pc.color + pc.type.toUpperCase() + '.svg" alt="" style="left:' + xy2[0] + '%;top:' + xy2[1] + '%">';
+        var pc = bd[y][x]; if(!pc) continue; var q2 = xy(x, 7 - y);
+        h += '<img src="/images/' + pc.color + pc.type.toUpperCase() + '.svg" alt="" style="left:' + q2[0] + '%;top:' + q2[1] + '%">';
       }
-      return '<div class="ckb" id="ckb">' + h + '</div>';
-    }
-    function draw(){
-      var side = ST.ch.turn() === 'w' ? 'White' : 'Black';
-      el.innerHTML = '<div class="ck"><div class="row">' + boardHtml() + '<div class="side">' +
-        '<div class="hint">Question ' + (ST.n + 1) + ' of ' + total() + '</div><div class="bar"><span style="width:' + Math.round(ST.n / total() * 100) + '%"></span></div>' +
-        '<h3>' + side + ' to move</h3><p class="hint" style="margin:0">Find the best move. Click a piece, then where it goes. No hints, no going back.</p>' +
+      el.innerHTML = '<div class="ck"><div class="row"><div class="ckb" id="ckb">' + h + '</div><div class="side">' + head(ch.turn() === 'w' ? 'White' : 'Black') +
         '<button class="secondary" id="ckSkip">Not sure, skip</button></div></div></div>';
-      document.getElementById('ckb').onclick = onClick;
-      document.getElementById('ckSkip').onclick = function(){ answer(false); };
+      document.getElementById('ckb').onclick = click;
+      document.getElementById('ckSkip').onclick = function(){ fin(false); };
     }
-    function onClick(e){
-      var t = e.target.closest('.sq'); if(!t) return; var n = t.getAttribute('data-sq'), pc = ST.ch.get(n);
-      if(ST.sel && ST.sel !== n){
-        var mv = ST.ch.moves({square:ST.sel, verbose:true}).filter(function(m){ return m.to === n; })[0];
+    function fin(ok){ if(done) return; done = true; onAnswer(ok); }
+    function click(e){
+      var t = e.target.closest('.sq'); if(!t || done) return; var n = t.getAttribute('data-sq'), pc = ch.get(n);
+      if(sel && sel !== n){
+        var mv = ch.moves({square:sel, verbose:true}).filter(function(m){ return m.to === n; })[0];
         if(mv){
-          var uci = mv.from + mv.to + (mv.promotion || ''), ok = uci === ST.mine || (ST.mine.length === 4 && uci.slice(0, 4) === ST.mine);
-          if(!ok){ var c = new Chess(ST.p.f); c.move(mv); ok = c.in_checkmate(); }
-          return answer(ok);
+          var uci = mv.from + mv.to + (mv.promotion || ''), ok = uci === mine || (mine.length === 4 && uci.slice(0, 4) === mine);
+          if(!ok){ var c = new Chess(p.f); c.move(mv); ok = c.in_checkmate(); }
+          return fin(ok);
         }
       }
-      ST.sel = (pc && pc.color === ST.ch.turn()) ? n : null; draw();
+      sel = (pc && pc.color === ch.turn()) ? n : null; draw();
     }
-    function answer(ok){
-      var a = ST.a; ST.hist.push({i:ST.p.i, a:a, ok:ok, r:ST.p.r || 1500, t:ST.p.t || ''});
-      ST.target[a] = Math.max(LO, Math.min(HI, ST.target[a] + (ok ? STEP : -STEP)));
-      ST.n++; if(ST.n >= total()) finish(); else next();
+    el._ck = { mine: mine };
+    draw();
+  }
+
+  function radar(v){
+    var cx = 130, cy = 120, R = 90, n = AREAS.length, g = '', l = '', pts = [];
+    function P(i, k){ var a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + R * k * Math.cos(a), cy + R * k * Math.sin(a)]; }
+    [.33, .66, 1].forEach(function(k){ g += '<polygon points="' + AREAS.map(function(_, i){ return P(i, k).map(function(q){ return q.toFixed(0); }).join(','); }).join(' ') + '" fill="none" stroke="var(--line)"/>'; });
+    AREAS.forEach(function(a, i){ var e = P(i, 1.18), an = e[0] < cx - 4 ? 'end' : e[0] > cx + 4 ? 'start' : 'middle'; l += '<text x="' + e[0].toFixed(0) + '" y="' + e[1].toFixed(0) + '" text-anchor="' + an + '" dominant-baseline="middle" font-size="11" fill="var(--muted)">' + esc(a) + '</text>'; pts.push(P(i, v[i]).join(',')); });
+    return '<svg viewBox="0 0 260 240" style="width:min(100%,320px)" role="img" aria-label="Skill radar">' + g + '<polygon points="' + pts.join(' ') + '" fill="rgba(31,111,92,.25)" stroke="var(--accent)" stroke-width="2"/>' + l + '</svg>';
+  }
+  function norm(est){ return AREAS.map(function(a){ return Math.max(.12, Math.min(1, (num(est[a], START) - LO) / (HI - LO))); }); }
+  function ranked(est){ var v = norm(est); return AREAS.map(function(a, i){ return {a:a, v:v[i], e:num(est[a], START)}; }).sort(function(x, y){ return x.v - y.v; }); }
+
+  // ---- Check-Up ------------------------------------------------------------------------------
+  function checkup(el, done){
+    var B = bank(), used = {}, target = {}, hist = [], n = 0, total = AREAS.length * PER;
+    AREAS.forEach(function(a){ target[a] = START; });
+    if(!AREAS.every(function(a){ return B[a].length >= PER; })){ el.innerHTML = '<p class="hint">The position bank is missing or too small.</p>'; return; }
+    function pick(a){
+      var best = null, bd = 1e9;
+      B[a].forEach(function(p){ if(used[p.i]) return; var d = Math.abs(p.r - target[a]) + Math.random() * 60; if(d < bd){ bd = d; best = p; } });
+      return best;
+    }
+    function next(){
+      if(n >= total) return finish();
+      var a = AREAS[n % AREAS.length], p = pick(a); if(!p){ n++; return next(); }
+      used[p.i] = 1;
+      board(el, p, function(ok){
+        hist.push({i:p.i, a:a, ok:ok, t:p.t || ''});
+        target[a] = Math.max(LO, Math.min(HI, target[a] + (ok ? STEP : -STEP)));
+        n++; next();
+      }, function(side){
+        return '<div class="hint">Question ' + (n + 1) + ' of ' + total + '</div><div class="bar"><span style="width:' + Math.round(n / total * 100) + '%"></span></div>' +
+          '<h3>' + side + ' to move</h3><p class="hint" style="margin:0">Find the best move. Click a piece, then where it goes. No hints, no going back.</p>';
+      });
     }
     function finish(){
-      var est = {}, cnt = {};
-      AREAS.forEach(function(a){ est[a] = ST.target[a]; cnt[a] = ST.hist.filter(function(h){ return h.a === a; }).length; });
-      var norm = AREAS.map(function(a){ return Math.max(.12, Math.min(1, (est[a] - LO) / (HI - LO))); });
-      var rank = AREAS.map(function(a, i){ return {a:a, v:norm[i]}; }).sort(function(x, y){ return x.v - y.v; });
-      var rec = {ts:Date.now(), est:est, miss:ST.hist.filter(function(h){ return !h.ok; }).map(function(h){ return {i:h.i, a:h.a, t:h.t}; })};
-      try{ localStorage.setItem('pawniac_checkup_preview', JSON.stringify(rec)); }catch(e){}
-      el.innerHTML = '<div class="ck res"><h3>Your Check-Up</h3><div class="row"><div>' + radar(norm) + '</div><div class="side"><b>Ranked, weakest first</b>' +
-        rank.map(function(x, i){ return '<div class="rk"><div class="hint" style="margin:0">' + (i + 1) + '. ' + esc(x.a) + ' <span class="muted">(about ' + Math.round(est[x.a] / 50) * 50 + ')</span></div><div class="bar"><span style="width:' + Math.round(x.v * 100) + '%"></span></div></div>'; }).join('') +
-        '<p class="hint"><b>Focus first on ' + esc(rank[0].a.toLowerCase()) + '.</b></p></div></div><button class="secondary" id="ckAgain">Take it again</button></div>';
-      document.getElementById('ckAgain').onclick = function(){ mount(el); };
+      var est = {}; AREAS.forEach(function(a){ est[a] = Math.round(target[a] / 10) * 10; });
+      done({ est: est, miss: hist.filter(function(h){ return !h.ok; }).map(function(h){ return {i:h.i, a:h.a}; }).slice(0, 40) });
     }
-    function radar(v){
-      var cx = 130, cy = 120, R = 90, n = AREAS.length, g = '', l = '', pts = [];
-      function P(i, k){ var a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + R * k * Math.cos(a), cy + R * k * Math.sin(a)]; }
-      [.33, .66, 1].forEach(function(k){ g += '<polygon points="' + AREAS.map(function(_, i){ return P(i, k).map(function(q){ return q.toFixed(0); }).join(','); }).join(' ') + '" fill="none" stroke="var(--line)"/>'; });
-      AREAS.forEach(function(a, i){ var e = P(i, 1.18), an = e[0] < cx - 4 ? 'end' : e[0] > cx + 4 ? 'start' : 'middle'; l += '<text x="' + e[0].toFixed(0) + '" y="' + e[1].toFixed(0) + '" text-anchor="' + an + '" dominant-baseline="middle" font-size="11" fill="var(--muted)">' + esc(a) + '</text>'; pts.push(P(i, v[i]).join(',')); });
-      return '<svg viewBox="0 0 260 240" style="width:min(100%,320px)" role="img" aria-label="Skill radar">' + g + '<polygon points="' + pts.join(' ') + '" fill="rgba(31,111,92,.25)" stroke="var(--accent)" stroke-width="2"/>' + l + '</svg>';
-    }
-    var enough = AREAS.every(function(a){ return B[a].length >= PER; });
-    if(!enough){ el.innerHTML = '<p class="hint">Not enough positions in the bank for every area yet (' + AREAS.map(function(a){ return esc(a) + ' ' + B[a].length; }).join(', ') + ').</p>'; return; }
     next();
   }
-  window.ImproveCheckup = { mount: mount, areaOf: areaOf, bank: bank };
+
+  // ---- Daily Training (5 positions on the focus area) ----------------------------------------
+  function training(el, rec, done){
+    var B = bank(), area = (rec.sprint && rec.sprint.area) || ranked(rec.est)[0].a, est = num(rec.est && rec.est[area], START);
+    var missIds = {}; (rec.miss || []).forEach(function(m){ if(m && m.a === area) missIds[m.i] = 1; });
+    var pool = B[area].filter(function(p){ return Math.abs(p.r - est) <= 350; });
+    if(pool.length < DAILY) pool = B[area].slice().sort(function(a, b){ return Math.abs(a.r - est) - Math.abs(b.r - est); }).slice(0, 12);
+    var set = [], redo = pool.filter(function(p){ return missIds[p.i]; });
+    if(redo.length) set.push(redo[Math.floor(Math.random() * redo.length)]);
+    pool.slice().sort(function(){ return Math.random() - .5; }).forEach(function(p){ if(set.length < DAILY && set.indexOf(p) < 0) set.push(p); });
+    var n = 0, good = 0, fails = [];
+    function next(){
+      if(n >= set.length) return done({ area: area, good: good, total: set.length, fails: fails });
+      var p = set[n];
+      board(el, p, function(ok){ if(ok) good++; else fails.push(p.i); n++; next(); }, function(side){
+        return '<div class="hint">Training: ' + esc(area) + ', ' + (n + 1) + ' of ' + set.length + '</div><div class="bar"><span style="width:' + Math.round(n / set.length * 100) + '%"></span></div>' +
+          '<h3>' + side + ' to move</h3><p class="hint" style="margin:0">One focus, five positions, about five minutes.</p>';
+      });
+    }
+    if(!set.length){ el.innerHTML = '<p class="hint">Nothing to train in this area yet.</p>'; return; }
+    next();
+  }
+
+  // ---- Record: load, show, save --------------------------------------------------------------
+  async function load(){ var u = me(); if(!u) return null; try{ return (await db.ref('hb/lab/record/' + u).once('value')).val(); }catch(e){ console.error(e); return null; } }
+  function clean(rec){ rec = rec || {}; rec.est = rec.est || {}; rec.miss = Array.isArray(rec.miss) ? rec.miss : []; return rec; }
+  async function save(patch){ var u = me(); if(!u) return; await db.ref('hb/lab/record/' + u).update(patch); }
+
+  function view(el, rec){
+    rec = clean(rec);
+    var r = ranked(rec.est), f = r[0], tr = rec.train || {}, t = today();
+    var live = (tr.last === t || tr.last === yesterday()) ? num(tr.n) : 0, did = tr.last === t;
+    var hist = rec.hist || {}, days = Object.keys(hist).sort().slice(-14);
+    var sp = rec.sprint || {}, dayNo = Math.min(28, num(sp.days) + 0);
+    el.innerHTML = '<div class="ck"><h3>Your Record</h3><div class="row"><div>' + radar(norm(rec.est)) + '</div><div class="side"><b>Ranked, weakest first</b>' +
+      r.map(function(x, i){ return '<div class="rk"><div class="hint" style="margin:0">' + (i + 1) + '. ' + esc(x.a) + ' <span class="muted">(about ' + (Math.round(x.e / 50) * 50) + ')</span></div><div class="bar"><span style="width:' + Math.round(x.v * 100) + '%"></span></div></div>'; }).join('') +
+      '</div></div>' +
+      '<div class="card2" style="border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px"><b>Sprint: ' + esc(sp.area || f.a) + '</b>' +
+      '<div class="hint" style="margin:0">Day ' + dayNo + ' of 28. Training streak: ' + live + (live === 1 ? ' day' : ' days') + '.</div><div class="bar"><span style="width:' + Math.round(dayNo / 28 * 100) + '%"></span></div>' +
+      (days.length ? '<div class="mini" title="Last training days">' + days.map(function(d){ var h = hist[d] || {}; return '<i style="height:' + Math.max(8, Math.round(num(h.c) / Math.max(1, num(h.t)) * 100)) + '%"></i>'; }).join('') + '</div>' : '') +
+      '<div class="acts"><button id="lbTrain"' + (did ? ' disabled' : '') + '>' + (did ? 'Done for today' : 'Start today\'s training') + '</button><button class="secondary" id="lbRe">Retake the Check-Up</button></div></div></div>';
+    document.getElementById('lbRe').onclick = function(){ run(el, null); };
+    document.getElementById('lbTrain').onclick = function(){ train(el, rec); };
+  }
+  function train(el, rec){
+    training(el, rec, async function(res){
+      var t = today(), tr = rec.train || {}, n = tr.last === yesterday() ? num(tr.n) + 1 : (tr.last === t ? num(tr.n) : 1);
+      var est = Object.assign({}, rec.est), a = res.area;
+      est[a] = Math.max(LO, Math.min(HI, num(est[a], START) + (res.good >= 4 ? 25 : res.good <= 1 ? -25 : 0)));
+      var sp = Object.assign({}, rec.sprint || {area: a, start: t, days: 0}); if(tr.last !== t) sp.days = Math.min(28, num(sp.days) + 1);
+      var patch = { est: est, sprint: sp, train: { last: t, n: n, best: Math.max(num(tr.best), n) } };
+      patch['hist/' + t] = { c: res.good, t: res.total, a: a };
+      try{ await save(patch); }catch(e){ console.error(e); }
+      try{ if(window.PawniacStreak) window.PawniacStreak.touch(); }catch(e){}
+      var fresh = (await load()) || rec;
+      el.innerHTML = '<div class="ck"><h3>Training done</h3><p>' + res.good + ' of ' + res.total + ' correct in ' + esc(a) + '. Streak ' + n + (n === 1 ? ' day' : ' days') + '.</p><div class="acts"><button id="lbBack">Back to my Record</button></div></div>';
+      document.getElementById('lbBack').onclick = function(){ view(el, fresh); };
+    });
+  }
+  function run(el, rec){
+    checkup(el, async function(res){
+      var u = me(), r = rec || {}, w = ranked(res.est)[0].a;
+      var patch = { est: res.est, ts: firebase.database.ServerValue.TIMESTAMP, n: num(r.n) + 1, miss: res.miss, sprint: { area: w, start: today(), days: 0 } };
+      try{ await save(patch); }catch(e){ console.error(e); }
+      var fresh = (await load()) || { est: res.est, miss: res.miss, sprint: patch.sprint };
+      view(el, fresh);
+    });
+  }
+  async function mount(el){
+    if(!me()){ el.innerHTML = '<p class="hint">Log in first.</p>'; return; }
+    el.innerHTML = '<p class="hint">Loading your Record...</p>';
+    var rec = await load();
+    if(rec && rec.est && Object.keys(rec.est).length) view(el, rec);
+    else {
+      el.innerHTML = '<div class="ck"><p>A short test (18 positions, about 10 minutes) finds where you lose points. Your Record is private to you.</p><div class="acts"><button id="lbGo">Start the Check-Up</button></div></div>';
+      document.getElementById('lbGo').onclick = function(){ run(el, null); };
+    }
+  }
+  window.ImproveLab = { mount: mount };
 })();
