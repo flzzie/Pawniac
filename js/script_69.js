@@ -1,5 +1,5 @@
 // Pawniac Improve: the Check-Up (staff preview for now).
-// 18 positions, 3 per area, each area adapts: right = next one harder, wrong = next one easier.
+// Bank: js/checkup_bank.js (engine-picked). 18 positions, 3 per area, each area adapts: right = next one harder, wrong = next one easier.
 // Bank: window.PAWNIAC_CHECKUP = [{i,f,s,r,a,t}] (a = area). Falls back to the easier puzzles in the main set.
 (function(){
   'use strict';
@@ -42,7 +42,7 @@
 
   function mount(el){
     var B = bank(), ST = { used:{}, area:0, n:0, target:{}, hist:[], p:null, ch:null, sel:null, flip:false, mine:null };
-    AREAS.forEach(function(a){ ST.target[a] = START; });
+    AREAS.forEach(function(a){ ST.target[a] = START; }); el._ck = ST;
     function total(){ return AREAS.length * PER; }
     function next(){
       // interleave areas: round-robin so the test never feels like one long topic
