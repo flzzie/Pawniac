@@ -56,6 +56,11 @@
   '#improvePublic,#screen-improve{background-image:conic-gradient(rgba(0,0,0,.035) 25%,transparent 0 50%,rgba(0,0,0,.035) 0 75%,transparent 0);background-size:84px 84px}' +
   '[data-theme=dark] #improvePublic,[data-theme=dark] #screen-improve{background-image:conic-gradient(rgba(255,255,255,.03) 25%,transparent 0 50%,rgba(255,255,255,.03) 0 75%,transparent 0)}' +
   '@media(prefers-reduced-motion:reduce){.ibd .g,.ibd .ikn,.ibgp img{animation:none}.ibd .g{opacity:.5}}' +
+  '.stf-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;margin:14px 0 18px;padding:26px 28px;border-radius:20px;border:1px solid var(--line);background:radial-gradient(700px 300px at 90% -20%,var(--soft),transparent 60%),var(--card)}' +
+  '.stf-hero h2{font-size:clamp(30px,5vw,46px);letter-spacing:-1.2px;margin:2px 0 4px}.stf-hero .kick{color:var(--gold);font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}' +
+  '.stf-prog{min-width:200px}.stf-n{font-size:15px;color:var(--muted)}.stf-n b{font-size:34px;color:var(--accent);letter-spacing:-1px}.stf-bar{height:8px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:6px}.stf-bar span{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--gold))}' +
+  '.stf-app{margin-bottom:18px}.stf-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:18px}@media(max-width:560px){.stf-hero{padding:20px}}' +
+  '.stf .imp-card{background:var(--card);border-radius:16px}' +
   '#screen-improve,#improvePublic{--card:#fffdf8;--soft:#e4efe9;--gold:#b98a2e}' +
   '[data-theme=dark] #screen-improve,[data-theme=dark] #improvePublic{--card:#23211d;--soft:#1f3a31;--gold:#e0b45a}' +
   '.imp.wide{max-width:1040px;gap:0;padding:0 0 56px}' +
@@ -183,23 +188,24 @@
 
   var PLAN = [
     ['Page, Coming soon, email sign-up', true],
-    ['Check-Up: 18 positions, skill radar, ranked weaknesses (preview works, needs an easier puzzle bank)', false],
-    ['Your Record (weakness tags, history)', false],
-    ['Daily Training and 4-week Sprints', false],
-    ['Credits and review tickets', false],
-    ['Volunteer Academy and queue', false],
-    ['Training Partners (matching, session plan)', false],
-    ['Organizer dashboard and quarterly report', false]];
+    ['Check-Up: 18 positions, skill radar, ranked weaknesses (staff preview)', false],
+    ['Your Record (saved result, radar, history) (staff preview)', false],
+    ['Daily Training and 4-week Sprints (staff preview)', false],
+    ['Credits and review tickets (staff preview)', false],
+    ['Volunteers, approval, queue and written answers (staff preview)', false],
+    ['Training Partners (matching, session plan) (staff preview)', false],
+    ['Organizer dashboard (staff preview); quarterly report not yet', false]];
   function staffHtml(){
     var n = signups ? Object.keys(signups).length : '...';
     var list = signups ? Object.keys(signups).map(function(k){ return signups[k]; }).sort(function(a, b){ return (b.ts || 0) - (a.ts || 0); }) : [];
-    return '<div class="imp"><div class="imp-bar"><span class="imp-pill">Staff view, visitors see Coming soon</span><button class="secondary" id="impAs">View as visitor</button></div>' +
-      '<h2>Pawniac Improve: build status</h2>' +
-      '<div class="imp-card"><b>Plan</b><ul>' + PLAN.map(function(p){ return '<li class="' + (p[1] ? 'imp-done' : '') + '">' + esc(p[0]) + (p[1] ? ' (done)' : '') + '</li>'; }).join('') + '</ul></div>' +
-      '<div class="imp-card"><b>Check-Up (staff preview)</b><div class="hint">Try the first piece for real. Not visible to anyone else.</div><div id="impCk"><button id="impCkGo">Start the Check-Up</button></div></div>' +
+    var done = PLAN.filter(function(p){ return p[1]; }).length, built = PLAN.filter(function(p){ return /staff preview/.test(p[0]); }).length;
+    return '<div class="imp wide stf"><div class="imp-bar"><span class="imp-pill">Staff view</span><button class="secondary" id="impAs">View as visitor</button></div>' +
+      '<div class="stf-hero"><div><div class="kick">Pawniac</div><h2>Improve</h2><p class="sub">Visitors see Coming soon. You see everything that is built so far.</p></div>' +
+      '<div class="stf-prog"><div class="stf-n"><b>' + (done + built) + '</b> of ' + PLAN.length + '</div><div class="hint" style="margin:0">parts built</div><div class="stf-bar"><span style="width:' + Math.round((done + built) / PLAN.length * 100) + '%"></span></div></div></div>' +
+      '<div id="impLab" class="stf-app"></div>' +
+      '<div class="stf-two"><div class="imp-card"><b>Build plan</b><ul>' + PLAN.map(function(p){ var d = p[1] || /staff preview/.test(p[0]); return '<li class="' + (d ? 'imp-done' : '') + '">' + esc(p[0].replace(/ \(staff preview\)/, '')) + (d ? '' : ' <span class="hint">(next)</span>') + '</li>'; }).join('') + '</ul></div>' +
       '<div class="imp-card"><b>Email sign-ups: ' + esc(n) + '</b>' +
-      (list.length ? '<ul>' + list.slice(0, 200).map(function(x){ return '<li>' + esc(x.email) + ' <span class="hint">' + esc(x.ts ? new Date(x.ts).toLocaleDateString() : '') + '</span></li>'; }).join('') + '</ul>' : '<div class="hint">Nobody yet.</div>') +
-      '</div></div>';
+      (list.length ? '<ul>' + list.slice(0, 200).map(function(x){ return '<li>' + esc(x.email) + ' <span class="hint">' + esc(x.ts ? new Date(x.ts).toLocaleDateString() : '') + '</span></li>'; }).join('') + '</ul>' : '<div class="hint">Nobody yet.</div>') + '</div></div></div>';
   }
   async function loadSignups(){
     try{ signups = (await db.ref('hb/notify').once('value')).val() || {}; }catch(e){ signups = {}; }
@@ -208,7 +214,7 @@
     if(admin() && !asVisitor){
       scr.innerHTML = staffHtml();
       var b = $('impAs'); if(b) b.onclick = function(){ asVisitor = true; draw(); };
-      var ck = $('impCkGo'); if(ck) ck.onclick = function(){ if(window.ImproveCheckup) window.ImproveCheckup.mount($('impCk')); };
+      var lab = $('impLab'); if(lab && window.ImproveHub) window.ImproveHub.mount(lab);
     }else{
       scr.innerHTML = visitorHtml(admin() ? '<button class="secondary" id="impBack" style="align-self:flex-start">Back to staff view</button>' : '');
       var bb = $('impBack'); if(bb) bb.onclick = function(){ asVisitor = false; draw(); };
