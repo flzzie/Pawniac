@@ -130,6 +130,19 @@
     next();
   }
 
+  // ---- Sprint retest (after 28 days): six adaptive positions in the sprint area, then compare ----
+  function retest(el, rec, done){
+    var B = bank(), area = rec.sprint.area, list = B[area], used = {}, target = num(rec.sprint.startEst, num(rec.est[area], START)), n = 0, TOT = 6, hist = [];
+    function pick(){ var best = null, bd = 1e9; list.forEach(function(p){ if(used[p.i]) return; var d = Math.abs(p.r - target) + Math.random() * 60; if(d < bd){ bd = d; best = p; } }); return best; }
+    function next(){
+      if(n >= TOT) return done({ area: area, est: Math.round(target / 10) * 10 });
+      var p = pick(); if(!p) return done({ area: area, est: Math.round(target / 10) * 10 }); used[p.i] = 1;
+      board(el, p, function(ok){ target = Math.max(LO, Math.min(HI, target + (ok ? STEP / 1.5 : -STEP / 1.5))); n++; next(); }, function(side){
+        return '<div class="hint">Sprint retest: ' + esc(area) + ', ' + (n + 1) + ' of ' + TOT + '</div><div class="bar"><span style="width:' + Math.round(n / TOT * 100) + '%"></span></div><h3>' + side + ' to move</h3><p class="hint" style="margin:0">Same kind of positions as your Check-Up. Do your best.</p>';
+      });
+    }
+    next();
+  }
   // ---- Record: load, show, save --------------------------------------------------------------
   async function load(){ var u = me(); if(!u) return null; try{ return (await db.ref('hb/lab/record/' + u).once('value')).val(); }catch(e){ console.error(e); return null; } }
   function clean(rec){ rec = rec || {}; rec.est = rec.est || {}; rec.miss = Array.isArray(rec.miss) ? rec.miss : []; return rec; }
@@ -154,9 +167,10 @@
       r.map(function(x, i){ return '<div class="rk"><div class="rk-h"><span>' + (i + 1) + '. ' + esc(x.a) + '</span><span class="muted">' + (Math.round(x.e / 50) * 50) + '</span></div><div class="bar"><span style="width:' + Math.round(x.v * 100) + '%;opacity:' + (i === 0 ? 1 : .55) + '"></span></div></div>'; }).join('') + '</div></div></div>' +
       '<div class="lab-grid">' +
       '<div class="lab-card"><div class="kick">Sprint, 4 weeks</div><div class="lab-sprint">' + ring(dayNo, 28) + '<div><b style="font-size:18px">' + esc(area) + '</b><div class="lab-streak">' + FLAME + '<b>' + live + '</b><span>day' + (live === 1 ? '' : 's') + ' in a row</span></div></div></div>' +
-      '<div class="acts"><button id="lbTrain"' + (did ? ' disabled' : '') + '>' + (did ? 'Done for today' : 'Start today\'s training') + '</button><button class="secondary" id="lbRe">Retake the Check-Up</button></div></div>' +
+      '<div class="acts">' + (dayNo >= 28 ? '<button id="lbRetest">Retest this Sprint</button>' : '') + '<button' + (dayNo >= 28 ? ' class="secondary"' : '') + ' id="lbTrain"' + (did ? ' disabled' : '') + '>' + (did ? 'Done for today' : 'Start today\'s training') + '</button><button class="secondary" id="lbRe">Retake the Check-Up</button></div></div>' +
       '<div class="lab-card"><div class="kick">Last training days</div>' + (days.length ? '<div class="mini" title="Last training days">' + days.map(function(d){ var h = hist[d] || {}; return '<i style="height:' + Math.max(10, Math.round(num(h.c) / Math.max(1, num(h.t)) * 100)) + '%" title="' + esc(d) + ': ' + num(h.c) + ' of ' + num(h.t) + '"></i>'; }).join('') + '</div><div class="hint" style="margin:0">Taller bars mean more positions right.</div>' : '<div class="hint" style="margin:6px 0 0">Your first training day will show here.</div>') + '</div></div></div>';
     var _lbRe = el.querySelector('#lbRe'); if(_lbRe) _lbRe.onclick = function(){ run(el, null); };
+    var _lbRt = el.querySelector('#lbRetest'); if(_lbRt) _lbRt.onclick = function(){ runRetest(el, rec); };
     var _lbTrain = el.querySelector('#lbTrain'); if(_lbTrain) _lbTrain.onclick = function(){ train(el, rec); };
   }
   function train(el, rec){
@@ -175,10 +189,26 @@
       var _lbBack = el.querySelector('#lbBack'); if(_lbBack) _lbBack.onclick = function(){ view(el, fresh); };
     });
   }
+  function runRetest(el, rec){
+    retest(el, rec, async function(res){
+      var a = res.area, before = num(rec.sprint.startEst, num(rec.est[a], START)), t = today(), after = Math.max(before - 400, Math.min(before + 400, res.est));  // a retest can move you at most 400 points either way
+      var est = Object.assign({}, rec.est); est[a] = after;
+      var nxt = ranked(est).filter(function(x){ return x.a !== a; })[0].a;
+      var patch = { est: est, sprint: { area: nxt, start: t, days: 0, startEst: num(est[nxt], START) } };
+      patch['sprints/' + Date.now().toString(36)] = { area: a, from: before, to: after, ts: firebase.database.ServerValue.TIMESTAMP };
+      try{ await save(patch); if(window.ImproveCredits) await window.ImproveCredits.add(5); }catch(e){ console.error(e); }
+      var d = after - before, fresh = (await load()) || rec;
+      el.innerHTML = '<div class="ck"><div class="lab-card" style="align-items:center;text-align:center;gap:8px"><div class="kick">Sprint finished: ' + esc(a) + '</div>' +
+        '<div style="font-size:42px;font-weight:800;letter-spacing:-1px">' + before + ' <span class="muted">to</span> <span style="color:var(--accent)">' + after + '</span></div>' +
+        '<p style="margin:0">' + (d > 0 ? 'Up about ' + d + ' points in four weeks.' : d < 0 ? 'Down about ' + (-d) + ' points. That happens, and the next Sprint is a fresh start.' : 'About the same. The next Sprint will push further.') + '</p>' +
+        '<p class="hint" style="margin:0">+5 credits. Next Sprint: ' + esc(nxt) + '.</p><div class="acts"><button id="lbBack">See my Record</button></div></div></div>';
+      var _b = el.querySelector('#lbBack'); if(_b) _b.onclick = function(){ view(el, fresh); };
+    });
+  }
   function run(el, rec){
     checkup(el, async function(res){
       var u = me(), r = rec || {}, w = ranked(res.est)[0].a;
-      var patch = { est: res.est, ts: firebase.database.ServerValue.TIMESTAMP, n: num(r.n) + 1, miss: res.miss, sprint: { area: w, start: today(), days: 0 } };
+      var patch = { est: res.est, ts: firebase.database.ServerValue.TIMESTAMP, n: num(r.n) + 1, miss: res.miss, sprint: { area: w, start: today(), days: 0, startEst: res.est[w] } };
       try{ await save(patch); if(window.ImproveCredits && !num(r.n)) await window.ImproveCredits.add(5); }catch(e){ console.error(e); }
       var fresh = (await load()) || { est: res.est, miss: res.miss, sprint: patch.sprint };
       view(el, fresh);

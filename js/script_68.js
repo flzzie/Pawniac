@@ -193,7 +193,7 @@
     ['Daily Training and 4-week Sprints (staff preview)', false],
     ['Credits and review tickets (staff preview)', false],
     ['Volunteers, approval, queue and written answers (staff preview)', false],
-    ['Training Partners (matching, session plan)', false],
+    ['Training Partners (matching, session plan) (staff preview)', false],
     ['Organizer dashboard (staff preview); quarterly report not yet', false]];
   function staffHtml(){
     var n = signups ? Object.keys(signups).length : '...';
