@@ -43,8 +43,8 @@
       }
       el.innerHTML = '<div class="ck"><div class="row"><div class="ckb" id="ckb">' + h + '</div><div class="side">' + head(ch.turn() === 'w' ? 'White' : 'Black') +
         '<button class="secondary" id="ckSkip">Not sure, skip</button></div></div></div>';
-      document.getElementById('ckb').onclick = click;
-      document.getElementById('ckSkip').onclick = function(){ fin(false); };
+      var _ckb = el.querySelector('#ckb'); if(_ckb) _ckb.onclick = click;
+      var _ckSkip = el.querySelector('#ckSkip'); if(_ckSkip) _ckSkip.onclick = function(){ fin(false); };
     }
     function fin(ok){ if(done) return; done = true; onAnswer(ok); }
     function click(e){
@@ -143,8 +143,8 @@
       '<div class="hint" style="margin:0">Day ' + dayNo + ' of 28. Training streak: ' + live + (live === 1 ? ' day' : ' days') + '.</div><div class="bar"><span style="width:' + Math.round(dayNo / 28 * 100) + '%"></span></div>' +
       (days.length ? '<div class="mini" title="Last training days">' + days.map(function(d){ var h = hist[d] || {}; return '<i style="height:' + Math.max(8, Math.round(num(h.c) / Math.max(1, num(h.t)) * 100)) + '%"></i>'; }).join('') + '</div>' : '') +
       '<div class="acts"><button id="lbTrain"' + (did ? ' disabled' : '') + '>' + (did ? 'Done for today' : 'Start today\'s training') + '</button><button class="secondary" id="lbRe">Retake the Check-Up</button></div></div></div>';
-    document.getElementById('lbRe').onclick = function(){ run(el, null); };
-    document.getElementById('lbTrain').onclick = function(){ train(el, rec); };
+    var _lbRe = el.querySelector('#lbRe'); if(_lbRe) _lbRe.onclick = function(){ run(el, null); };
+    var _lbTrain = el.querySelector('#lbTrain'); if(_lbTrain) _lbTrain.onclick = function(){ train(el, rec); };
   }
   function train(el, rec){
     training(el, rec, async function(res){
@@ -156,16 +156,17 @@
       patch['hist/' + t] = { c: res.good, t: res.total, a: a };
       try{ await save(patch); }catch(e){ console.error(e); }
       try{ if(window.PawniacStreak) window.PawniacStreak.touch(); }catch(e){}
+      try{ if(window.ImproveCredits && tr.last !== t) await window.ImproveCredits.add(1); }catch(e){}
       var fresh = (await load()) || rec;
       el.innerHTML = '<div class="ck"><h3>Training done</h3><p>' + res.good + ' of ' + res.total + ' correct in ' + esc(a) + '. Streak ' + n + (n === 1 ? ' day' : ' days') + '.</p><div class="acts"><button id="lbBack">Back to my Record</button></div></div>';
-      document.getElementById('lbBack').onclick = function(){ view(el, fresh); };
+      var _lbBack = el.querySelector('#lbBack'); if(_lbBack) _lbBack.onclick = function(){ view(el, fresh); };
     });
   }
   function run(el, rec){
     checkup(el, async function(res){
       var u = me(), r = rec || {}, w = ranked(res.est)[0].a;
       var patch = { est: res.est, ts: firebase.database.ServerValue.TIMESTAMP, n: num(r.n) + 1, miss: res.miss, sprint: { area: w, start: today(), days: 0 } };
-      try{ await save(patch); }catch(e){ console.error(e); }
+      try{ await save(patch); if(window.ImproveCredits && !num(r.n)) await window.ImproveCredits.add(5); }catch(e){ console.error(e); }
       var fresh = (await load()) || { est: res.est, miss: res.miss, sprint: patch.sprint };
       view(el, fresh);
     });
@@ -174,10 +175,11 @@
     if(!me()){ el.innerHTML = '<p class="hint">Log in first.</p>'; return; }
     el.innerHTML = '<p class="hint">Loading your Record...</p>';
     var rec = await load();
+    if(!el.isConnected) return;
     if(rec && rec.est && Object.keys(rec.est).length) view(el, rec);
     else {
       el.innerHTML = '<div class="ck"><p>A short test (18 positions, about 10 minutes) finds where you lose points. Your Record is private to you.</p><div class="acts"><button id="lbGo">Start the Check-Up</button></div></div>';
-      document.getElementById('lbGo').onclick = function(){ run(el, null); };
+      var _lbGo = el.querySelector('#lbGo'); if(_lbGo) _lbGo.onclick = function(){ run(el, null); };
     }
   }
   window.ImproveLab = { mount: mount };

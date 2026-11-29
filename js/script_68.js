@@ -186,17 +186,17 @@
     ['Check-Up: 18 positions, skill radar, ranked weaknesses (preview works, needs an easier puzzle bank)', false],
     ['Your Record (saved result, radar, history) (staff preview)', false],
     ['Daily Training and 4-week Sprints (staff preview)', false],
-    ['Credits and review tickets', false],
-    ['Volunteer Academy and queue', false],
+    ['Credits and review tickets (staff preview)', false],
+    ['Volunteers, approval, queue and written answers (staff preview)', false],
     ['Training Partners (matching, session plan)', false],
-    ['Organizer dashboard and quarterly report', false]];
+    ['Organizer dashboard (staff preview); quarterly report not yet', false]];
   function staffHtml(){
     var n = signups ? Object.keys(signups).length : '...';
     var list = signups ? Object.keys(signups).map(function(k){ return signups[k]; }).sort(function(a, b){ return (b.ts || 0) - (a.ts || 0); }) : [];
     return '<div class="imp"><div class="imp-bar"><span class="imp-pill">Staff view, visitors see Coming soon</span><button class="secondary" id="impAs">View as visitor</button></div>' +
       '<h2>Pawniac Improve: build status</h2>' +
       '<div class="imp-card"><b>Plan</b><ul>' + PLAN.map(function(p){ return '<li class="' + (p[1] ? 'imp-done' : '') + '">' + esc(p[0]) + (p[1] ? ' (done)' : '') + '</li>'; }).join('') + '</ul></div>' +
-      '<div class="imp-card"><b>Your Record (staff preview)</b><div id="impLab"></div></div>' +
+      '<div class="imp-card"><b>Improve (staff preview)</b><div id="impLab"></div></div>' +
       '<div class="imp-card"><b>Email sign-ups: ' + esc(n) + '</b>' +
       (list.length ? '<ul>' + list.slice(0, 200).map(function(x){ return '<li>' + esc(x.email) + ' <span class="hint">' + esc(x.ts ? new Date(x.ts).toLocaleDateString() : '') + '</span></li>'; }).join('') + '</ul>' : '<div class="hint">Nobody yet.</div>') +
       '</div></div>';
@@ -208,7 +208,7 @@
     if(admin() && !asVisitor){
       scr.innerHTML = staffHtml();
       var b = $('impAs'); if(b) b.onclick = function(){ asVisitor = true; draw(); };
-      var lab = $('impLab'); if(lab && window.ImproveLab) window.ImproveLab.mount(lab);
+      var lab = $('impLab'); if(lab && window.ImproveHub) window.ImproveHub.mount(lab);
     }else{
       scr.innerHTML = visitorHtml(admin() ? '<button class="secondary" id="impBack" style="align-self:flex-start">Back to staff view</button>' : '');
       var bb = $('impBack'); if(bb) bb.onclick = function(){ asVisitor = false; draw(); };
