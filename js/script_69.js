@@ -16,7 +16,12 @@
     src.forEach(function(p){ if(p && p.f && p.s && p.s.length && out[p.a]) out[p.a].push(p); });
     return out;
   }
-  var CSS = '.ck{display:flex;flex-direction:column;gap:14px}.ck .row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}' +
+  var CSS = '.lab .kick{color:var(--gold);font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.lab-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:center;padding:22px;border-radius:16px;background:radial-gradient(520px 260px at 0% 0%,var(--soft),transparent 70%)}' +
+    '.lab-radar{justify-self:center;width:100%;max-width:340px}.lab-focus{font-size:clamp(28px,4.5vw,40px);letter-spacing:-1px;margin:0}.lab-rank{display:flex;flex-direction:column;gap:9px;margin-top:10px}.rk-h{display:flex;justify-content:space-between;font-size:13px;font-weight:600}' +
+    '.lab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}.lab-card{border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}' +
+    '.lab-sprint{display:flex;gap:16px;align-items:center}.lab-streak{display:flex;align-items:center;gap:6px;margin-top:6px}.lab-streak b{font-size:18px}.lab-streak span{color:var(--muted);font-size:13px}' +
+    '@media(max-width:700px){.lab-hero{grid-template-columns:1fr}}' +
+    '.ck{display:flex;flex-direction:column;gap:14px}.ck .row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}' +
     '.ckb{position:relative;width:min(100%,380px);aspect-ratio:1;border-radius:10px;overflow:hidden;border:1px solid var(--line);user-select:none;touch-action:manipulation}' +
     '.ckb .sq{position:absolute;width:12.5%;height:12.5%}.ckb .l{background:#ecdcb8}.ckb .d{background:#b58863}' +
     '.ckb .sel{box-shadow:inset 0 0 0 4px var(--accent)}.ckb .tg:after{content:"";position:absolute;inset:36%;border-radius:50%;background:rgba(0,0,0,.25)}' +
@@ -67,8 +72,8 @@
     var cx = 130, cy = 120, R = 90, n = AREAS.length, g = '', l = '', pts = [];
     function P(i, k){ var a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + R * k * Math.cos(a), cy + R * k * Math.sin(a)]; }
     [.33, .66, 1].forEach(function(k){ g += '<polygon points="' + AREAS.map(function(_, i){ return P(i, k).map(function(q){ return q.toFixed(0); }).join(','); }).join(' ') + '" fill="none" stroke="var(--line)"/>'; });
-    AREAS.forEach(function(a, i){ var e = P(i, 1.18), an = e[0] < cx - 4 ? 'end' : e[0] > cx + 4 ? 'start' : 'middle'; l += '<text x="' + e[0].toFixed(0) + '" y="' + e[1].toFixed(0) + '" text-anchor="' + an + '" dominant-baseline="middle" font-size="11" fill="var(--muted)">' + esc(a) + '</text>'; pts.push(P(i, v[i]).join(',')); });
-    return '<svg viewBox="0 0 260 240" style="width:min(100%,320px)" role="img" aria-label="Skill radar">' + g + '<polygon points="' + pts.join(' ') + '" fill="rgba(31,111,92,.25)" stroke="var(--accent)" stroke-width="2"/>' + l + '</svg>';
+    AREAS.forEach(function(a, i){ var e = P(i, 1.18), an = e[0] < cx - 4 ? 'end' : e[0] > cx + 4 ? 'start' : 'middle'; l += '<text x="' + e[0].toFixed(0) + '" y="' + e[1].toFixed(0) + '" text-anchor="' + an + '" dominant-baseline="middle" font-size="11" fill="var(--muted)">' + esc(a === 'King and defence' ? 'Defence' : a) + '</text>'; pts.push(P(i, v[i]).join(',')); });
+    return '<svg viewBox="-40 0 340 240" style="width:min(100%,360px)" role="img" aria-label="Skill radar">' + g + '<polygon points="' + pts.join(' ') + '" fill="rgba(31,111,92,.25)" stroke="var(--accent)" stroke-width="2"/>' + l + '</svg>';
   }
   function norm(est){ return AREAS.map(function(a){ return Math.max(.12, Math.min(1, (num(est[a], START) - LO) / (HI - LO))); }); }
   function ranked(est){ var v = norm(est); return AREAS.map(function(a, i){ return {a:a, v:v[i], e:num(est[a], START)}; }).sort(function(x, y){ return x.v - y.v; }); }
@@ -130,19 +135,27 @@
   function clean(rec){ rec = rec || {}; rec.est = rec.est || {}; rec.miss = Array.isArray(rec.miss) ? rec.miss : []; return rec; }
   async function save(patch){ var u = me(); if(!u) return; await db.ref('hb/lab/record/' + u).update(patch); }
 
+  function ring(day, total){
+    var R = 44, C = 2 * Math.PI * R, k = Math.max(0, Math.min(1, day / total));
+    return '<svg viewBox="0 0 110 110" width="118" height="118" role="img" aria-label="Day ' + day + ' of ' + total + '"><circle cx="55" cy="55" r="' + R + '" fill="none" stroke="var(--line)" stroke-width="10"/>' +
+      '<circle cx="55" cy="55" r="' + R + '" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + (C * k).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 55 55)"/>' +
+      '<text x="55" y="53" text-anchor="middle" font-size="26" font-weight="800" fill="var(--ink)">' + day + '</text><text x="55" y="70" text-anchor="middle" font-size="11" fill="var(--muted)">of ' + total + ' days</text></svg>';
+  }
+  var FLAME = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z" fill="var(--gold)"/></svg>';
   function view(el, rec){
     rec = clean(rec);
     var r = ranked(rec.est), f = r[0], tr = rec.train || {}, t = today();
     var live = (tr.last === t || tr.last === yesterday()) ? num(tr.n) : 0, did = tr.last === t;
     var hist = rec.hist || {}, days = Object.keys(hist).sort().slice(-14);
-    var sp = rec.sprint || {}, dayNo = Math.min(28, num(sp.days) + 0);
-    el.innerHTML = '<div class="ck"><h3>Your Record</h3><div class="row"><div>' + radar(norm(rec.est)) + '</div><div class="side"><b>Ranked, weakest first</b>' +
-      r.map(function(x, i){ return '<div class="rk"><div class="hint" style="margin:0">' + (i + 1) + '. ' + esc(x.a) + ' <span class="muted">(about ' + (Math.round(x.e / 50) * 50) + ')</span></div><div class="bar"><span style="width:' + Math.round(x.v * 100) + '%"></span></div></div>'; }).join('') +
-      '</div></div>' +
-      '<div class="card2" style="border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px"><b>Sprint: ' + esc(sp.area || f.a) + '</b>' +
-      '<div class="hint" style="margin:0">Day ' + dayNo + ' of 28. Training streak: ' + live + (live === 1 ? ' day' : ' days') + '.</div><div class="bar"><span style="width:' + Math.round(dayNo / 28 * 100) + '%"></span></div>' +
-      (days.length ? '<div class="mini" title="Last training days">' + days.map(function(d){ var h = hist[d] || {}; return '<i style="height:' + Math.max(8, Math.round(num(h.c) / Math.max(1, num(h.t)) * 100)) + '%"></i>'; }).join('') + '</div>' : '') +
-      '<div class="acts"><button id="lbTrain"' + (did ? ' disabled' : '') + '>' + (did ? 'Done for today' : 'Start today\'s training') + '</button><button class="secondary" id="lbRe">Retake the Check-Up</button></div></div></div>';
+    var sp = rec.sprint || {}, dayNo = Math.min(28, num(sp.days)), area = sp.area || f.a;
+    el.innerHTML = '<div class="ck lab">' +
+      '<div class="lab-hero"><div class="lab-radar">' + radar(norm(rec.est)) + '</div><div class="lab-side"><div class="kick">Your focus right now</div><h3 class="lab-focus">' + esc(f.a) + '</h3>' +
+      '<p class="hint" style="margin:0">Your lowest area, around ' + (Math.round(f.e / 50) * 50) + '. Work on this first.</p><div class="lab-rank">' +
+      r.map(function(x, i){ return '<div class="rk"><div class="rk-h"><span>' + (i + 1) + '. ' + esc(x.a) + '</span><span class="muted">' + (Math.round(x.e / 50) * 50) + '</span></div><div class="bar"><span style="width:' + Math.round(x.v * 100) + '%;opacity:' + (i === 0 ? 1 : .55) + '"></span></div></div>'; }).join('') + '</div></div></div>' +
+      '<div class="lab-grid">' +
+      '<div class="lab-card"><div class="kick">Sprint, 4 weeks</div><div class="lab-sprint">' + ring(dayNo, 28) + '<div><b style="font-size:18px">' + esc(area) + '</b><div class="lab-streak">' + FLAME + '<b>' + live + '</b><span>day' + (live === 1 ? '' : 's') + ' in a row</span></div></div></div>' +
+      '<div class="acts"><button id="lbTrain"' + (did ? ' disabled' : '') + '>' + (did ? 'Done for today' : 'Start today\'s training') + '</button><button class="secondary" id="lbRe">Retake the Check-Up</button></div></div>' +
+      '<div class="lab-card"><div class="kick">Last training days</div>' + (days.length ? '<div class="mini" title="Last training days">' + days.map(function(d){ var h = hist[d] || {}; return '<i style="height:' + Math.max(10, Math.round(num(h.c) / Math.max(1, num(h.t)) * 100)) + '%" title="' + esc(d) + ': ' + num(h.c) + ' of ' + num(h.t) + '"></i>'; }).join('') + '</div><div class="hint" style="margin:0">Taller bars mean more positions right.</div>' : '<div class="hint" style="margin:6px 0 0">Your first training day will show here.</div>') + '</div></div></div>';
     var _lbRe = el.querySelector('#lbRe'); if(_lbRe) _lbRe.onclick = function(){ run(el, null); };
     var _lbTrain = el.querySelector('#lbTrain'); if(_lbTrain) _lbTrain.onclick = function(){ train(el, rec); };
   }

@@ -18,7 +18,10 @@
   function ago(ts){ var m = Math.max(0, Math.round((Date.now() - num(ts)) / 60000)); return m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' days'; }
   function newId(){ return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function get(p){ return db.ref(p).once('value').then(function(s){ return s.val(); }); }
-  var CSS = '.hb{display:flex;flex-direction:column;gap:14px}.hb .tabs{display:flex;gap:6px;flex-wrap:wrap}.hb .tabs button{padding:7px 14px}.hb .tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}' +
+  var CSS = '.hb-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.hb-body{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;min-height:200px}' +
+    '.hb .coins{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px}.hb .coins b{font-size:18px}.hb .coins span{color:var(--muted);font-size:13px}' +
+    '.hb .tabs{background:var(--soft);border-radius:12px;padding:4px;gap:2px}.hb .tabs button{border:0;background:transparent;border-radius:9px;color:var(--ink)}.hb .tabs button.on{box-shadow:0 2px 8px rgba(0,0,0,.18)}' +
+    '.hb{display:flex;flex-direction:column;gap:14px}.hb .tabs{display:flex;gap:6px;flex-wrap:wrap}.hb .tabs button{padding:7px 14px}.hb .tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}' +
     '.hb .it{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px}.hb .it .r{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}' +
     '.hb textarea,.hb input[type=text],.hb input[type=number]{width:100%;box-sizing:border-box;font:inherit}.hb textarea{min-height:90px}' +
     '.hb .tg{display:flex;gap:6px;flex-wrap:wrap}.hb .tg button{padding:3px 10px;font-size:12px;border-radius:999px;background:transparent;border:1px solid var(--line);color:var(--ink)}.hb .tg button.on{background:var(--accent);color:#fff;border-color:var(--accent)}' +
@@ -48,9 +51,10 @@
     var tabs = [['record', 'My Record'], ['ask', 'Ask for a review'], ['mine', 'My tickets'], ['vol', S.rev ? 'Reviewer' : 'Volunteer']];
     if(S.rev) tabs.push(['queue', 'Queue']);
     if(admin()) tabs.push(['dash', 'Organizer']);
-    el.innerHTML = '<div class="hb"><div class="hint" style="margin:0"><b>Credits: ' + S.bal + '</b> (a review costs ' + COST + ', most you can hold is ' + CAP + ')</div>' +
-      '<div class="tabs">' + tabs.map(function(t){ return '<button class="secondary' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
-      '<div id="hbBody"></div></div>';
+    var COIN = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--gold)"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/></svg>';
+    el.innerHTML = '<div class="hb"><div class="hb-top"><div class="tabs">' + tabs.map(function(t){ return '<button class="secondary' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="coins" title="A review costs ' + COST + ' credits. You can hold up to ' + CAP + '.">' + COIN + '<b>' + S.bal + '</b><span>credits</span></div></div>' +
+      '<div id="hbBody" class="hb-body"></div></div>';
     el.querySelector('.tabs').onclick = function(e){ var b = e.target.closest('[data-tab]'); if(!b) return; S.tab = b.getAttribute('data-tab'); S.msg = ''; shell(el); };
     var body = el.querySelector('#hbBody');
     ({record: tRecord, ask: tAsk, mine: tMine, vol: tVol, queue: tQueue, dash: tDash})[S.tab](body, el);
@@ -195,7 +199,7 @@
   window.ImproveCredits = { add: async function(n){
     if(S.bal === null || S.bal === undefined) return;
     await addCredits(n);
-    var h = document.querySelector('.hb .hint b'); if(h) h.textContent = 'Credits: ' + S.bal;
+    var h = document.querySelector('.hb .coins b'); if(h) h.textContent = S.bal;
   } };
   window.ImproveHub = { mount: mount };
 })();
