@@ -17,7 +17,8 @@
   function words(s){ return String(s || '').trim().split(/\s+/).filter(Boolean).length; }
   function ago(ts){ var m = Math.max(0, Math.round((Date.now() - num(ts)) / 60000)); return m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' days'; }
   function newId(){ return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-  function get(p){ return db.ref(p).once('value').then(function(s){ return s.val(); }); }
+  var DENIED = false;
+  function get(p){ return db.ref(p).once('value').then(function(s){ return s.val(); }).catch(function(e){ console.error(e); DENIED = true; return null; }); }
   var CSS = '.hb-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.hb-body{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;min-height:200px}' +
     '.hb .coins{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px}.hb .coins b{font-size:18px}.hb .coins span{color:var(--muted);font-size:13px}' +
     '.hb .tabs{background:var(--soft);border-radius:12px;padding:4px;gap:2px}.hb .tabs button{border:0;background:transparent;border-radius:9px;color:var(--ink)}.hb .tabs button.on{box-shadow:0 2px 8px rgba(0,0,0,.18)}' +
@@ -45,7 +46,7 @@
   function mount(el){
     if(!me()){ el.innerHTML = '<p class="hint">Log in first.</p>'; return; }
     el.innerHTML = '<div class="hint">Loading...</div>';
-    loadBase().then(function(){ shell(el); });
+    loadBase().then(function(){ shell(el); }).catch(function(e){ console.error(e); el.innerHTML = '<p class="hint bad">Could not load. Reload the page and try again.</p>'; });
   }
   function shell(el){
     var tabs = [['record', 'My Record'], ['ask', 'Ask for a review'], ['mine', 'My tickets'], ['partners', 'Partners'], ['vol', S.rev ? 'Reviewer' : 'Volunteer']];
@@ -54,7 +55,7 @@
     var COIN = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--gold)"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/></svg>';
     el.innerHTML = '<div class="hb"><div class="hb-top"><div class="tabs">' + tabs.map(function(t){ return '<button class="secondary' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
       '<div class="coins" title="A review costs ' + COST + ' credits. You can hold up to ' + CAP + '.">' + COIN + '<b>' + S.bal + '</b><span>credits</span></div></div>' +
-      '<div id="hbBody" class="hb-body"></div></div>';
+      (DENIED ? '<p class="hint bad">Some data could not be read. The Firebase rules for the lab are probably not published yet.</p>' : '') + '<div id="hbBody" class="hb-body"></div></div>';
     el.querySelector('.tabs').onclick = function(e){ var b = e.target.closest('[data-tab]'); if(!b) return; S.tab = b.getAttribute('data-tab'); S.msg = ''; shell(el); };
     var body = el.querySelector('#hbBody');
     ({record: tRecord, ask: tAsk, mine: tMine, partners: tPartners, vol: tVol, queue: tQueue, dash: tDash})[S.tab](body, el);
