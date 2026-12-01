@@ -19,7 +19,8 @@
     '.imp h2{margin:0}.imp .sub{color:var(--muted);line-height:1.6;margin:0}' +
     '.imp-card{border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:10px}' +
     '.imp-pill{align-self:flex-start;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--accent);color:var(--accent);border-radius:999px;padding:3px 12px}' +
-    '.imp form{display:flex;gap:8px;flex-wrap:wrap}.imp input[type=email]{flex:1 1 220px;min-width:0}' +
+    '.imp form{display:flex;gap:8px;flex-wrap:wrap}.imp input[type=email],.imp #impMail{flex:1 1 220px;min-width:0}'+
+    '.imp .imp-seg{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:var(--soft);margin:0 0 10px}.imp .imp-seg label{cursor:pointer}.imp .imp-seg input{position:absolute;opacity:0;pointer-events:none}.imp .imp-seg span{display:block;padding:7px 16px;border-radius:9px;font-size:14px;font-weight:600;color:var(--muted)}.imp .imp-seg input:checked+span{background:var(--accent);color:#fff}.imp .imp-seg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}' +
     '.imp a{color:var(--accent);font-weight:600}.imp #impMsg:empty{display:none}' +
     '.imp-ok{color:var(--accent);font-weight:600}.imp-err{color:#b3261e}' +
     '.imp ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}' +
@@ -116,8 +117,10 @@
     return '<svg class="iradar" viewBox="0 0 380 330" role="img" aria-label="A skill radar that changes as a player improves">' + g + '<path class="pol" d="M190 40 L300 108 L286 228 L190 292 L92 232 L78 112 Z"/>' + l + '</svg>';
   }
   function form(){
-    return '<form id="impForm"><input type="email" id="impMail" placeholder="you@example.com" autocomplete="email" maxlength="254" aria-label="Email address" required><button type="submit" id="impGo">Save my spot</button></form>' +
-      '<div id="impMsg" class="hint" role="status"></div><div class="hint">One email when your spot opens. Nothing else.</div>';
+    var me = ''; try{ me = (typeof ME !== 'undefined' && ME && ME.username) ? ME.username : ''; }catch(e){}
+    return '<div class="imp-seg" id="impSeg" role="radiogroup" aria-label="How should we reach you"><label><input type="radio" name="impKind" value="email" checked><span>Email</span></label><label><input type="radio" name="impKind" value="user"><span>Username</span></label></div>' +
+      '<form id="impForm"><input type="email" id="impMail" placeholder="you@example.com" autocomplete="email" maxlength="254" aria-label="Email address" data-me="' + esc(me) + '" required><button type="submit" id="impGo">Save my spot</button></form>' +
+      '<div id="impMsg" class="hint" role="status"></div><div class="hint" id="impNote">One email when your spot opens. Nothing else.</div>';
   }
   // a real position where a natural-looking move (…g6) is a mistake: Black thinks, plays it, red question mark, rewind (engine: -0.5 before, +2.1 for White after)
   var FEN = 'rn1qkbnr/ppp2ppp/3p4/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R';
@@ -167,15 +170,30 @@
     loadStats(root);
     var tb = root.querySelector('#impTop'); if(tb) tb.onclick = function(){ var m = root.querySelector('#impMail'); m.scrollIntoView({behavior:'smooth', block:'center'}); setTimeout(function(){ m.focus(); }, 500); };
     var f = root.querySelector('#impForm'); if(!f) return;
+    var kind = 'email', inp = root.querySelector('#impMail');
+    function setKind(k){
+      kind = k;
+      inp.type = k === 'email' ? 'email' : 'text';
+      inp.placeholder = k === 'email' ? 'you@example.com' : 'Your Pawniac username';
+      inp.autocomplete = k === 'email' ? 'email' : 'username';
+      inp.maxLength = k === 'email' ? 254 : 20;
+      inp.setAttribute('aria-label', k === 'email' ? 'Email address' : 'Pawniac username');
+      inp.value = k === 'user' ? (inp.getAttribute('data-me') || '') : '';
+      root.querySelector('#impNote').textContent = k === 'email' ? 'One email when your spot opens. Nothing else.' : 'We will tell you on Pawniac when your spot opens. No email needed.';
+      root.querySelector('#impMsg').textContent = '';
+    }
+    root.querySelectorAll('#impSeg input').forEach(function(r){ r.onchange = function(){ if(r.checked) setKind(r.value); }; });
     f.onsubmit = async function(ev){
       ev.preventDefault();
-      var m = root.querySelector('#impMsg'), v = root.querySelector('#impMail').value.trim();
-      if(!EMAIL_RE.test(v)){ m.className = 'hint imp-err'; m.textContent = 'That does not look like an email address.'; return; }
+      var m = root.querySelector('#impMsg'), v = inp.value.trim();
+      if(kind === 'email' && !EMAIL_RE.test(v)){ m.className = 'hint imp-err'; m.textContent = 'That does not look like an email address.'; return; }
+      if(kind === 'user' && !/^[A-Za-z0-9_]{3,20}$/.test(v)){ m.className = 'hint imp-err'; m.textContent = 'Usernames are 3 to 20 letters, numbers or underscores.'; return; }
       root.querySelector('#impGo').disabled = true;
       try{
-        await db.ref('hb/notify/' + emailKey(v)).set({email:v.toLowerCase(), ts:firebase.database.ServerValue.TIMESTAMP});
-        m.className = 'hint imp-ok'; m.textContent = 'Done. We will email you when it opens.';
-        root.querySelector('#impMail').value = '';
+        if(kind === 'email') await db.ref('hb/notify/' + emailKey(v)).set({email:v.toLowerCase(), ts:firebase.database.ServerValue.TIMESTAMP});
+        else await db.ref('hb/notify/u_' + v.toLowerCase()).set({username:v, ts:firebase.database.ServerValue.TIMESTAMP});
+        m.className = 'hint imp-ok'; m.textContent = kind === 'email' ? 'Done. We will email you when it opens.' : 'Done. We will tell you on Pawniac when it opens.';
+        inp.value = '';
       }catch(e){
         // a repeat sign-up is refused by the rules (the address is already on the list): that is fine
         var dup = e && /permission/i.test(String(e.message || e));
@@ -204,8 +222,8 @@
       '<div class="stf-prog"><div class="stf-n"><b>' + (done + built) + '</b> of ' + PLAN.length + '</div><div class="hint" style="margin:0">parts built</div><div class="stf-bar"><span style="width:' + Math.round((done + built) / PLAN.length * 100) + '%"></span></div></div></div>' +
       '<div id="impLab" class="stf-app"></div>' +
       '<div class="stf-two"><div class="imp-card"><b>Build plan</b><ul>' + PLAN.map(function(p){ var d = p[1] || /staff preview/.test(p[0]); return '<li class="' + (d ? 'imp-done' : '') + '">' + esc(p[0].replace(/ \(staff preview\)/, '')) + (d ? '' : ' <span class="hint">(next)</span>') + '</li>'; }).join('') + '</ul></div>' +
-      '<div class="imp-card"><b>Email sign-ups: ' + esc(n) + '</b>' +
-      (list.length ? '<ul>' + list.slice(0, 200).map(function(x){ return '<li>' + esc(x.email) + ' <span class="hint">' + esc(x.ts ? new Date(x.ts).toLocaleDateString() : '') + '</span></li>'; }).join('') + '</ul>' : '<div class="hint">Nobody yet.</div>') + '</div></div></div>';
+      '<div class="imp-card"><b>Sign-ups: ' + esc(n) + '</b>' +
+      (list.length ? '<ul>' + list.slice(0, 200).map(function(x){ return '<li>' + esc(x.email || ('Username: ' + x.username)) + ' <span class="hint">' + esc(x.ts ? new Date(x.ts).toLocaleDateString() : '') + '</span></li>'; }).join('') + '</ul>' : '<div class="hint">Nobody yet.</div>') + '</div></div></div>';
   }
   async function loadSignups(){
     try{ signups = (await db.ref('hb/notify').once('value')).val() || {}; }catch(e){ signups = {}; }
