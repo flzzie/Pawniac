@@ -116,13 +116,29 @@ def render_shortcodes(body):
     return body
 
 
-NAV = [("/", "Play"), ("/bot/", "Play Bot"), ("/minigames/", "Minigames"), ("/quiz/", "Quiz"), ("/analyze/", "Analyze"),
-       ("/leaderboard/", "Leaderboard"), ("/help/", "Help"), ("/puzzle/", "Puzzle"), ("/blog/", "Learn"), ("/donate/", "Donate")]
+# same shape as the menu in the app: Play and Learn open small menus
+NAV = [("/", "Play", [("/bot/", "Play bot"), ("/minigames/", "Minigames")]),
+       ("/blog/", "Learn", [("/puzzle/", "Puzzle"), ("/quiz/", "Quiz"), ("/blog/", "Articles")]),
+       ("/analyze/", "Analyze", None), ("/leaderboard/", "Leaderboard", None),
+       ("/help/", "Help", None), ("/donate/", "Donate", None)]
+
+
+def nav_html():
+    out = []
+    for h, n, kids in NAV:
+        cls = ' class="active"' if h == "/blog/" else ""
+        if kids:
+            sub = "".join('<a href="%s">%s</a>' % (kh, kn) for kh, kn in kids)
+            out.append('<div class="nd%s"><a href="%s"%s>%s</a><span class="nd-caret" aria-hidden="true">&#9662;</span><div class="nd-panel">%s</div></div>'
+                       % (" act" if h == "/blog/" else "", h, cls, n, sub))
+        else:
+            out.append('<a href="%s"%s%s>%s</a>' % (h, cls, ' data-r="1"' if n == "Help" else "", n))
+    return "".join(out)
 
 
 def page(title, desc, path, main, jsonld=""):
     url = DOMAIN + path
-    nav = "".join('<a href="%s"%s>%s</a>' % (h, ' class="active"' if h == "/blog/" else "", n) for h, n in NAV)
+    nav = nav_html()
     return ("<!DOCTYPE html>\n<!-- " + MARK + ": do not edit -->\n"
             '<html lang="en">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
             "<script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('pawniac-theme')||'dark')}catch(e){}</script>\n"
