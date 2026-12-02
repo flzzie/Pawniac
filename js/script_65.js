@@ -170,6 +170,8 @@
   var link = document.createElement('a'); link.setAttribute('data-nav', 'puzzle'); link.textContent = 'Puzzle';
   var dn = nav.querySelector('[data-nav="donate"]');
   if(dn) nav.insertBefore(link, dn); else nav.appendChild(link);
+  var learn = document.createElement('a'); learn.setAttribute('href', '/blog/'); learn.textContent = 'Learn';
+  if(dn) nav.insertBefore(learn, dn); else nav.appendChild(learn);
 
   window.renderPuzzle = async function(){
     if(typeof stopPoll === 'function') stopPoll();
