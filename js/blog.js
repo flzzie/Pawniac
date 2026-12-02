@@ -33,40 +33,94 @@
 
 // interactive puzzles
 (function(){
+  var NS = 'http://www.w3.org/2000/svg';
   [].forEach.call(document.querySelectorAll('.puz'), function(f){
     var kind = f.dataset.kind; if(!kind) return;
     var bd = f.querySelector('.bd'), msg = f.querySelector('.msg'), sqs = {};
-    [].forEach.call(bd.children, function(i){ sqs[i.dataset.sq] = i; });
+    var flip = f.dataset.turn === 'b', mine = f.dataset.turn;
+    [].forEach.call(bd.querySelectorAll('.sq'), function(i){ sqs[i.dataset.sq] = i; });
     var sol = f.dataset.sol, targets = f.dataset.targets.split(',').filter(Boolean), hl = f.dataset.hl;
-    var sel = null, picks = [], done = false, orig = {};
+    var sel = null, picks = [], done = false, orig = {}, drag = null, skipClick = false;
     Object.keys(sqs).forEach(function(k){ orig[k] = sqs[k].innerHTML; });
     function say(t, c){ msg.textContent = t; msg.className = 'msg' + (c ? ' ' + c : ''); }
     function clear(){ Object.keys(sqs).forEach(function(k){ sqs[k].classList.remove('sel','pick','ok','bad'); }); }
-    function paintAnswer(){
-      hl.split(',').forEach(function(p){ var x = p.split(':'); if(sqs[x[0]]) sqs[x[0]].classList.add(x[1] === 'a' ? 'ha' : 'hg'); });
+    function paintAnswer(){ hl.split(',').forEach(function(p){ var x = p.split(':'); if(sqs[x[0]]) sqs[x[0]].classList.add(x[1] === 'a' ? 'ha' : 'hg'); }); }
+    function colour(k){ var im = sqs[k].querySelector('img'); return im ? im.getAttribute('src').split('/').pop()[0] : ''; }
+    function hasPiece(k){ return !!colour(k); }
+    function own(k){ return colour(k) === mine; }
+    function arrow(a, b){
+      var old = bd.querySelector('svg.arr'); if(old) old.remove();
+      function c(sq){ var x = 'abcdefgh'.indexOf(sq[0]), y = 8 - +sq[1]; if(flip){ x = 7 - x; y = 7 - y; } return [x + .5, y + .5]; }
+      var p = c(a), q = c(b), dx = q[0] - p[0], dy = q[1] - p[1], n = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / n, uy = dy / n;
+      var hx = q[0] - ux * .32, hy = q[1] - uy * .32, nx = -uy * .28, ny = ux * .28;
+      var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'arr'); svg.setAttribute('viewBox', '0 0 8 8'); svg.setAttribute('aria-hidden', 'true');
+      var l = document.createElementNS(NS, 'line');
+      l.setAttribute('x1', p[0] + ux * .2); l.setAttribute('y1', p[1] + uy * .2); l.setAttribute('x2', hx); l.setAttribute('y2', hy);
+      var g = document.createElementNS(NS, 'polygon');
+      g.setAttribute('points', (q[0] - ux * .05) + ',' + (q[1] - uy * .05) + ' ' + (hx + nx) + ',' + (hy + ny) + ' ' + (hx - nx) + ',' + (hy - ny));
+      svg.appendChild(l); svg.appendChild(g); bd.appendChild(svg);
     }
-    function hasPiece(k){ return !!sqs[k].querySelector('img'); }
     function reset(){
       done = false; sel = null; picks = [];
-      Object.keys(sqs).forEach(function(k){ sqs[k].innerHTML = orig[k]; sqs[k].className = sqs[k].className.replace(/\b(sel|pick|ok|bad|from|to|ha|hg)\b/g, '').trim(); });
+      Object.keys(sqs).forEach(function(k){ sqs[k].innerHTML = orig[k]; sqs[k].className = sqs[k].className.replace(/\b(sel|pick|ok|bad|from|to|ha|hg|drag)\b/g, '').trim(); });
+      var old = bd.querySelector('svg.arr'); if(old) old.remove();
       say(f.dataset.prompt);
     }
     function play(from, to){
       sqs[to].innerHTML = sqs[from].innerHTML; sqs[from].innerHTML = '';
       sqs[from].classList.add('from'); sqs[to].classList.add('to');
     }
+    function attempt(from, to){
+      clear(); sel = null;
+      if(from === to) return;
+      if(from + to === sol){
+        done = true; play(from, to); paintAnswer(); arrow(from, to);
+        say('Yes! That is the move. Open the answer to see why.', 'good');
+        var d = f.querySelector('.ansd'); if(d) d.open = true;
+      } else { sqs[to].classList.add('bad'); say('Not that one. Look for a move that makes a threat the other side cannot ignore.', 'no'); }
+    }
+    bd.addEventListener('dragstart', function(e){ e.preventDefault(); });
+    bd.addEventListener('selectstart', function(e){ e.preventDefault(); });
+    if(kind === 'move'){
+      // mark your own pieces as draggable (stops the page scrolling when you touch one)
+      Object.keys(sqs).forEach(function(k){ if(own(k)){ sqs[k].classList.add('mine'); } });
+      bd.addEventListener('pointerdown', function(ev){
+        var s = ev.target.closest('.sq'); if(!s || done || ev.button > 0) return;
+        var k = s.dataset.sq; if(!own(k)) return;
+        drag = {from:k, x:ev.clientX, y:ev.clientY, moved:false, id:ev.pointerId, ghost:null};
+        try{ bd.setPointerCapture(ev.pointerId); }catch(e){}
+      });
+      bd.addEventListener('pointermove', function(ev){
+        if(!drag || ev.pointerId !== drag.id) return;
+        if(!drag.moved && Math.abs(ev.clientX - drag.x) + Math.abs(ev.clientY - drag.y) < 6) return;
+        if(!drag.moved){
+          drag.moved = true; clear(); sel = null;
+          var im = sqs[drag.from].querySelector('img'), r = sqs[drag.from].getBoundingClientRect();
+          var gh = im.cloneNode(); gh.className = 'ghost'; gh.style.width = r.width * 1.05 + 'px'; gh.style.height = r.height * 1.05 + 'px';
+          document.body.appendChild(gh); drag.ghost = gh; sqs[drag.from].classList.add('drag'); say('');
+        }
+        var w = drag.ghost.offsetWidth; drag.ghost.style.left = ev.clientX - w / 2 + 'px'; drag.ghost.style.top = ev.clientY - w / 2 + 'px';
+      });
+      function end(ev){
+        if(!drag || ev.pointerId !== drag.id) return;
+        var d = drag; drag = null;
+        if(d.ghost) d.ghost.remove();
+        sqs[d.from].classList.remove('drag');
+        if(!d.moved) return;                       // a plain click: the click handler deals with it
+        skipClick = true; setTimeout(function(){ skipClick = false; }, 0);
+        var el = document.elementFromPoint(ev.clientX, ev.clientY), t = el && el.closest && el.closest('.sq');
+        if(t && bd.contains(t)) attempt(d.from, t.dataset.sq);
+      }
+      bd.addEventListener('pointerup', end);
+      bd.addEventListener('pointercancel', function(ev){ if(drag && drag.ghost) drag.ghost.remove(); if(drag) sqs[drag.from].classList.remove('drag'); drag = null; });
+    }
     bd.addEventListener('click', function(ev){
-      var s = ev.target.closest('.sq'); if(!s || done) return; var k = s.dataset.sq;
+      var s = ev.target.closest('.sq'); if(!s || done || skipClick) return; var k = s.dataset.sq;
       if(kind === 'move'){
-        if(!sel){ if(!hasPiece(k)) return; sel = k; clear(); s.classList.add('sel'); say('Now click the square it goes to.'); return; }
+        if(!sel){ if(!own(k)) return; sel = k; clear(); s.classList.add('sel'); say('Now click the square it goes to.'); return; }
         if(k === sel){ sel = null; clear(); say(f.dataset.prompt); return; }
-        if(sel + k === sol){
-          done = true; clear(); play(sel, k); paintAnswer();
-          say('Yes! That is the move. Open the answer to see why.', 'good');
-          var d = f.querySelector('.ansd'); if(d) d.open = true;
-        } else if(hasPiece(k) && sqs[k].querySelector('img').src.split('/').pop()[0] === sqs[sel].querySelector('img').src.split('/').pop()[0]){
-          sel = k; clear(); s.classList.add('sel'); say('Now click the square it goes to.');
-        } else { clear(); s.classList.add('bad'); say('Not that one. Look for a move that makes a threat the other side cannot ignore.', 'no'); sel = null; }
+        if(own(k)){ sel = k; clear(); s.classList.add('sel'); say('Now click the square it goes to.'); return; }
+        attempt(sel, k);
       } else {
         var i = picks.indexOf(k);
         if(i >= 0){ picks.splice(i, 1); s.classList.remove('pick'); } else if(hasPiece(k)){ picks.push(k); s.classList.add('pick'); }
@@ -77,13 +131,15 @@
     if(chk) chk.addEventListener('click', function(){
       if(done) return;
       var ok = picks.length === targets.length && targets.every(function(t){ return picks.indexOf(t) >= 0; });
-      if(ok){ done = true; clear(); targets.forEach(function(t){ sqs[t].classList.add('ok'); }); say('Right: both are loose. Open the answer to see why.', 'good');
+      if(ok){ done = true; clear(); targets.forEach(function(t){ sqs[t].classList.add('ok'); }); say('Right, those are the ones. Open the answer to see why.', 'good');
         var d = f.querySelector('.ansd'); if(d) d.open = true; }
-      else { var good = picks.filter(function(p){ return targets.indexOf(p) >= 0; }).length;
-        say(picks.length ? (good + ' of your ' + picks.length + ' picks are loose, and ' + (targets.length - good) + ' still missing. Try again.') : 'Click a piece first.', 'no'); }
+      else { var good = picks.filter(function(p){ return targets.indexOf(p) >= 0; }).length, wrong = picks.length - good, miss = targets.length - good;
+        if(!picks.length) say('Click a piece first.', 'no');
+        else say((wrong ? wrong + ' of your picks ' + (wrong === 1 ? 'is' : 'are') + ' protected. ' : '') + (miss ? miss + ' loose piece' + (miss === 1 ? ' is' : 's are') + ' still missing. ' : '') + 'Try again.', 'no'); }
     });
     f.querySelector('.rst').addEventListener('click', reset);
     var a = f.querySelector('.ansd summary');
     if(a) a.addEventListener('click', function(){ if(!done && kind === 'squares') targets.forEach(function(t){ sqs[t].classList.add('ok'); }); });
+    say(f.dataset.prompt);
   });
 })();

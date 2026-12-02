@@ -14,7 +14,7 @@
 
 <p><b>3. Not seeing a pattern.</b> A fork, a pin, a skewer, a discovered attack or a back rank mate is on the board and you do not notice it. These patterns come up in games all the time. The more often you have seen one, the faster you spot it in your own game, and the less you have to work it out from scratch. It takes time, and puzzles are the quickest way to build it.</p>
 <p>Here is a fork, where one piece attacks two things at once and your opponent can only save one.</p>
-{{board fen="q3k3/p4ppp/N7/8/8/8/5PPP/5RK1" hl="a6:a,e8:g,a8:g" turn="White" alt="White knight on a6, black king on e8 and black queen on a8"}}
+{{board fen="q3k3/p4ppp/N7/8/8/8/5PPP/5RK1" hl="a6:a,e8:g,a8:g" arrows="a6c7" turn="White" alt="White knight on a6, black king on e8 and black queen on a8"}}
 Knight to c7 gives check and attacks the queen on a8 at the same time. The king has to move, and the knight takes the queen. Even if the knight is lost afterwards, White has traded a knight for a queen and keeps the extra rook.
 {{/board}}
 
@@ -62,9 +62,10 @@ The knight on f5 is defended twice (bishop and rook) and attacked once. But exf5
 <p>As a general rule, a knight, bishop, rook or queen that is attacked by an enemy pawn has to move, unless you have a good reason to allow the trade. A pawn attacked by another pawn is different. Pawns trade evenly, so it does not need to run away. People forget the first case because pawns look harmless.</p>
 
 <h2 id="try">Try it</h2>
-<p>Look at this position as if it were your own game and find every piece that nothing defends. Then open the answer.</p>
-{{puzzle fen="rn1qkbnr/ppp2ppp/3p4/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R" turn="Black" alt="Italian-style position with a white bishop on c4 and a black bishop on g4" question="Which pieces are loose?" targets="c4,g4"}}
-{{answer hl="c4:g,g4:g"}}The bishops on c4 and g4. Neither is attacked right now, which is why they are easy to miss. A move that attacks either one wins it for free unless you saw it coming.{{/answer}}
+<p>Look at this position as if it were your own game. White is to move. Find every Black piece that nothing defends. Pawns count as pieces here, so look at them too. Then press Check.</p>
+{{puzzle fen="r2q1rk1/pb3ppp/2n1pn2/1p6/3P4/2N1BN2/PP2BPPP/R2Q1RK1" turn="White" alt="A middlegame with a black pawn on b5 and a black bishop on b7" question="Which Black pieces have no protector?" targets="b7,b5"}}
+{{hint}}Go through Black's pieces one at a time. If you took it, what could take back? If the answer is nothing, it is loose.{{/hint}}
+{{answer hl="b5:g,b7:g,c3:a,e2:a"}}The pawn on b5 and the bishop on b7. Nothing protects either of them. The pawn is also attacked right now, by the knight on c3 and the bishop on e2, so White can simply win it. The bishop is not attacked yet, which is why it is so easy to miss. A pawn with no protector is as free to take as a piece, and pawns are the ones people forget to check.{{/answer}}
 {{/puzzle}}
 
 <h2 id="time">Time and tilt</h2>
