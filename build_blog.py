@@ -81,8 +81,29 @@ def squares(fen, hl, flip=False):
     return "".join(out)
 
 
-def board_html(fen, hl, alt, flip=False):
-    return '<div class="bd" role="img" aria-label="%s">%s</div>' % (e(alt), squares(fen, hl, flip))
+def arrows_svg(arrows, flip=False):
+    """Arrows such as 'a6c7' (from a6 to c7). Drawn on an 8x8 grid over the board."""
+    out = []
+    for mv in [x for x in (arrows or "").split(",") if x]:
+        pts = []
+        for sq in (mv[:2], mv[2:4]):
+            x, y = "abcdefgh".index(sq[0]), 8 - int(sq[1])
+            if flip:
+                x, y = 7 - x, 7 - y
+            pts.append((x + 0.5, y + 0.5))
+        (x1, y1), (x2, y2) = pts
+        dx, dy = x2 - x1, y2 - y1
+        n = (dx * dx + dy * dy) ** 0.5 or 1
+        ux, uy = dx / n, dy / n
+        hx, hy = x2 - ux * 0.32, y2 - uy * 0.32          # the line stops where the head starts
+        px, py = -uy * 0.28, ux * 0.28
+        out.append('<line x1="%.3f" y1="%.3f" x2="%.3f" y2="%.3f"/><polygon points="%.3f,%.3f %.3f,%.3f %.3f,%.3f"/>'
+                   % (x1 + ux * 0.2, y1 + uy * 0.2, hx, hy, x2 - ux * 0.05, y2 - uy * 0.05, hx + px, hy + py, hx - px, hy - py))
+    return '<svg class="arr" viewBox="0 0 8 8" aria-hidden="true">%s</svg>' % "".join(out) if out else ""
+
+
+def board_html(fen, hl, alt, flip=False, arrows=""):
+    return '<div class="bd" role="img" aria-label="%s">%s%s</div>' % (e(alt), squares(fen, hl, flip), arrows_svg(arrows, flip))
 
 
 def chip(turn):
@@ -98,7 +119,7 @@ def render_shortcodes(body):
         a = dict(ATTR.findall(m.group(1)))
         cap = m.group(2).strip()
         return ('<figure class="fig">%s<figcaption>%s<p>%s</p>%s</figcaption></figure>'
-                % (board_html(a["fen"], a.get("hl", ""), a["alt"]), chip(a["turn"]), cap, LEGEND if a.get("hl") else ""))
+                % (board_html(a["fen"], a.get("hl", ""), a["alt"], False, a.get("arrows", "")), chip(a["turn"]), cap, LEGEND if a.get("hl") else ""))
 
     def puzzle(m):
         a = dict(ATTR.findall(m.group(1)))
@@ -109,8 +130,8 @@ def render_shortcodes(body):
         sol, targets = a.get("solution", ""), a.get("targets", "")
         kind = "move" if sol else ("squares" if targets else "")
         flip = a["turn"].lower().startswith("b")
-        prompt = {"move": "Click the piece you would move, then the square it goes to.",
-                  "squares": "Click every piece you think is loose, then press Check.", "": ""}[kind]
+        prompt = {"move": "Drag the piece to where it should go, or click the piece and then the square.",
+                  "squares": "Click every piece with no protector, then press Check.", "": ""}[kind]
         h = ""
         if hint:
             h += '<details class="dt"><summary>Show hint</summary><p>%s</p></details>' % hint.group(1).strip()
@@ -124,7 +145,7 @@ def render_shortcodes(body):
         data = ' data-kind="%s" data-sol="%s" data-targets="%s" data-hl="%s" data-turn="%s" data-prompt="%s"' % (
             kind, e(sol), e(targets), e(hl), "b" if flip else "w", e(prompt))
         return ('<figure class="fig puz"%s>%s<figcaption><span class="tag">Puzzle</span>%s<p class="q">%s</p>'
-                '<p class="msg" aria-live="polite">%s</p>%s%s</figcaption></figure>'
+                '<p class="msg" aria-live="polite">%s</p>%s<div class="dts">%s</div></figcaption></figure>'
                 % (data, board_html(a["fen"], "", a["alt"], flip), chip(a["turn"]), e(a["question"]), e(prompt), tools, h))
 
     body = re.sub(r"\{\{board([^}]*)\}\}(.*?)\{\{/board\}\}", board, body, flags=re.S)
