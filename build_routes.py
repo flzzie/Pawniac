@@ -230,6 +230,8 @@ def main():
 
     today = date.today().isoformat()
     urls = [DOMAIN + "/"] + ["%s/%s/" % (DOMAIN, r["path"]) for r in ROUTES if r["sitemap"]]
+    import build_blog
+    urls += build_blog.build()                           # /blog/ and the articles
     lines = ['<?xml version="1.0" encoding="UTF-8"?>',
              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     lines += ["  <url><loc>%s</loc><lastmod>%s</lastmod></url>" % (u, today) for u in urls]

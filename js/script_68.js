@@ -120,6 +120,8 @@
     var me = ''; try{ me = (typeof ME !== 'undefined' && ME && ME.username) ? ME.username : ''; }catch(e){}
     return '<div class="imp-seg" id="impSeg" role="radiogroup" aria-label="How should we reach you"><label><input type="radio" name="impKind" value="email" checked><span>Email</span></label><label><input type="radio" name="impKind" value="user"><span>Username</span></label></div>' +
       '<form id="impForm"><input type="email" id="impMail" placeholder="you@example.com" autocomplete="email" maxlength="254" aria-label="Email address" data-me="' + esc(me) + '" required><button type="submit" id="impGo">Save my spot</button></form>' +
+      '<div id="impWho" class="hint" style="display:none"></div>' +
+      '<div id="impAuth" style="display:none"><div class="hint" style="margin-bottom:8px">Log in or sign up to register with your username.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="secondary" id="impLogin">Log in</button><button type="button" id="impSign">Sign up free</button></div></div>' +
       '<div id="impMsg" class="hint" role="status"></div><div class="hint" id="impNote">One email when your spot opens. Nothing else.</div>';
   }
   // a real position where a natural-looking move (…g6) is a mistake: Black thinks, plays it, red question mark, rewind (engine: -0.5 before, +2.1 for White after)
@@ -178,14 +180,29 @@
       inp.autocomplete = k === 'email' ? 'email' : 'username';
       inp.maxLength = k === 'email' ? 254 : 20;
       inp.setAttribute('aria-label', k === 'email' ? 'Email address' : 'Pawniac username');
-      inp.value = k === 'user' ? (inp.getAttribute('data-me') || '') : '';
+      inp.value = '';
+      var me = inp.getAttribute('data-me') || '', who = root.querySelector('#impWho'), au = root.querySelector('#impAuth');
+      inp.style.display = k === 'user' ? 'none' : '';
+      inp.required = k !== 'user';
+      f.style.display = (k === 'user' && !me) ? 'none' : '';
+      who.style.display = (k === 'user' && me) ? '' : 'none';
+      who.innerHTML = me ? 'You will be registered as <b>' + esc(me) + '</b>.' : '';
+      au.style.display = (k === 'user' && !me) ? '' : 'none';
       root.querySelector('#impNote').textContent = k === 'email' ? 'One email when your spot opens. Nothing else.' : 'We will tell you on Pawniac when your spot opens. No email needed.';
       root.querySelector('#impMsg').textContent = '';
     }
+    function goAuth(mode){
+      if(root.id === 'improvePublic') root.style.display = 'none';
+      try{ window.PawniacHome.openAuth(mode); }catch(e){ location.href = '/'; }
+    }
+    var bl = root.querySelector('#impLogin'), bs = root.querySelector('#impSign');
+    if(bl) bl.onclick = function(){ goAuth('login'); };
+    if(bs) bs.onclick = function(){ goAuth('signup'); };
     root.querySelectorAll('#impSeg input').forEach(function(r){ r.onchange = function(){ if(r.checked) setKind(r.value); }; });
     f.onsubmit = async function(ev){
       ev.preventDefault();
-      var m = root.querySelector('#impMsg'), v = inp.value.trim();
+      var m = root.querySelector('#impMsg'), v = kind === 'user' ? (inp.getAttribute('data-me') || '') : inp.value.trim();
+      if(kind === 'user' && !v){ return; }
       if(kind === 'email' && !EMAIL_RE.test(v)){ m.className = 'hint imp-err'; m.textContent = 'That does not look like an email address.'; return; }
       if(kind === 'user' && !/^[A-Za-z0-9_]{3,20}$/.test(v)){ m.className = 'hint imp-err'; m.textContent = 'Usernames are 3 to 20 letters, numbers or underscores.'; return; }
       root.querySelector('#impGo').disabled = true;
