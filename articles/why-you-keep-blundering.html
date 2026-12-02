@@ -1,0 +1,107 @@
+<h2 id="what">What goes wrong</h2>
+<p>When you pick a move, you are thinking about what it does for you. It attacks something, it develops a piece, it threatens a pawn. What your opponent can do back gets half a second, usually just "they will probably defend".</p>
+<p>A blunder is the reply you never actually looked at. That is all it is. You did not forget how the knight moves. You just never asked what could happen to your piece on the square you were about to put it.</p>
+<p>So telling yourself to concentrate more will not do much. What works is a small routine you run before every move, until it stops costing effort. The rest of this page is that routine, plus the reasons it is needed.</p>
+
+<h2 id="kinds">Five kinds of blunder</h2>
+<p>Here are some common kinds of blunders. Most players make one or two of them far more often than the rest, and that is the one to work on. Pawniac keeps track of the habits behind your mistakes. It shows you which of these keep coming back in your own games, and it turns your mistakes into puzzles, so you practise exactly what you get wrong.</p>
+
+<p><b>1. Hanging a piece.</b> You move a piece to a square where it can simply be captured, or you leave a piece with nothing guarding it. For example, your knight jumps to f5 and a pawn on e6 takes it.</p>
+<p>The reason is nearly always the same. You checked what the piece would attack from its new square, and not what could attack it there. Pawns cause most of these, because you are busy watching the pieces and forget that a pawn captures one square diagonally forward.</p>
+
+<p><b>2. Missing what their last move did.</b> Your opponent makes a move that creates a threat, and you carry on with your own plan without noticing. For example, they move a bishop and it now attacks your knight, which nothing defends. You play a developing move on the other side of the board.</p>
+<p>Your move was fine for the position you had in mind, but the position had changed. The point is simple: before you think about your own plan, find out what their move changed.</p>
+
+<p><b>3. Not seeing a pattern.</b> A fork, a pin, a skewer, a discovered attack or a back rank mate is on the board and you do not notice it. These patterns come up in games all the time. The more often you have seen one, the faster you spot it in your own game, and the less you have to work it out from scratch. It takes time, and puzzles are the quickest way to build it.</p>
+<p>Here is a fork, where one piece attacks two things at once and your opponent can only save one.</p>
+{{board fen="q3k3/p4ppp/N7/8/8/8/5PPP/5RK1" hl="a6:a,e8:g,a8:g" turn="White" alt="White knight on a6, black king on e8 and black queen on a8"}}
+Knight to c7 gives check and attacks the queen on a8 at the same time. The king has to move, and the knight takes the queen. Even if the knight is lost afterwards, White has traded a knight for a queen and keeps the extra rook.
+{{/board}}
+
+<p><b>4. Counting the exchange wrong.</b> You see a capture and decide it works because of the numbers: "I attack it twice, they defend it once." But the numbers are only half of it. What each piece is worth counts too.</p>
+<p>For example, you attack a pawn with two rooks, and one pawn defends it. You take with a rook, their pawn takes it, and you take the pawn again. You gave a rook (5 points) for two pawns (2). You counted the pieces and forgot the values. The section on counting a square shows how to do it properly.</p>
+
+<p><b>5. Playing tired or annoyed.</b> You know better, and you play fast anyway. This is not really a chess problem. When you are tired, short of time or upset, your brain saves effort, and the first thing it drops is the checking.</p>
+<p>It usually happens at the same moments: right after you lost material and want it back, when you are winning and relax, late in a long session, when you are sleepy or hungry, or when you are on a losing streak and playing "one more" to fix it. The fix is about the situation, not the board. Take a short break after a bad loss. Play when you are fresh. If you notice you are playing a move just to get it over with, that is the signal.</p>
+
+<h2 id="check">Before you move</h2>
+<p>Pick your move the normal way. Then, before you click, ask four things, in this order.</p>
+<p><b>What did they just do?</b> Find the piece that moved and ask a few things about it.</p>
+<p>What does it attack from its new square? What did it leave behind: a pawn it was guarding, a square it was covering? And what was it blocking? If a piece moves off a line, the piece behind it may suddenly be attacking something. That is a discovered attack, and it means one move can make two threats at once, so look at the pieces behind the one that moved as well.</p>
+{{puzzle fen="3qk3/pp3ppp/8/4N3/8/8/5PPP/4R1K1" turn="White" alt="White rook on e1 behind a white knight on e5, facing the black king on e8" question="How does White win the queen?"}}
+{{hint}}Look at the piece behind the knight on e5.{{/hint}}
+{{answer hl="e1:a,e5:a,e8:g,d8:g"}}Knight to c6. The knight moves off the e-file, so the rook on e1 gives check, and the knight itself attacks the queen on d8. Black has to deal with the check, and then White takes the queen.{{/answer}}
+{{/puzzle}}
+<p>Also check whether it gave check, whether it attacks one of your pieces with something worth less (a pawn hitting your knight), whether it opened a file or diagonal towards your king, and whether it threatens mate or a pawn promotion. Sometimes the move is only preparation, such as a pawn push that sets up a fork next turn. Ask what they would play next if it were their turn again.</p>
+
+<p><b>After my move, what can they do?</b> Imagine the move is already on the board and make a list. Start with every check, then every capture, then every move that makes a threat. Checks and captures come first because they force you to answer. A quiet threat can wait a move, a check cannot.</p>
+<p>A threat here means anything that would win something if it were their turn again: attacking a piece nothing defends, attacking a piece with a cheaper one, a fork, a pin, a pawn about to promote, a mate threat. If you are new to this, start with checks and captures only. When that is automatic, add threats. Look at the whole list, because the one you did not write down is the one that hurts.</p>
+
+<p><b>Does my move take away a defender?</b> The piece you are about to move may be the only thing protecting another piece. This is how a good-looking move quietly loses a rook two moves later. Work through it like this.</p>
+<p>First, is the piece that loses its defender attacked by anything now? If nothing attacks it, you may be fine for the moment. Second, could one of their pieces attack it next move? If so, you will be answering a threat with one fewer defender.</p>
+<p>Then look at the squares your moving piece stops covering. A knight that leaves the centre may stop guarding a square that a bishop or a rook wants to use. Ask what that costs you: a weak square, an open file, a king that is suddenly thinner. And finally, is there something significant your opponent can now do because of it, such as a check, a fork or a capture that was not possible before? If the answer is yes, that is a different move you should be looking for.</p>
+
+<p><b>Is the square I am moving to safe?</b> Count who attacks it and who defends it, and think about the cheapest attacker. The section on counting a square shows how.</p>
+<p>If all four are fine, play it. After a few weeks of this, the check takes a couple of seconds and starts running in the background, almost subconsciously. Do it on every move, including the ones that feel obvious. Obvious moves are where players drop pieces, because they stop looking.</p>
+
+<h2 id="hands">Hands off the piece</h2>
+<p>Decide first, then move. If you pick up a piece, or put the mouse on it, before you have finished thinking, you start leaning towards that piece. Even online, where nothing forces you to move it, your eye locks on to what is under the cursor and stops looking at the rest. Keep the mouse off the board until you know which move you are playing.</p>
+<p>The same goes for moves on autopilot. If you know for certain that a reply is right in an exact position, play it quickly. But a reply that is right in one position can be wrong after one small change, such as a different third move for White. A familiar-looking position is not the same as the one you know.</p>
+
+<h2 id="count">Counting a square</h2>
+<p>Count the pieces that can capture on a square, including ones that line up behind others, such as a rook behind a rook. Count the defenders the same way. Then play the exchange out, cheapest piece first, and stop where a capture starts to lose material. Pawn 1, knight and bishop 3, rook 5, queen 9.</p>
+<p>Two examples show why the numbers alone mislead.</p>
+<p><b>Looks bad but is fine.</b> Your pawn on e4 is attacked by a knight and a bishop. It is defended once, by your pawn on d3. That is two against one. But if the knight takes first, your d3 pawn takes it, and then the bishop takes a pawn. The attacker gave 3 points for 2. They will not do it.</p>
+{{board fen="6k1/ppp2ppp/5nb1/8/4P3/3P4/PPP2PPP/6K1" hl="f6:a,g6:a,e4:g" turn="Black" alt="White pawn on e4 attacked by a black knight and bishop and defended by a pawn on d3"}}
+The pawn on e4 is attacked twice and defended once. But Nxe4 dxe4 Bxe4 gives a knight for two pawns, so Black will not do it.
+{{/board}}
+<p><b>Looks fine but is not.</b> Your knight on f5 is attacked by a pawn on e6, and you have two defenders. That feels safe. But the pawn takes your knight (3) and you take the pawn (1). You are down 2. Defenders do not help when the attacker is worth less than the piece it takes.</p>
+{{board fen="4r1k1/pb1n2pp/4p3/5N2/8/8/PPB3PP/5RK1" hl="e6:a,f5:g" turn="Black" alt="White knight on f5 attacked by a black pawn on e6 and defended by a bishop and a rook"}}
+The knight on f5 is defended twice (bishop and rook) and attacked once. But exf5 wins a knight for a pawn, and the two defenders only win the pawn back.
+{{/board}}
+<p>As a general rule, a knight, bishop, rook or queen that is attacked by an enemy pawn has to move, unless you have a good reason to allow the trade. A pawn attacked by another pawn is different. Pawns trade evenly, so it does not need to run away. People forget the first case because pawns look harmless.</p>
+
+<h2 id="try">Try it</h2>
+<p>Look at this position as if it were your own game and find every piece that nothing defends. Then open the answer.</p>
+{{puzzle fen="rn1qkbnr/ppp2ppp/3p4/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R" turn="Black" alt="Italian-style position with a white bishop on c4 and a black bishop on g4" question="Which pieces are loose?"}}
+{{answer hl="c4:g,g4:g"}}The bishops on c4 and g4. Neither is attacked right now, which is why they are easy to miss. A move that attacks either one wins it for free unless you saw it coming.{{/answer}}
+{{/puzzle}}
+
+<h2 id="time">Time and tilt</h2>
+<p>You can have the best routine and still blunder if you run it at the wrong moments.</p>
+<p>Spend your time on the quiet moves. Most people slow down in complicated positions, which is fine, and race through simple ones, which is where pieces go. A recapture or a safe developing move deserves five seconds too.</p>
+<p>Work out roughly how long an average move can take. Spread your starting time over about 35 moves and add the increment. At 15+10 that is around 35 seconds a move. At 90+30 it is about 3 minutes. Most moves should take about that long. Obvious moves can take less, and moves where a lot is going on can take several times more.</p>
+<p>These deserve the extra time: a piece sacrifice, any move that wins material, a move you think wins or loses the game, a position full of checks and captures, the first move after you leave opening theory you know, and trades that change the pawn structure or swap a knight for a bishop. Opening moves you know well, and moves where there is only one sensible answer (look for checks first), can be played fast.</p>
+<p>Be careful right after something happens. Blunders pile up just after your opponent blunders (you relax, or hurry to cash in), after you win material, and straight after your own mistake (you try to fix it fast). Slow down for one more move each time.</p>
+<p>Pick a time control that leaves room for the check. At 10+0 it does not fit. Use 15+10 as the shortest while you build the habit, longer if you can, and always with an increment. It feels slow at first. Doing something slowly and correctly until it is automatic is how it becomes fast, and trying to go fast first does not work. A few quick games a day for fun are fine. Most of your games should be the slow ones.</p>
+
+<h2 id="nothing">When nothing is hanging</h2>
+<p>The check keeps you safe. It does not tell you what to play. When neither side has a tactic, ask yourself three things.</p>
+<p><b>Where are the weaknesses?</b> Yours and theirs: pawns that are hard to defend, squares no pawn can guard any more, a king with few friends nearby.</p>
+<p><b>Which of my pieces is worst placed?</b> Find it and improve it. A knight on the edge, a bishop stuck behind its own pawns, a rook that sees nothing.</p>
+<p><b>What does my opponent want?</b> Their last move had a reason. If you cannot see it, you are the one about to be surprised.</p>
+<p>In the opening, with no tactics on the board, a simple order works. Take the centre with pawns. Develop the knights, then the bishops, to squares where they do something. Castle, usually short. Get the queen off the back rank so the rooks can see each other, and put the rooks on open files. If you have a spare move, play h3 or h6 so a back rank mate is never on. In the endgame bring your king towards the middle, where it counts almost like an extra piece, and push passed pawns. A pawn about to queen is worth a lot, because something has to be given up to stop it.</p>
+
+<h2 id="month">A month of practice</h2>
+<p>About half an hour a day. Do not skip the first week; it is the slow part that builds the habit.</p>
+<p><b>Week 1.</b> One slow game a day, 15+10 or longer. Run the four questions on every move, even though it feels silly. Ignore the result. Afterwards, review only your own blunders.</p>
+<p><b>Week 2.</b> Same game, plus ten short puzzles a day. Before you solve each one, say out loud what the opponent threatens. This trains the first two questions on their own.</p>
+<p><b>Week 3.</b> Same again, and in every game you review, pick five captures and count the square before you look at the engine. Then compare. Track how often your count was right.</p>
+<p><b>Week 4.</b> Go through your log, below. How many blunders per game compared with week 1? Which kind is still most common? Spend the next month on that one kind.</p>
+
+<h2 id="review">Reviewing a loss</h2>
+<p>A lot of the improvement happens after the game. A five minute game is not worth it, but a long game you lost deserves twenty minutes.</p>
+<p><b>Engine last.</b> If you switch it on straight away, it decides what you think about the position. Go through the game yourself first. Find the point where you were clearly worse and walk back to the first move that let it happen. Try other moves on the board. Then turn the engine on and compare.</p>
+<p><b>Keep asking why.</b> "I didn't see it" is where the review starts, not where it ends. Why not? Did you skip checks? Were you short of time? Did you assume a piece was protected without looking? "I'm bad at chess" is not an answer, because there is nothing you can do with it. "I don't count attackers before I trade" is an answer.</p>
+<p><b>Finish with three to five takeaways</b> in your own words. For example: pushing both ...e6 and ...g6 left the dark squares weak. Chasing a pawn cost me two moves of development. If you can, go through the game with a friend at about your level. Explaining your thinking out loud finds more than the engine does.</p>
+
+<h2 id="log">Keep a blunder log</h2>
+<p>After every loss, and any win where you were nearly lost, find the move that decided it and write one line.</p>
+<div class="tbl"><table>
+<thead><tr><th>Move</th><th>What I played</th><th>What I missed</th><th>Kind (1 to 5)</th></tr></thead>
+<tbody>
+<tr><td>14</td><td>Knight to f5</td><td>Pawn on e6 attacks f5</td><td>1</td></tr>
+<tr><td>23</td><td>Rook to the c file</td><td>Their last move set up a fork</td><td>2</td></tr>
+<tr><td>31</td><td>Queen takes pawn</td><td>A rook behind it defended the pawn</td><td>4</td></tr>
+</tbody></table></div>
+<p>After ten lines, count the kinds. One or two will stand out, and it is usually not the one you expected. An engine will show you the move you should have played. It will not tell you why you did not see it, and that is what the log is for.</p>
