@@ -1,6 +1,6 @@
 // ================= "Something new is coming" popup =================
-// Shown once to players on the home side of the site. "I'm interested" puts a signed-in player on the
-// list (hb/notify/u_<username>); a signed-out visitor is sent to /improve/ to leave an email or sign up.
+// Shown once to signed-in players. "I'm interested" puts a signed-in player on the
+// list (hb/notify/u_<username>); 
 // "Not now" asks again after 14 days, at most twice. Staff never see it (add ?popup=1 to test).
 (function(){
   var KEY = 'pw-impop', WAIT = 14 * 24 * 3600 * 1000;
@@ -24,7 +24,8 @@
   function admin(){ try{ return !!(window.pawniacIsAdmin && window.pawniacIsAdmin()); }catch(e){ return false; } }
   function tick(){
     if(shown) return;
-    if(++tries > 24) return;                       // stop trying after about two minutes
+    if(++tries > 60) return;                       // stop trying after about five minutes
+    if(!(typeof ME !== 'undefined' && ME && ME.username)){ setTimeout(tick, 5000); return; }   // signed-in players only, so first-time visitors and search traffic never meet a popup
     if(!force && admin()) { setTimeout(tick, 5000); return; }
     if(busy()){ setTimeout(tick, 5000); return; }
     show();
@@ -75,7 +76,7 @@
     ov.addEventListener('mousedown', function(e){ if(e.target === ov) later(); });
     yes.onclick = async function(){
       var me = (typeof ME !== 'undefined' && ME && ME.username) ? ME.username : '';
-      if(!me){ put({done:1}); location.href = '/improve/'; return; }
+      if(!me){ close(); return; }
       yes.disabled = true;
       try{
         await db.ref('hb/notify/u_' + me.toLowerCase()).set({username:me, ts:firebase.database.ServerValue.TIMESTAMP});
