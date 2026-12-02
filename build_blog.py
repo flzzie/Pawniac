@@ -221,15 +221,9 @@ INSIDE = ["Five kinds of blunder, and which one is yours", "Four questions to as
 
 def index_page():
     f = ARTICLES[0]
-    demo = render_shortcodes(
-        '{{puzzle fen="q3k3/p4ppp/N7/8/8/8/5PPP/5RK1" turn="White" alt="White knight on a6, black queen on a8 and king on e8" '
-        'question="Find the move that wins the queen." solution="a6c7"}}'
-        '{{answer hl="a6:a,e8:g,a8:g"}}Knight to c7 gives check and attacks the queen on a8 at the same time. '
-        'The king has to move, and the queen is gone. This is a fork, and one of the patterns the guide teaches you to spot.{{/answer}}{{/puzzle}}')
     hero = ('<section class="hero2"><div class="h2l"><span class="eyebrow">Pawniac Learn</span><h1>Stop giving pieces away.</h1>'
             '<p class="lede">Short, plain guides with positions you can play on the page. No jargon, no fluff, and free.</p>'
-            '<div class="btns"><a class="btn" href="/blog/%s/">Read the first guide</a><a class="btn ghost" href="/puzzle/">Daily puzzle</a></div></div>'
-            '<div class="h2r"><span class="trynow">Try one now</span>%s</div></section>' % (f["slug"], demo))
+            '<div class="btns"><a class="btn" href="/blog/%s/">Read the first guide</a><a class="btn ghost" href="/puzzle/">Daily puzzle</a></div></div></section>' % f["slug"])
     inside = "".join("<li>%s</li>" % e(x) for x in INSIDE)
     guide = ('<section class="guide"><div class="gh"><span class="eyebrow">Guide 1</span><div class="meta"><span>8 min read</span><span>3 positions</span><span>2 puzzles</span></div></div>'
              '<h2>%s</h2><p class="gl">%s</p><div class="gcols"><div><b class="gb">Inside</b><ul class="gul">%s</ul></div>'
