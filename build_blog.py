@@ -81,8 +81,22 @@ def squares(fen, hl, flip=False):
     return "".join(out)
 
 
-def board_html(fen, hl, alt, flip=False):
-    return '<div class="bd" role="img" aria-label="%s">%s</div>' % (e(alt), squares(fen, hl, flip))
+def arrow_svg(mv, flip=False):
+    """an arrow from one square to another, drawn over the board (mv like 'a6c7')"""
+    def xy(sq):
+        f, r = "abcdefgh".index(sq[0]), int(sq[1]) - 1
+        return ((7 - f if flip else f) + .5, (r if flip else 7 - r) + .5)
+    (x1, y1), (x2, y2) = xy(mv[:2]), xy(mv[2:4])
+    d = ((x2 - x1) ** 2 + (y2 - y1) ** 2) ** .5
+    x2, y2 = x2 - (x2 - x1) / d * .5, y2 - (y2 - y1) / d * .5     # stop short so the head does not cover the piece
+    return ('<svg class="arr" viewBox="0 0 8 8" aria-hidden="true"><defs><marker id="ah" markerWidth="4" markerHeight="4" refX="2.2" refY="2" orient="auto">'
+            '<path d="M0,0 L4,2 L0,4 z" fill="#d9822b"/></marker></defs>'
+            '<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="#d9822b" stroke-width=".2" stroke-linecap="round" marker-end="url(#ah)" opacity=".92"/></svg>'
+            % (x1, y1, x2, y2))
+
+
+def board_html(fen, hl, alt, flip=False, arrow=""):
+    return '<div class="bd" role="img" aria-label="%s">%s%s</div>' % (e(alt), squares(fen, hl, flip), arrow_svg(arrow, flip) if arrow else "")
 
 
 def chip(turn):
@@ -98,7 +112,7 @@ def render_shortcodes(body):
         a = dict(ATTR.findall(m.group(1)))
         cap = m.group(2).strip()
         return ('<figure class="fig">%s<figcaption>%s<p>%s</p>%s</figcaption></figure>'
-                % (board_html(a["fen"], a.get("hl", ""), a["alt"]), chip(a["turn"]), cap, LEGEND if a.get("hl") else ""))
+                % (board_html(a["fen"], a.get("hl", ""), a["alt"], False, a.get("arrow", "")), chip(a["turn"]), cap, LEGEND if a.get("hl") else ""))
 
     def puzzle(m):
         a = dict(ATTR.findall(m.group(1)))
@@ -190,22 +204,21 @@ def article_page(a):
 
 def index_page():
     f = ARTICLES[0]
-    mins = 8
-    mini = board_html("r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR", "h5:a,f7:g", "A queen and bishop aiming at f7")
-    hero = ('<section class="hero"><span class="eyebrow">Pawniac Learn</span><h1>Stop giving pieces away.</h1>'
-            '<p class="lede">Short, plain guides with positions you can try right on the page. No jargon, no fluff.</p></section>')
-    feat = ('<a class="feat" href="/blog/%s/"><div class="fb">%s</div><div class="ft"><span class="eyebrow">Start here</span>'
-            '<h2>%s</h2><p>%s</p><div class="meta"><span>%d min read</span><span>3 positions</span><span>2 puzzles</span></div>'
-            '<span class="btn">Read the guide</span></div></a>' % (f["slug"], mini, e(f["h1"]), e(f["lede"]), mins))
-    tips = ('<section class="tips"><div><b>1</b><h3>Read a little</h3><p>Each guide is one idea you can use in your next game.</p></div>'
-            '<div><b>2</b><h3>Try the puzzles</h3><p>Click the board. You get told straight away if you are right.</p></div>'
-            '<div><b>3</b><h3>Play it</h3><p>Take it to a game against the bot or a friend.</p></div></section>')
-    cta = ('<div class="cta"><div><h3>Ready to try it?</h3><p>Play a game and watch for the move that gives something away.</p></div>'
-           '<div class="btns"><a class="btn" href="/">Play now</a><a class="btn ghost" href="/puzzle/">Daily puzzle</a></div></div>')
-    main = '<div class="art">%s%s%s%s</div>' % (hero, feat, tips, cta)
+    puz = render_shortcodes(
+        '{{puzzle fen="3qk3/pp3ppp/8/4N3/8/8/5PPP/4R1K1" turn="White" alt="White rook on e1 behind a white knight on e5, facing the black king on e8" '
+        'question="How do you win the queen?" solution="e5c6"}}'
+        '{{answer hl="e1:a,c6:a,e8:g,d8:g"}}Knight to c6. The knight steps off the e-file, so the rook gives check, and the knight also attacks the queen on d8. Black must answer the check, then White takes the queen.{{/answer}}'
+        '{{/puzzle}}')
+    hero = ('<section class="home"><div><h1>Stop giving pieces away.</h1>'
+            '<p class="lede">Plain chess guides with positions you can play right on the page.</p>'
+            '<div class="btns"><a class="btn" href="/blog/%s/">Read the guide</a><a class="btn ghost" href="/">Play a game</a></div>'
+            '<p class="try">The board is live. Try the puzzle: click a piece, then a square, or drag it.</p></div>'
+            '<div>%s</div></section>' % (f["slug"], puz))
+    guides = ('<section class="guides"><h2>Guides</h2><a class="grow" href="/blog/%s/"><b>%s</b><span>8 min read &middot; 2 puzzles</span><p>%s</p></a>'
+              '<p class="soon">More guides are on the way.</p></section>' % (f["slug"], e(f["h1"]), e(f["lede"])))
     return page("Learn Chess: Guides for Improving Your Game | Pawniac",
                 "Plain chess advice with positions you can try: how to stop blundering pieces, how to calculate, and more.",
-                "/blog/", main)
+                "/blog/", '<div class="art">%s%s</div>' % (hero, guides))
 
 
 def write(path, content):
