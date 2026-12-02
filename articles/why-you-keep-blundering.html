@@ -28,9 +28,9 @@ Knight to c7 gives check and attacks the queen on a8 at the same time. The king 
 <p>Pick your move the normal way. Then, before you click, ask four things, in this order.</p>
 <p><b>What did they just do?</b> Find the piece that moved and ask a few things about it.</p>
 <p>What does it attack from its new square? What did it leave behind: a pawn it was guarding, a square it was covering? And what was it blocking? If a piece moves off a line, the piece behind it may suddenly be attacking something. That is a discovered attack, and it means one move can make two threats at once, so look at the pieces behind the one that moved as well.</p>
-{{puzzle fen="3qk3/pp3ppp/8/4N3/8/8/5PPP/4R1K1" turn="White" alt="White rook on e1 behind a white knight on e5, facing the black king on e8" question="How does White win the queen?"}}
+{{puzzle fen="3qk3/pp3ppp/8/4N3/8/8/5PPP/4R1K1" turn="White" alt="White rook on e1 behind a white knight on e5, facing the black king on e8" question="How does White win the queen?" solution="e5c6"}}
 {{hint}}Look at the piece behind the knight on e5.{{/hint}}
-{{answer hl="e1:a,e5:a,e8:g,d8:g"}}Knight to c6. The knight moves off the e-file, so the rook on e1 gives check, and the knight itself attacks the queen on d8. Black has to deal with the check, and then White takes the queen.{{/answer}}
+{{answer hl="e1:a,c6:a,e8:g,d8:g"}}Knight to c6. The knight moves off the e-file, so the rook on e1 gives check, and the knight itself attacks the queen on d8. Black has to deal with the check, and then White takes the queen.{{/answer}}
 {{/puzzle}}
 <p>Also check whether it gave check, whether it attacks one of your pieces with something worth less (a pawn hitting your knight), whether it opened a file or diagonal towards your king, and whether it threatens mate or a pawn promotion. Sometimes the move is only preparation, such as a pawn push that sets up a fork next turn. Ask what they would play next if it were their turn again.</p>
 
@@ -63,7 +63,7 @@ The knight on f5 is defended twice (bishop and rook) and attacked once. But exf5
 
 <h2 id="try">Try it</h2>
 <p>Look at this position as if it were your own game and find every piece that nothing defends. Then open the answer.</p>
-{{puzzle fen="rn1qkbnr/ppp2ppp/3p4/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R" turn="Black" alt="Italian-style position with a white bishop on c4 and a black bishop on g4" question="Which pieces are loose?"}}
+{{puzzle fen="rn1qkbnr/ppp2ppp/3p4/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R" turn="Black" alt="Italian-style position with a white bishop on c4 and a black bishop on g4" question="Which pieces are loose?" targets="c4,g4"}}
 {{answer hl="c4:g,g4:g"}}The bishops on c4 and g4. Neither is attacked right now, which is why they are easy to miss. A move that attacks either one wins it for free unless you saw it coming.{{/answer}}
 {{/puzzle}}
 

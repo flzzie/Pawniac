@@ -10,10 +10,12 @@ Run from build_routes.py (the deploy does this). Pages it makes carry the line
 To add an article: add an entry to ARTICLES below and put its text in articles/<slug>.html.
 In the text you can use:
   {{board fen="..." hl="a6:a,e8:g" turn="White" alt="..."}} caption {{/board}}
-  {{puzzle fen="..." turn="White" alt="..." question="..."}}
-     {{hint}}...{{/hint}}  {{answer hl="e1:a"}}...{{/answer}}
+  {{puzzle fen="..." turn="White" alt="..." question="..." solution="e5c6"}}      (click the piece, then the square)
+  {{puzzle fen="..." turn="Black" alt="..." question="..." targets="c4,g4"}}      (click the pieces, then Check)
+     {{hint}}...{{/hint}}  {{answer hl="e1:a,c6:a,d8:g"}}...{{/answer}}
   {{/puzzle}}
-hl marks squares: a = amber (makes the threat), g = green (under threat).
+hl marks squares: a = amber (makes the threat), g = green (under threat). In a puzzle, the answer's hl is
+drawn on the board AFTER the solution move has been played. A puzzle is drawn from the side to move.
 """
 import html
 import json
@@ -55,7 +57,7 @@ def e(s):
     return html.escape(s, quote=True)
 
 
-def squares(fen, hl):
+def squares(fen, hl, flip=False):
     marks = {}
     for part in (hl or "").split(","):
         if ":" in part:
@@ -72,13 +74,15 @@ def squares(fen, hl):
                 if name in marks:
                     cls += " h" + marks[name]
                 img = '<img src="%s" alt="">' % PIECE[p] if p else ""
-                out.append('<i class="%s">%s</i>' % (cls, img))
+                out.append('<i class="%s" data-sq="%s">%s</i>' % (cls, name, img))
                 c += 1
+    if flip:
+        out.reverse()          # turn the board round so the side to move is at the bottom
     return "".join(out)
 
 
-def board_html(fen, hl, alt):
-    return '<div class="bd" role="img" aria-label="%s">%s</div>' % (e(alt), squares(fen, hl))
+def board_html(fen, hl, alt, flip=False):
+    return '<div class="bd" role="img" aria-label="%s">%s</div>' % (e(alt), squares(fen, hl, flip))
 
 
 def chip(turn):
@@ -102,27 +106,47 @@ def render_shortcodes(body):
         hint = re.search(r"\{\{hint\}\}(.*?)\{\{/hint\}\}", inner, re.S)
         ans = re.search(r"\{\{answer([^}]*)\}\}(.*?)\{\{/answer\}\}", inner, re.S)
         hl = dict(ATTR.findall(ans.group(1))).get("hl", "") if ans else ""
+        sol, targets = a.get("solution", ""), a.get("targets", "")
+        kind = "move" if sol else ("squares" if targets else "")
+        flip = a["turn"].lower().startswith("b")
+        prompt = {"move": "Click the piece you would move, then the square it goes to.",
+                  "squares": "Click every piece you think is loose, then press Check.", "": ""}[kind]
         h = ""
         if hint:
             h += '<details class="dt"><summary>Show hint</summary><p>%s</p></details>' % hint.group(1).strip()
         if ans:
-            h += ('<details class="dt"><summary>Show the answer</summary><div class="ans">%s<p>%s</p>%s</div></details>'
-                  % (board_html(a["fen"], hl, a["alt"] + ", with the answer marked"), ans.group(2).strip(), LEGEND if hl else ""))
-        return ('<figure class="fig puz">%s<figcaption><span class="tag">Puzzle</span>%s<p class="q">%s %s</p>%s</figcaption></figure>'
-                % (board_html(a["fen"], "", a["alt"]), chip(a["turn"]), e(a["question"]), "", h))
+            h += ('<details class="dt ansd"><summary>Show the answer</summary><div class="ans"><p>%s</p>%s</div></details>'
+                  % (ans.group(2).strip(), LEGEND if hl else ""))
+        tools = ""
+        if kind:
+            tools = '<div class="pb">%s<button type="button" class="rst">Reset</button></div>' % (
+                '<button type="button" class="chk">Check</button>' if kind == "squares" else "")
+        data = ' data-kind="%s" data-sol="%s" data-targets="%s" data-hl="%s" data-turn="%s" data-prompt="%s"' % (
+            kind, e(sol), e(targets), e(hl), "b" if flip else "w", e(prompt))
+        return ('<figure class="fig puz"%s>%s<figcaption><span class="tag">Puzzle</span>%s<p class="q">%s</p>'
+                '<p class="msg" aria-live="polite">%s</p>%s%s</figcaption></figure>'
+                % (data, board_html(a["fen"], "", a["alt"], flip), chip(a["turn"]), e(a["question"]), e(prompt), tools, h))
 
     body = re.sub(r"\{\{board([^}]*)\}\}(.*?)\{\{/board\}\}", board, body, flags=re.S)
     body = re.sub(r"\{\{puzzle([^}]*)\}\}(.*?)\{\{/puzzle\}\}", puzzle, body, flags=re.S)
     return body
 
 
-NAV = [("/", "Play"), ("/bot/", "Play Bot"), ("/minigames/", "Minigames"), ("/quiz/", "Quiz"), ("/analyze/", "Analyze"),
-       ("/leaderboard/", "Leaderboard"), ("/help/", "Help"), ("/puzzle/", "Puzzle"), ("/blog/", "Learn"), ("/donate/", "Donate")]
+def nav_html():
+    """the same menu as the app: Play and Learn are dropdowns (see js/script_73.js)"""
+    def grp(label, href, kids, act):
+        top = ('<a href="%s">%s</a>' % (href, label)) if href else ('<a role="button" tabindex="0">%s</a>' % label)
+        panel = "".join('<a href="%s"%s>%s</a>' % (h, ' class="active"' if h == "/blog/" else "", n) for h, n in kids)
+        return ('<div class="nd%s">%s<span class="nd-caret" aria-hidden="true">&#9662;</span><div class="nd-panel">%s</div></div>'
+                % (" act" if act else "", top, panel))
+    return (grp("Play", "/", [("/bot/", "Play bot"), ("/minigames/", "Minigames")], False)
+            + grp("Learn", None, [("/puzzle/", "Puzzle"), ("/quiz/", "Quiz"), ("/blog/", "Articles")], True)
+            + "".join('<a href="%s">%s</a>' % (h, n) for h, n in [("/analyze/", "Analyze"), ("/leaderboard/", "Leaderboard"), ("/help/", "Help"), ("/donate/", "Donate")]))
 
 
 def page(title, desc, path, main, jsonld=""):
     url = DOMAIN + path
-    nav = "".join('<a href="%s"%s>%s</a>' % (h, ' class="active"' if h == "/blog/" else "", n) for h, n in NAV)
+    nav = nav_html()
     return ("<!DOCTYPE html>\n<!-- " + MARK + ": do not edit -->\n"
             '<html lang="en">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n'
             "<script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('pawniac-theme')||'dark')}catch(e){}</script>\n"
@@ -165,9 +189,20 @@ def article_page(a):
 
 
 def index_page():
-    cards = "".join('<a class="acard" href="/blog/%s/"><b>%s</b><span>%s</span></a>' % (a["slug"], e(a["h1"]), e(a["lede"])) for a in ARTICLES)
-    main = ('<section class="art"><h1>Learn</h1><p class="lede">Plain advice for playing better chess, with positions you can try.</p>'
-            '<div class="cards">%s</div></section>' % cards)
+    f = ARTICLES[0]
+    mins = 8
+    mini = board_html("r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR", "h5:a,f7:g", "A queen and bishop aiming at f7")
+    hero = ('<section class="hero"><span class="eyebrow">Pawniac Learn</span><h1>Stop giving pieces away.</h1>'
+            '<p class="lede">Short, plain guides with positions you can try right on the page. No jargon, no fluff.</p></section>')
+    feat = ('<a class="feat" href="/blog/%s/"><div class="fb">%s</div><div class="ft"><span class="eyebrow">Start here</span>'
+            '<h2>%s</h2><p>%s</p><div class="meta"><span>%d min read</span><span>3 positions</span><span>2 puzzles</span></div>'
+            '<span class="btn">Read the guide</span></div></a>' % (f["slug"], mini, e(f["h1"]), e(f["lede"]), mins))
+    tips = ('<section class="tips"><div><b>1</b><h3>Read a little</h3><p>Each guide is one idea you can use in your next game.</p></div>'
+            '<div><b>2</b><h3>Try the puzzles</h3><p>Click the board. You get told straight away if you are right.</p></div>'
+            '<div><b>3</b><h3>Play it</h3><p>Take it to a game against the bot or a friend.</p></div></section>')
+    cta = ('<div class="cta"><div><h3>Ready to try it?</h3><p>Play a game and watch for the move that gives something away.</p></div>'
+           '<div class="btns"><a class="btn" href="/">Play now</a><a class="btn ghost" href="/puzzle/">Daily puzzle</a></div></div>')
+    main = '<div class="art">%s%s%s%s</div>' % (hero, feat, tips, cta)
     return page("Learn Chess: Guides for Improving Your Game | Pawniac",
                 "Plain chess advice with positions you can try: how to stop blundering pieces, how to calculate, and more.",
                 "/blog/", main)
