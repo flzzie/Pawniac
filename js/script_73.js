@@ -13,6 +13,7 @@
   st.textContent =
     '.navbar{overflow:visible !important;flex-wrap:wrap}' +
     '.nd{display:flex;align-items:stretch}' +
+    '@media(min-width:700px){#navbar{gap:10px;padding:0 14px}#navbar [data-nav="help"]{margin-left:auto}}' +
     '.nd-caret{display:inline-flex;align-items:center;padding:0 8px 0 0;margin-left:-8px;cursor:pointer;color:#a9a498;font-size:10px;border-bottom:3px solid transparent}' +
     '.nd.on > a, .nd.on > .nd-caret{color:#fff !important}' +
     '.nd.act > a, .nd.act > .nd-caret{border-bottom-color:#4fb59a}' +
