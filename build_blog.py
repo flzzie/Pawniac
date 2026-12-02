@@ -72,7 +72,7 @@ def squares(fen, hl):
                 if name in marks:
                     cls += " h" + marks[name]
                 img = '<img src="%s" alt="">' % PIECE[p] if p else ""
-                out.append('<i class="%s">%s</i>' % (cls, img))
+                out.append('<i class="%s" data-sq="%s"%s>%s</i>' % (cls, name, ' data-p="%s"' % p if p else "", img))
                 c += 1
     return "".join(out)
 
@@ -108,8 +108,15 @@ def render_shortcodes(body):
         if ans:
             h += ('<details class="dt"><summary>Show the answer</summary><div class="ans">%s<p>%s</p>%s</div></details>'
                   % (board_html(a["fen"], hl, a["alt"] + ", with the answer marked"), ans.group(2).strip(), LEGEND if hl else ""))
-        return ('<figure class="fig puz">%s<figcaption><span class="tag">Puzzle</span>%s<p class="q">%s %s</p>%s</figcaption></figure>'
-                % (board_html(a["fen"], "", a["alt"]), chip(a["turn"]), e(a["question"]), "", h))
+        live = ""
+        how = ""
+        if a.get("sol"):
+            live = ' data-sol="%s"' % a["sol"]; how = '<p class="how">Tap the piece you would move, then the square it goes to.</p>'
+        elif a.get("pick"):
+            live = ' data-pick="%s"' % a["pick"]; how = '<p class="how">Tap the pieces on the board.</p>'
+        res = '<p class="res" role="status" aria-live="polite"></p>' if live else ""
+        return ('<figure class="fig puz"%s data-turn="%s">%s<figcaption><span class="tag">Puzzle</span>%s<p class="q">%s</p>%s%s%s</figcaption></figure>'
+                % (live, a["turn"][0].lower(), board_html(a["fen"], "", a["alt"]), chip(a["turn"]), e(a["question"]), how, res, h))
 
     body = re.sub(r"\{\{board([^}]*)\}\}(.*?)\{\{/board\}\}", board, body, flags=re.S)
     body = re.sub(r"\{\{puzzle([^}]*)\}\}(.*?)\{\{/puzzle\}\}", puzzle, body, flags=re.S)
@@ -180,10 +187,27 @@ def article_page(a):
     return page(a["title"], a["desc"], "/blog/%s/" % a["slug"], main, '<script type="application/ld+json">%s</script>\n' % ld.replace("</", "<\\/"))
 
 
+SOON = [("N", "How to calculate a move", "Candidate moves, what to look at first, and how to stop at the right moment."),
+        ("B", "How to analyse your own games", "A review routine that finds the real mistake and does not just copy the engine."),
+        ("R", "How to find the move to play", "What to do when nothing is hanging and you have no plan."),
+        ("Q", "Three questions for every position", "The short list that keeps you from drifting in quiet positions."),
+        ("K", "Choosing a time control", "How much time a move really gets, and what to play while you build habits.")]
+
+
 def index_page():
-    cards = "".join('<a class="acard" href="/blog/%s/"><b>%s</b><span>%s</span></a>' % (a["slug"], e(a["h1"]), e(a["lede"])) for a in ARTICLES)
-    main = ('<section class="art"><h1>Learn</h1><p class="lede">Plain advice for playing better chess, with positions you can try.</p>'
-            '<div class="cards">%s</div></section>' % cards)
+    a = ARTICLES[0]
+    feat_board = board_html("3qk3/pp3ppp/8/4N3/8/8/5PPP/4R1K1", "e1:a,e5:a,e8:g,d8:g", "A chess position from the article")
+    soon = "".join('<div class="soon"><img src="/images/w%s.svg" alt="" width="44" height="44"><div><i>Coming soon</i><b>%s</b><span>%s</span></div></div>'
+                   % (k, e(t), e(d)) for k, t, d in SOON)
+    main = ('<section class="lhero"><span class="ltag">Learn</span><h1>Get better at chess,<br>one position at a time</h1>'
+            '<p class="lede">Plain advice that you can try on the board. No theory dumps, just the habits that win games.</p></section>'
+            '<a class="feat" href="/blog/%s/"><div class="ft"><span class="kick">Start here</span><h2>%s</h2><p>%s</p>'
+            '<span class="btn">Read the guide</span><span class="meta">Includes two puzzles you can solve on the page</span></div>'
+            '<div class="fb">%s</div></a>'
+            '<h2 class="lh">More guides on the way</h2><div class="soons">%s</div>'
+            '<aside class="cta"><div><h3>Practise what you read</h3><p>Play a slow game against a bot and run the questions on every move, '
+            'then solve a few puzzles.</p></div><div class="btns"><a class="btn" href="/bot/">Play a bot</a><a class="btn ghost" href="/puzzle/">Puzzles</a></div></aside>'
+            % (a["slug"], e(a["h1"]), e(a["lede"]), feat_board, soon))
     return page("Learn Chess: Guides for Improving Your Game | Pawniac",
                 "Plain chess advice with positions you can try: how to stop blundering pieces, how to calculate, and more.",
                 "/blog/", main)
