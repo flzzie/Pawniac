@@ -19,6 +19,7 @@
     '.nd.act > a, .nd.act > .nd-caret{border-bottom-color:#4fb59a}' +
     '.nd-panel{display:none;position:fixed;z-index:1250;min-width:180px;background:#2e2a24;border:1px solid #3a372f;border-radius:8px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.3)}' +
     '.nd.open .nd-panel{display:block}' +
+    '.nd-panel a,.nd > a{text-decoration:none !important}' +
     '.nd-panel a{display:block;border:0 !important;padding:11px 14px !important;border-radius:6px;font-size:13px}' +
     '.nd-panel a:hover{background:rgba(255,255,255,.08)}' +
     '.nd-panel a.active{background:rgba(79,181,154,.18)}' +
