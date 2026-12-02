@@ -141,7 +141,7 @@ def nav_html():
                 % (" act" if act else "", top, panel))
     return (grp("Play", "/", [("/bot/", "Play bot"), ("/minigames/", "Minigames")], False)
             + grp("Learn", None, [("/puzzle/", "Puzzle"), ("/quiz/", "Quiz"), ("/blog/", "Articles")], True)
-            + "".join('<a href="%s">%s</a>' % (h, n) for h, n in [("/analyze/", "Analyze"), ("/leaderboard/", "Leaderboard"), ("/help/", "Help"), ("/donate/", "Donate")]))
+            + "".join('<a href="%s"%s>%s</a>' % (h, ' data-r="1"' if n == "Help" else "", n) for h, n in [("/analyze/", "Analyze"), ("/leaderboard/", "Leaderboard"), ("/help/", "Help"), ("/donate/", "Donate")]))
 
 
 def page(title, desc, path, main, jsonld=""):

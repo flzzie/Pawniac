@@ -11,7 +11,7 @@ a{color:var(--accent)}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);font-size:28px;font-weight:700;letter-spacing:-.5px}
 button{background:var(--btn);color:#fff;border:none;border-radius:7px;padding:11px 18px;font-size:13.5px;font-weight:600;cursor:pointer;font-family:inherit}
 button.secondary{background:var(--soft);color:var(--ink)}
-.nav{display:flex;gap:2px;background:var(--nav);border-radius:8px;padding:0 8px;margin-bottom:32px;overflow-x:auto}
+.nav{display:flex;gap:2px;background:var(--nav);border-radius:8px;padding:0 8px;margin-bottom:32px;flex-wrap:wrap}
 [data-theme=dark] .nav{border:1px solid var(--line)}
 .nav a{color:var(--navtx);font-size:13px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;padding:14px;white-space:nowrap;text-decoration:none;border-bottom:3px solid transparent}
 .nav a:hover,.nav a.active{color:#fff}
@@ -113,3 +113,6 @@ th,td{padding:12px 14px;border-bottom:1px solid var(--line)}
 .pb{display:flex;gap:8px;margin-bottom:6px}
 .pb button{min-height:44px}
 .pb .rst{background:var(--soft);color:var(--ink)}
+
+.nav a[data-r]{margin-left:auto}
+@media(min-width:700px){.nav{gap:10px;padding:0 14px}}
