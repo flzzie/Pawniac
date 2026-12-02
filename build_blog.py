@@ -209,21 +209,36 @@ def article_page(a):
     return page(a["title"], a["desc"], "/blog/%s/" % a["slug"], main, '<script type="application/ld+json">%s</script>\n' % ld.replace("</", "<\\/"))
 
 
+SOON = [("N", "How to calculate a move", "Candidate moves, what to look at first, and when to stop thinking."),
+        ("B", "How to analyse your own games", "A review routine that finds the real mistake, not just the engine's opinion."),
+        ("R", "How to find a move when nothing is hanging", "What to do in quiet positions when you have no plan."),
+        ("Q", "Three questions for every position", "A short list that keeps you from drifting."),
+        ("K", "Choosing a time control", "How much time a move really gets, and what to play while you build habits.")]
+INSIDE = ["Five kinds of blunder, and which one is yours", "Four questions to ask before every move",
+          "How to count a square: attackers, defenders, value", "Two puzzles you solve on the page",
+          "A one-month practice plan", "How to review a lost game"]
+
+
 def index_page():
     f = ARTICLES[0]
-    mins = 8
-    mini = board_html("r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR", "h5:a,f7:g", "A queen and bishop aiming at f7")
-    hero = ('<section class="hero"><span class="eyebrow">Pawniac Learn</span><h1>Stop giving pieces away.</h1>'
-            '<p class="lede">Short, plain guides with positions you can try right on the page. No jargon, no fluff.</p></section>')
-    feat = ('<a class="feat" href="/blog/%s/"><div class="fb">%s</div><div class="ft"><span class="eyebrow">Start here</span>'
-            '<h2>%s</h2><p>%s</p><div class="meta"><span>%d min read</span><span>3 positions</span><span>2 puzzles</span></div>'
-            '<span class="btn">Read the guide</span></div></a>' % (f["slug"], mini, e(f["h1"]), e(f["lede"]), mins))
-    tips = ('<section class="tips"><div><b>1</b><h3>Read a little</h3><p>Each guide is one idea you can use in your next game.</p></div>'
-            '<div><b>2</b><h3>Try the puzzles</h3><p>Click the board. You get told straight away if you are right.</p></div>'
-            '<div><b>3</b><h3>Play it</h3><p>Take it to a game against the bot or a friend.</p></div></section>')
-    cta = ('<div class="cta"><div><h3>Ready to try it?</h3><p>Play a game and watch for the move that gives something away.</p></div>'
-           '<div class="btns"><a class="btn" href="/">Play now</a><a class="btn ghost" href="/puzzle/">Daily puzzle</a></div></div>')
-    main = '<div class="art">%s%s%s%s</div>' % (hero, feat, tips, cta)
+    demo = render_shortcodes(
+        '{{puzzle fen="q3k3/p4ppp/N7/8/8/8/5PPP/5RK1" turn="White" alt="White knight on a6, black queen on a8 and king on e8" '
+        'question="Find the move that wins the queen." solution="a6c7"}}'
+        '{{answer hl="a6:a,e8:g,a8:g"}}Knight to c7 gives check and attacks the queen on a8 at the same time. '
+        'The king has to move, and the queen is gone. This is a fork, and one of the patterns the guide teaches you to spot.{{/answer}}{{/puzzle}}')
+    hero = ('<section class="hero2"><div class="h2l"><span class="eyebrow">Pawniac Learn</span><h1>Stop giving pieces away.</h1>'
+            '<p class="lede">Short, plain guides with positions you can play on the page. No jargon, no fluff, and free.</p>'
+            '<div class="btns"><a class="btn" href="/blog/%s/">Read the first guide</a><a class="btn ghost" href="/puzzle/">Daily puzzle</a></div></div>'
+            '<div class="h2r"><span class="trynow">Try one now</span>%s</div></section>' % (f["slug"], demo))
+    inside = "".join("<li>%s</li>" % e(x) for x in INSIDE)
+    guide = ('<section class="guide"><div class="gh"><span class="eyebrow">Guide 1</span><div class="meta"><span>8 min read</span><span>3 positions</span><span>2 puzzles</span></div></div>'
+             '<h2>%s</h2><p class="gl">%s</p><div class="gcols"><div><b class="gb">Inside</b><ul class="gul">%s</ul></div>'
+             '<div class="gcta"><a class="btn" href="/blog/%s/">Start reading</a></div></div></section>' % (e(f["h1"]), e(f["lede"]), inside, f["slug"]))
+    soon = "".join('<li><img src="/images/w%s.svg" alt="" width="46" height="46"><div><b>%s</b><span>%s</span></div><em>Soon</em></li>' % (k, e(t), e(d)) for k, t, d in SOON)
+    nxt = '<section class="next"><h2>Coming next</h2><ol class="soonl">%s</ol></section>' % soon
+    cta = ('<div class="cta"><div><h3>Put it to work</h3><p>Play a slow game against the bot and ask the questions on every move.</p></div>'
+           '<div class="btns"><a class="btn" href="/bot/">Play the bot</a><a class="btn ghost" href="/">Play online</a></div></div>')
+    main = '<div class="art">%s%s%s%s</div>' % (hero, guide, nxt, cta)
     return page("Learn Chess: Guides for Improving Your Game | Pawniac",
                 "Plain chess advice with positions you can try: how to stop blundering pieces, how to calculate, and more.",
                 "/blog/", main)
