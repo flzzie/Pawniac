@@ -194,7 +194,7 @@ def article_page(a):
     cta = ('<aside class="cta"><div><h3>Try it on Pawniac</h3><p>Play a slow game against a bot, run the questions on every move, '
            'and look at the analysis afterwards.</p></div><div class="btns"><a class="btn" href="/bot/">Play a bot</a>'
            '<a class="btn ghost" href="/puzzle/">Puzzles</a></div></aside>')
-    main = ('<article class="art"><div class="crumb"><a href="/blog/">Learn</a> / Blunders</div><h1>%s</h1><p class="lede">%s</p>'
+    main = ('<article class="art" data-slug="' + a["slug"] + '"><div class="crumb"><a href="/blog/">Learn</a> / Blunders<span class="views" hidden></span></div><h1>%s</h1><p class="lede">%s</p>'
             '<div class="cols"><nav class="toc" aria-label="On this page"><b>On this page</b>%s</nav><div class="txt">%s%s'
             '<h2 id="faq">Questions</h2>%s</div></div></article>' % (e(a["h1"]), e(a["lede"]), toc, body, cta, faq))
     ld = json.dumps([

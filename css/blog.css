@@ -166,3 +166,5 @@ img.ghost{position:fixed;z-index:3000;pointer-events:none;filter:drop-shadow(0 6
 .soonl div{flex:1;min-width:0}.soonl b{display:block;font-size:18px}.soonl span{display:block;font-size:15px;color:var(--muted)}
 .soonl em{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 12px}
 @media(max-width:860px){.h2l{padding-top:0}.hero2{grid-template-columns:1fr;gap:34px;padding-bottom:44px}.guide{padding:26px 20px}.soonl em{display:none}}
+
+.views{color:var(--muted)}

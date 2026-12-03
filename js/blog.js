@@ -146,3 +146,18 @@
     say(f.dataset.prompt);
   });
 })();
+
+// View counter: one +1 per visitor per article per day, kept in the Realtime Database over its REST address (no SDK).
+(function(){
+  var art = document.querySelector('article[data-slug]'); if(!art) return;
+  var slug = art.dataset.slug, url = 'https://anythingchess-46f24-default-rtdb.firebaseio.com/hb/blogViews/' + slug + '.json';
+  var box = art.querySelector('.views'), day = new Date().toISOString().slice(0, 10), key = 'pw-bv-' + slug, seen = false;
+  try{ seen = localStorage.getItem(key) === day; }catch(e){}
+  function show(n){ if(box && typeof n === 'number' && n >= 100){ box.textContent = ' · ' + n.toLocaleString('en-US') + ' views'; box.hidden = false; } }
+  var bot = navigator.webdriver || /[?&]nocount/.test(location.search);
+  var req = (seen || bot) ? fetch(url) : fetch(url, {method: 'PUT', body: JSON.stringify({'.sv': {increment: 1}})});
+  req.then(function(r){ return r.ok ? r.json() : null; }).then(function(n){
+    if(!seen && !bot && typeof n === 'number'){ try{ localStorage.setItem(key, day); }catch(e){} }
+    show(n);
+  }).catch(function(){});
+})();
