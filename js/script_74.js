@@ -33,6 +33,26 @@
     '#screen-predict .pr-chip.open{color:var(--accent,#1f6f5c);border-color:var(--accent,#1f6f5c)}' +
     '#screen-predict .pr-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 16px;margin-top:14px}' +
     '#screen-predict .pr-form label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}#screen-predict .pr-form select,#screen-predict .pr-form input{width:100%;box-sizing:border-box}' +
+    '#screen-predict .pr-form label{font-size:13px;font-weight:700;margin-bottom:8px;letter-spacing:.01em}#screen-predict .pr-form label em{font-style:normal;font-weight:500;color:var(--muted)}' +
+    '#screen-predict .pr-tiles{display:grid;gap:10px}#screen-predict .pr-tiles.r3,#screen-predict .pr-tiles.c3{grid-template-columns:repeat(3,1fr)}#screen-predict .pr-tiles.c5{grid-template-columns:repeat(5,1fr)}' +
+    '#screen-predict .pr-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:78px;padding:12px 8px;text-align:center;font:inherit;color:inherit;cursor:pointer;background:rgba(127,127,127,.10);border:2px solid var(--line);border-radius:14px;transition:border-color .12s,background .12s,transform .12s}' +
+    '#screen-predict .pr-tile:hover{border-color:var(--accent);transform:translateY(-1px)}' +
+    '#screen-predict .pr-tile.on{border-color:var(--accent);background:var(--soft);box-shadow:0 0 0 3px rgba(82,196,164,.25)}' +
+    '#screen-predict .pr-tile b{font-size:15px;line-height:1.2}#screen-predict .pr-tile small{font-size:12px;color:var(--muted);line-height:1.3}' +
+    '#screen-predict .pr-tile img{width:34px;height:34px}#screen-predict .pr-tile.pc img{width:40px;height:40px}#screen-predict .pr-tile .half{font-size:30px;line-height:34px;font-weight:700}' +
+    '#screen-predict .pr-mv{display:flex;align-items:center;gap:10px}#screen-predict .pr-mv input{flex:1;min-width:0;text-align:center;font-size:24px;font-weight:700;height:52px;border-radius:12px}' +
+    '#screen-predict .pr-st{width:52px;height:52px;border-radius:12px;font-size:26px;line-height:1;padding:0;background:rgba(127,127,127,.14);color:inherit;border:2px solid var(--line);cursor:pointer}#screen-predict .pr-st:hover{border-color:var(--accent)}' +
+    '#screen-predict .pr-quick{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}#screen-predict .pr-q{padding:6px 14px;border-radius:999px;font-size:13px;background:transparent;color:inherit;border:1px solid var(--line);cursor:pointer}#screen-predict .pr-q:hover{border-color:var(--accent)}' +
+    '#screen-predict .pr-mvw{max-width:440px}' +
+    '#screen-predict .pr-hint{font-size:12.5px;color:var(--muted);margin-top:8px}' +
+    '#screen-predict .pr-op input.pr-opq{width:100%;box-sizing:border-box;height:50px;border-radius:12px;font-size:16px;padding:0 16px}' +
+    '#screen-predict .pr-opsel{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px;padding:0 8px 0 18px;border:2px solid var(--accent);background:var(--soft);border-radius:12px;font-weight:700;font-size:16px}' +
+    '#screen-predict .pr-opx{width:36px;height:36px;border-radius:50%;font-size:22px;line-height:1;padding:0;background:transparent;color:inherit;border:0;cursor:pointer}' +
+    '#screen-predict .pr-fams{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#screen-predict .pr-opfam{padding:7px 14px;border-radius:999px;font-size:13.5px;background:transparent;color:inherit;border:1px solid var(--line);cursor:pointer}#screen-predict .pr-opfam:hover{border-color:var(--accent);background:var(--soft)}' +
+    '#screen-predict .pr-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:10px}' +
+    '#screen-predict .pr-opit{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;padding:10px 14px;border-radius:12px;font:inherit;color:inherit;background:rgba(127,127,127,.10);border:1px solid var(--line);cursor:pointer}#screen-predict .pr-opit:hover{border-color:var(--accent);background:var(--soft)}' +
+    '#screen-predict .pr-opit b{font-size:14.5px}#screen-predict .pr-opit small{font-size:12px;color:var(--muted)}#screen-predict .pr-none{padding:10px 4px;color:var(--muted);font-size:14px}' +
+    '@media(max-width:560px){#screen-predict .pr-tiles.r3,#screen-predict .pr-tiles.c3{grid-template-columns:1fr}#screen-predict .pr-tiles.c5{grid-template-columns:repeat(5,1fr);gap:6px}#screen-predict .pr-tile.pc{min-height:70px;padding:8px 2px}}' +
     '#screen-predict .pr-seg{display:flex;gap:6px;flex-wrap:wrap}#screen-predict .pr-seg label{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:500;border:1px solid var(--line,#ddd);border-radius:9px;padding:8px 12px;cursor:pointer}' +
     '#screen-predict .pr-seg input{width:auto;margin:0}#screen-predict .pr-wide{grid-column:1/-1}' +
     '#screen-predict .pr-msg{min-height:20px;font-size:14px;margin-top:8px}#screen-predict .pr-msg.ok{color:var(--accent,#1f6f5c);font-weight:600}#screen-predict .pr-msg.bad{color:#b3392f}' +
@@ -45,33 +65,85 @@
   document.querySelector('.wrap').insertBefore(scr, $('pnFooter') || null);
   var root = document.createElement('div'); scr.appendChild(root);
 
-  // ---------- small form pieces ----------
-  function opSelect(id, val){
-    var fams = [], by = {};
-    OPS.forEach(function(o){ if(!by[o.f]){ by[o.f] = []; fams.push(o.f); } by[o.f].push(o); });
-    return '<select id="' + id + '"><option value="">Choose an opening</option>' + fams.map(function(f){
-      return '<optgroup label="' + esc(f) + '">' + by[f].map(function(o){ return '<option value="' + esc(o.i) + '"' + (o.i === val ? ' selected' : '') + '>' + esc(o.n) + '</option>'; }).join('') + '</optgroup>';
-    }).join('') + '</select>';
+  // ---------- form pieces: tiles instead of plain drop-downs ----------
+  var CAPIMG = {pawn:'wP', knight:'wN', bishop:'wB', rook:'wR', queen:'wQ'};
+  var ENDSUB = {mate:'The king is trapped', gaveup:'A resignation or flag fall', draw:'Agreement or a rule'};
+  function tile(pfx, key, val, cur, inner, cls){
+    return '<button type="button" class="pr-tile ' + (cls || '') + (val === cur ? ' on' : '') + '" data-for="' + pfx + key + '" data-val="' + esc(val) + '">' + inner + '</button>';
   }
-  function listSelect(id, list, val, ph){
-    return '<select id="' + id + '"><option value="">' + ph + '</option>' + list.map(function(x){ return '<option value="' + x[0] + '"' + (x[0] === val ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>';
+  function resultTiles(pfx, m, cur){
+    return '<div class="pr-tiles r3">' +
+      tile(pfx, 'res', '1-0', cur, '<img src="/images/wK.svg" alt=""><b>' + esc(m.white) + '</b><small>wins</small>') +
+      tile(pfx, 'res', '1/2-1/2', cur, '<span class="half">&frac12;</span><b>Draw</b><small>no winner</small>') +
+      tile(pfx, 'res', '0-1', cur, '<img src="/images/bK.svg" alt=""><b>' + esc(m.black) + '</b><small>wins</small>') + '</div>' +
+      '<input type="hidden" id="' + pfx + 'res" value="' + esc(cur || '') + '">';
   }
-  function resultRadios(name, m, val){
-    return '<div class="pr-seg">' + [['1-0', m.white + ' wins'], ['1/2-1/2', 'Draw'], ['0-1', m.black + ' wins']].map(function(x){
-      return '<label><input type="radio" name="' + name + '" value="' + x[0] + '"' + (x[0] === val ? ' checked' : '') + '>' + esc(x[1]) + '</label>';
-    }).join('') + '</div>';
+  function opPicker(pfx, cur){
+    var name = cur ? opName(cur) : '';
+    return '<div class="pr-op" data-pfx="' + pfx + '"><input type="hidden" id="' + pfx + 'op" value="' + esc(cur || '') + '">' +
+      '<div class="pr-opsel"' + (cur ? '' : ' hidden') + '><span>' + esc(name) + '</span><button type="button" class="pr-opx" aria-label="Clear">&times;</button></div>' +
+      '<input type="search" class="pr-opq" autocomplete="off" placeholder="Search: Sicilian, Ruy Lopez, London..."' + (cur ? ' hidden' : '') + '>' +
+      '<div class="pr-oplist"></div></div>';
+  }
+  function movesBox(pfx, cur){
+    return '<div class="pr-mv"><button type="button" class="pr-st" data-for="' + pfx + 'mv" data-d="-1" aria-label="One fewer">&minus;</button>' +
+      '<input type="number" id="' + pfx + 'mv" min="10" max="150" step="1" value="' + esc(cur || '') + '" placeholder="42" inputmode="numeric">' +
+      '<button type="button" class="pr-st" data-for="' + pfx + 'mv" data-d="1" aria-label="One more">+</button></div>' +
+      '<div class="pr-quick">' + [25, 35, 45, 60, 80].map(function(n){ return '<button type="button" class="pr-q" data-for="' + pfx + 'mv" data-set="' + n + '">' + n + '</button>'; }).join('') + '</div>';
   }
   function fields(pfx, m, v){
     v = v || {};
-    return '<div class="pr-wide"><label>Result</label>' + resultRadios(pfx + 'res', m, v.result) + '</div>' +
-      '<div><label>Opening</label>' + opSelect(pfx + 'op', v.opening) + '</div>' +
-      '<div><label>Number of moves (full moves, the move number when the game ends)</label><input type="number" id="' + pfx + 'mv" min="10" max="150" step="1" value="' + esc(v.moves || '') + '" placeholder="For example 42"></div>' +
-      '<div><label>First piece captured</label>' + listSelect(pfx + 'cap', CAPS, v.capture, 'Choose') + '</div>' +
-      '<div><label>How it ends</label>' + listSelect(pfx + 'end', ENDS, v.end, 'Choose') + '</div>';
+    return '<div class="pr-wide"><label>Who wins?</label>' + resultTiles(pfx, m, v.result) + '</div>' +
+      '<div class="pr-wide"><label>Opening <em>(the hardest call, worth the most)</em></label>' + opPicker(pfx, v.opening) + '</div>' +
+      '<div class="pr-wide pr-mvw"><label>How many moves will it last?</label>' + movesBox(pfx, v.moves) + '<div class="pr-hint">Full moves, the number you see at the end of the game.</div></div>' +
+      '<div class="pr-wide"><label>How does it end?</label><div class="pr-tiles c3">' +
+        ENDS.map(function(x){ return tile(pfx, 'end', x[0], v.end, '<b>' + esc(x[0] === 'mate' ? 'Checkmate' : x[0] === 'gaveup' ? 'Someone gives up' : 'Draw') + '</b><small>' + ENDSUB[x[0]] + '</small>'); }).join('') +
+      '</div><input type="hidden" id="' + pfx + 'end" value="' + esc(v.end || '') + '"></div>' +
+      '<div class="pr-wide"><label>First piece to be captured</label><div class="pr-tiles c5">' +
+        CAPS.map(function(x){ return tile(pfx, 'cap', x[0], v.capture, '<img src="/images/' + CAPIMG[x[0]] + '.svg" alt=""><small>' + esc(x[0]) + '</small>', 'pc'); }).join('') +
+      '</div><input type="hidden" id="' + pfx + 'cap" value="' + esc(v.capture || '') + '"></div>';
   }
   function read(pfx, card){
-    var r = card.querySelector('input[name="' + pfx + 'res"]:checked'), mv = parseInt(card.querySelector('#' + pfx + 'mv').value, 10);
-    return {result:r ? r.value : '', opening:card.querySelector('#' + pfx + 'op').value, moves:mv, capture:card.querySelector('#' + pfx + 'cap').value, end:card.querySelector('#' + pfx + 'end').value};
+    var mv = parseInt(card.querySelector('#' + pfx + 'mv').value, 10);
+    return {result:card.querySelector('#' + pfx + 'res').value, opening:card.querySelector('#' + pfx + 'op').value, moves:mv, capture:card.querySelector('#' + pfx + 'cap').value, end:card.querySelector('#' + pfx + 'end').value};
+  }
+  // clicks inside a form: tiles, steppers, quick numbers, opening search
+  function wireForm(cd){
+    cd.addEventListener('click', function(e){
+      var t = e.target.closest('.pr-tile, .pr-st, .pr-q, .pr-opx, .pr-opit, .pr-opfam');
+      if(!t || !cd.contains(t)) return;
+      if(t.classList.contains('pr-tile')){
+        var inp = cd.querySelector('#' + t.dataset.for); inp.value = t.dataset.val;
+        [].forEach.call(t.parentNode.children, function(x){ x.classList.toggle('on', x === t); });
+      } else if(t.classList.contains('pr-st') || t.classList.contains('pr-q')){
+        var n = cd.querySelector('#' + t.dataset.for), cur = parseInt(n.value, 10);
+        n.value = t.dataset.set ? +t.dataset.set : Math.max(10, Math.min(150, (isFinite(cur) ? cur : 40) + (+t.dataset.d)));
+      } else {
+        var box = t.closest('.pr-op'), pf = box.dataset.pfx, hid = box.querySelector('#' + pf + 'op'), q = box.querySelector('.pr-opq'), sel = box.querySelector('.pr-opsel');
+        if(t.classList.contains('pr-opx')){ hid.value = ''; sel.hidden = true; q.hidden = false; q.value = ''; box.querySelector('.pr-oplist').innerHTML = famChips(); q.focus(); }
+        else if(t.classList.contains('pr-opfam')){ box.querySelector('.pr-oplist').innerHTML = opRows(OPS.filter(function(o){ return o.f === t.dataset.f; }), true); }
+        else { hid.value = t.dataset.id; sel.firstChild.textContent = opName(t.dataset.id); sel.hidden = false; q.hidden = true; box.querySelector('.pr-oplist').innerHTML = ''; }
+      }
+    });
+    cd.addEventListener('input', function(e){
+      var q = e.target.closest('.pr-opq'); if(!q) return;
+      var v = q.value.trim().toLowerCase(), list = q.parentNode.querySelector('.pr-oplist');
+      list.innerHTML = v ? opRows(OPS.filter(function(o){ return (o.n + ' ' + o.f).toLowerCase().indexOf(v) >= 0; }).slice(0, 12), false) : famChips();
+    });
+    cd.addEventListener('focusin', function(e){
+      var q = e.target.closest('.pr-opq'); if(!q) return;
+      var list = q.parentNode.querySelector('.pr-oplist'); if(!list.innerHTML) list.innerHTML = famChips();
+    });
+  }
+  function famChips(){
+    var seen = {}, out = [];
+    OPS.forEach(function(o){ if(!seen[o.f]){ seen[o.f] = 1; out.push('<button type="button" class="pr-opfam" data-f="' + esc(o.f) + '">' + esc(o.f) + '</button>'); } });
+    return '<div class="pr-fams">' + out.join('') + '</div>';
+  }
+  function opRows(list, back){
+    if(!list.length) return '<div class="pr-none">No opening matches that.</div>';
+    return (back ? '<div class="pr-fams"><button type="button" class="pr-opfam" data-f="" onclick="this.closest(\'.pr-op\').querySelector(\'.pr-oplist\').innerHTML=\'\'">&larr; All families</button></div>' : '') +
+      '<div class="pr-rows">' + list.map(function(o){ return '<button type="button" class="pr-opit" data-id="' + esc(o.i) + '"><b>' + esc(o.n) + '</b><small>' + esc(o.f) + '</small></button>'; }).join('') + '</div>';
   }
   function complete(v){
     if(!v.result) return 'Pick the result.';
@@ -157,6 +229,7 @@
       try{ await db.ref('hb/pred/matches').push().set(m); await render(); }catch(e){ msg(out, 'Could not save. Are the new Firebase rules published?', 'bad'); }
     };
     root.querySelectorAll('.pr-card').forEach(function(cd){
+      wireForm(cd);
       var id = cd.dataset.id, m = matches[id];
       var sv = cd.querySelector('.prSave');
       if(sv) sv.onclick = async function(){
