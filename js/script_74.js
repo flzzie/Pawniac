@@ -352,8 +352,10 @@
       '<div class="pr-how"><div><b>1. Pick</b>Before the first move, choose your five calls.</div><div><b>2. Lock</b>Everything closes when the game starts. You can change it until then.</div><div><b>3. Score</b>When the game ends you get points for each right call. Rare calls pay a bonus.</div></div>' +
       '<details class="pr-pay"><summary>How points work</summary><div class="pr-table"><div><b>Result</b><span>10</span></div><div><b>How it ends</b><span>15</span></div><div><b>First piece captured</b><span>15</span></div><div><b>Opening</b><span>40 (20 for the right family)</span></div><div><b>Moves</b><span>20, minus 2 for each move you are off</span></div></div>' +
       '<p class="pr-hint">A right call that few players made earns a bonus on top: up to +10 for the result, +15 for how it ends and the first capture, +40 for the opening and +10 for the exact move count. Bonuses only count once at least 20 players have predicted the match.</p></details>' +
+      '<details class="pr-pay"><summary>Achievements you can earn</summary><div class="pr-table"><div><b>First Call</b><span>Make your first prediction</span></div><div><b>Called It</b><span>Get a result right</span></div><div><b>Regular Caller</b><span>Predict 10 matches</span></div><div><b>On a Roll</b><span>Score in 3 finished matches in a row</span></div><div><b>Opening Whisperer</b><span>Name the exact opening</span></div><div><b>Mind Reader</b><span>Predict the exact move count</span></div><div><b>Perfect Five</b><span>All five calls right in one match</span></div></div></details>' +
       staff + (ids.length ? ids.map(function(id){ return card(id, matches[id], mine[id], myRes[id], waitingOn(id, matches[id], matches)); }).join('') : '<div class="card"><p class="pr-sub" style="margin:0">No matches yet. The next featured game will appear here.</p></div>') + '</div>';
     wireTabs(); wire(matches);
+    if(loggedIn() && window.pawniacCheckAchievements) window.pawniacCheckAchievements(2000);   // picks up results that were scored since the last visit
   }
 
   var tab = 'm', evSel = '';
@@ -433,7 +435,7 @@
         if(now() >= m.start){ msg(out, 'This match has started, so predictions are closed.', 'bad'); return; }
         v.ts = firebase.database.ServerValue.TIMESTAMP;
         sv.disabled = true;
-        try{ await db.ref('hb/pred/entries/' + id + '/' + ME.username).set(v); msg(out, 'Saved. You can change it until the game starts.', 'ok'); sv.textContent = 'Update my prediction'; }
+        try{ await db.ref('hb/pred/entries/' + id + '/' + ME.username).set(v); msg(out, 'Saved. You can change it until the game starts.', 'ok'); sv.textContent = 'Update my prediction'; if(window.pawniacCheckAchievements) window.pawniacCheckAchievements(); }
         catch(e){ msg(out, 'Could not save. The match may have just started.', 'bad'); }
         sv.disabled = false;
       };
