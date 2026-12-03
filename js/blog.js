@@ -115,7 +115,10 @@
       bd.addEventListener('pointercancel', function(ev){ if(drag && drag.ghost) drag.ghost.remove(); if(drag) sqs[drag.from].classList.remove('drag'); drag = null; });
     }
     bd.addEventListener('click', function(ev){
-      var s = ev.target.closest('.sq'); if(!s || done || skipClick) return; var k = s.dataset.sq;
+      // after a pointer capture the click lands on the board itself, so find the square under the pointer
+      var s = ev.target.closest('.sq');
+      if(!s){ var el = document.elementFromPoint(ev.clientX, ev.clientY); s = el && el.closest && el.closest('.sq'); }
+      if(!s || done || skipClick) return; var k = s.dataset.sq;
       if(kind === 'move'){
         if(!sel){ if(!own(k)) return; sel = k; clear(); s.classList.add('sel'); say('Now click the square it goes to.'); return; }
         if(k === sel){ sel = null; clear(); say(f.dataset.prompt); return; }
