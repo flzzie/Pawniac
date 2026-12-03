@@ -1,6 +1,8 @@
 // Daily puzzle: one hard puzzle a day, the same for everyone, with a streak.
 // The puzzles are real Lichess puzzles (CC0) in js/puzzle_lichess.js: [{f: fen, s: [your move, reply, your move, ...], r: rating, t: themes}].
 // A move is right if it is the stored move, or if it checkmates (like Lichess).
+// Puzzles you have solved never come back: ids are kept in localStorage (everyone) and at hb/puzzle/<username>/done (signed in), and
+// "Another puzzle" and the daily slot both skip them.
 // The streak lives at hb/puzzle/<username> = {last, streak, best, hide} and shows on the profile unless the player hides it.
 (function(){
   'use strict';
@@ -19,13 +21,38 @@
   var P = null, root = null, ST = {mine:null, loaded:false};
   // a fixed shuffle (stride 97 is coprime with the set size) so the ratings are mixed from day to day
   function puzzleAt(off){ var n = DATA.length; if(!n) return null; var st = 97; while(n % st === 0) st += 2; return DATA[(((dayNo(off) * st) % n) + n) % n]; }
+  // ---------- puzzles you have already solved ----------
+  var DONE = {};
+  function lsKey(){ return 'pw-pz-done-' + (loggedIn() ? ME.username : 'guest'); }
+  function loadDone(){
+    DONE = {};
+    try{ JSON.parse(localStorage.getItem(lsKey()) || '[]').forEach(function(i){ DONE[i] = 1; }); }catch(e){}
+    if(ST.mine && ST.mine.done) Object.keys(ST.mine.done).forEach(function(i){ DONE[i] = 1; });
+  }
+  function pickOff(off){          // the first puzzle from this day-offset on that you have not solved
+    for(var i = 0; i < DATA.length; i++){ var pz = puzzleAt(off + i); if(pz && !DONE[pz.i]) return off + i; }
+    return off;                   // you have solved them all: start repeating
+  }
+  async function markDone(id){
+    if(!id || DONE[id]) return;
+    DONE[id] = 1;
+    try{ localStorage.setItem(lsKey(), JSON.stringify(Object.keys(DONE))); }catch(e){}
+    if(!loggedIn()) return;
+    try{
+      var d = ST.mine || {}, upd = {last:d.last || '', streak:d.streak || 0, best:d.best || 0};
+      if(typeof d.hide === 'boolean') upd.hide = d.hide;
+      upd['done/' + id] = true;
+      await db.ref('hb/puzzle/' + ME.username).update(upd);
+      ST.mine = Object.assign({}, d); ST.mine.done = Object.assign({}, d.done || {}); ST.mine.done[id] = true;
+    }catch(e){ /* rules not published yet: it is still remembered on this device */ }
+  }
   function uci(m){ return m.from + m.to + (m.promotion || ''); }
   function expected(){ var u = P.pz.s[P.step]; return u ? P.c.moves({verbose:true}).filter(function(m){ return m.from === u.slice(0, 2) && m.to === u.slice(2, 4) && (!u[4] || m.promotion === u[4]); })[0] : null; }
-  function start(off){
+  function start(off, daily){
     var pz = puzzleAt(off);
     if(!pz){ P = null; return; }
     var c = new Chess(pz.f), side = c.turn();
-    P = {off:off || 0, pz:pz, c:c, side:side, step:0, sel:null, state:'ask', msg:'', cls:'', hint:0, busy:false, last:null, stepFen:pz.f};
+    P = {off:off || 0, daily:!!daily, pz:pz, c:c, side:side, step:0, sel:null, state:'ask', msg:'', cls:'', hint:0, busy:false, last:null, stepFen:pz.f};
   }
 
   // ---------- streak ----------
@@ -39,7 +66,7 @@
     ST.loaded = true;
   }
   async function recordSolve(){
-    if(!loggedIn() || P.off !== 0) return;
+    if(!loggedIn() || !P.daily) return;
     var d = ST.mine || {}, today = dayKey(0);
     if(d.last === today) return;
     var streak = d.last === dayKey(-1) ? (d.streak || 0) + 1 : 1;
@@ -58,8 +85,8 @@
   function draw(){
     if(!root) return;
     if(!DATA.length){ root.innerHTML = '<div class="card"><h2>Daily puzzle</h2><p class="desc">No puzzles yet.</p></div>'; return; }
-    if(!P) start(0);
-    var C = Z(), flip = P.side === 'b', dests = [], pc = P.c, today = P.off === 0;
+    if(!P) start(pickOff(0), true);
+    var C = Z(), flip = P.side === 'b', dests = [], pc = P.c, today = !!P.daily;
     if(P.sel && P.state === 'ask'){
       dests = pc.moves({verbose:true}).filter(function(m){ return m.from === P.sel; }).map(function(m){ return m.to; });
     }
@@ -106,8 +133,8 @@
       var m = hintMove(); P.show = m; P.state = 'shown';
       P.msg = 'The move was ' + m.san + '. Try tomorrow\'s, or another puzzle now. A shown move does not count for your streak.'; draw();
     };
-    var mo = $('dpMore'); if(mo) mo.onclick = function(){ start((P.off || 0) + 1); draw(); };
-    var td = $('dpToday'); if(td) td.onclick = function(){ start(0); draw(); };
+    var mo = $('dpMore'); if(mo) mo.onclick = function(){ start(pickOff((P.off || 0) + 1)); draw(); };
+    var td = $('dpToday'); if(td) td.onclick = function(){ start(pickOff(0), true); draw(); };
     var hd = $('dpHide'); if(hd) hd.onchange = async function(){
       if(!loggedIn()) return;
       var d = ST.mine || {}; d.hide = hd.checked; ST.mine = d;
@@ -141,8 +168,9 @@
     var done = mate || P.step + 1 >= P.pz.s.length;
     if(done){
       P.busy = false; P.state = 'solved'; P.msg = mate ? 'Checkmate!' : 'Solved!';
+      await markDone(P.pz.i);
       await recordSolve();
-      if(P.off !== 0) P.msg = (mate ? 'Checkmate! ' : '') + 'Well done.';
+      if(!P.daily) P.msg = (mate ? 'Checkmate! ' : '') + 'Well done.';
       else if(!loggedIn()) P.msg = (mate ? 'Checkmate! ' : 'Solved! ') + 'Log in to keep a streak.';
       var th = (P.pz.t || '').split(' ').filter(Boolean).slice(0, 4).join(', ');
       if(th) P.msg += ' Themes: ' + th + '.';
@@ -177,9 +205,11 @@
     if(typeof stopPoll === 'function') stopPoll();
     showScreen('puzzle');
     try{ PW.replace('#/puzzle'); }catch(e){}
-    if(!P || P.state !== 'ask') start(0);
-    draw();
-    await loadMine();
+    if(!P && root) root.innerHTML = '<div class="card"><p class="desc">Loading...</p></div>';
+    if(!P || P.state !== 'ask'){
+      await loadMine(); loadDone();
+      if(ST.mine && ST.mine.last === dayKey(0)) start(pickOff(1)); else start(pickOff(0), true);   // today already done: open a fresh practice puzzle
+    } else { await loadMine(); loadDone(); }
     draw();
     window.scrollTo(0, 0);
   };
@@ -226,5 +256,5 @@
     });
   }catch(e){ console.error(e); }
 
-  window.PawniacDaily = {dayKey:dayKey, _P:function(){ return P; }, _go:function(off){ start(off); draw(); }, _solutions:function(){ var m = expected(); return m ? [m.from + m.to] : []; }};
+  window.PawniacDaily = {dayKey:dayKey, _P:function(){ return P; }, _go:function(off){ start(off, off === 0); draw(); }, _done:function(){ return Object.keys(DONE); }, _solutions:function(){ var m = expected(); return m ? [m.from + m.to] : []; }};
 })();
