@@ -153,7 +153,7 @@
   var slug = art.dataset.slug, url = 'https://anythingchess-46f24-default-rtdb.firebaseio.com/hb/blogViews/' + slug + '.json';
   var box = art.querySelector('.views'), day = new Date().toISOString().slice(0, 10), key = 'pw-bv-' + slug, seen = false;
   try{ seen = localStorage.getItem(key) === day; }catch(e){}
-  function show(n){ if(box && typeof n === 'number' && n >= 100){ box.textContent = ' · ' + n.toLocaleString('en-US') + ' views'; box.hidden = false; } }
+  function show(n){ if(box && typeof n === 'number'){ box.textContent = ' · ' + n.toLocaleString('en-US') + (n === 1 ? ' view' : ' views'); box.hidden = false; } }
   var bot = navigator.webdriver || /[?&]nocount/.test(location.search);
   var req = (seen || bot) ? fetch(url) : fetch(url, {method: 'PUT', body: JSON.stringify({'.sv': {increment: 1}})});
   req.then(function(r){ return r.ok ? r.json() : null; }).then(function(n){
