@@ -57,6 +57,16 @@
   }
 
   // ---------- reading a finished game from its PGN ----------
+  // a Lichess broadcast link: /broadcast/<tournament-slug>/<round-slug>/<roundId>[/<gameId>] or /broadcast/<tournament-slug>/<tournamentId>
+  function parseLink(txt){
+    var t = String(txt || '').trim().split(/[?#]/)[0].replace(/\/+$/, ''); if(!t) return {};
+    var segs = t.split('/'), i = segs.indexOf('broadcast');
+    if(i < 0) return /^[A-Za-z0-9]{8}$/.test(t) ? {round:t} : {};
+    var rest = segs.slice(i + 1).filter(Boolean);
+    if(rest.length >= 3 && /^[A-Za-z0-9]{8}$/.test(rest[2])) return {round:rest[2]};
+    if(rest.length === 2 && /^[A-Za-z0-9]{8}$/.test(rest[1])) return {tour:rest[1]};
+    return {};
+  }
   function norm(m){ return String(m).replace(/[+#!?]/g, ''); }
   function splitPgn(txt){
     return String(txt).replace(/\r/g, '').split(/\n\s*\n(?=\[Event )/).map(function(x){ return x.trim(); }).filter(Boolean);
@@ -72,7 +82,7 @@
       last(match.black).forEach(function(t){ if(b.indexOf(t) >= 0) sc += 2; if(w.indexOf(t) >= 0) sc += 1; });
       if(sc > bs){ bs = sc; best = g; }
     });
-    return best;
+    return bs > 0 ? best : null;
   }
   var PIECE = {p:'pawn', n:'knight', b:'bishop', r:'rook', q:'queen'};
   function openingOf(sans){
@@ -86,7 +96,8 @@
   // returns {ok, why} or {ok:true, data:{result, opening, moves, capture, end}, names:{white, black}}
   function deriveFromPgn(txt, match, ChessCls){
     var games = splitPgn(txt); if(!games.length) return {ok:false, why:'The broadcast has no games yet.'};
-    var g = pickGame(games, match), res = header(g, 'Result');
+    var g = pickGame(games, match); if(!g) return {ok:false, why:'No game between ' + match.white + ' and ' + match.black + ' in this round. Check the player names.'};
+    var res = header(g, 'Result');
     if(res !== '1-0' && res !== '0-1' && res !== '1/2-1/2') return {ok:false, why:'That game is not finished yet.'};
     var c = new ChessCls();
     if(!c.load_pgn(g, {sloppy:true})) return {ok:false, why:'Could not read the moves of that game.'};
@@ -266,15 +277,28 @@
         (p.bonus ? ' <small>(' + esc(p.bonus) + ' bonus for a rare call)</small>' : fam ? ' <small>(same family)</small>' : '') + '</b></div>';
     }).join('') + '</div>';
   }
-  function card(id, m, mine, res){
+  function qKey(m){ return m.event ? evKey(m) : '*'; }   // matches queue within their event; matches without an event queue together
+  // a match waits while an earlier match of the same event is not finished yet
+  function waitingOn(id, m, matches){
+    if(m.status === 'done') return null;
+    var k = qKey(m), best = null;
+    Object.keys(matches).forEach(function(o){
+      var x = matches[o]; if(o === id || x.status === 'done' || qKey(x) !== k) return;
+      if(x.start < m.start || (x.start === m.start && o < id)) if(!best || x.start > best.start) best = x;
+    });
+    return best;
+  }
+  function card(id, m, mine, res, wait){
     var locked = now() >= m.start, done = m.status === 'done';
-    var chip = done ? '<span class="pr-chip">Finished</span>' : locked ? '<span class="pr-chip">Locked, game on</span>' : '<span class="pr-chip open">Open, closes in ' + left(m.start) + '</span>';
+    var chip = wait ? '<span class="pr-chip">Opens later</span>' : done ? '<span class="pr-chip">Finished</span>' : locked ? '<span class="pr-chip">Locked, game on</span>' : '<span class="pr-chip open">Open, closes in ' + left(m.start) + '</span>';
     var h = '<div class="card pr-card" data-id="' + esc(id) + '"><div class="pr-top"><div><div class="pr-vs">' + esc(m.white) + ' vs ' + esc(m.black) + '</div>' +
       '<div class="pr-ev">' + esc(m.title) + (m.event ? ' &middot; ' + esc(m.event) : '') + ' &middot; ' + esc(when(m.start)) + '</div></div>' + chip + '</div>';
     if(done){
       h += '<div class="pr-mine"><b>What happened:</b> <span>' + esc(resultText(m, m.result)) + '</span><span>' + esc(opName(m.opening)) + '</span><span>' + esc(m.moves) + ' moves</span><span>First capture: ' + esc(label(CAPS, m.capture)) + '</span><span>' + esc(label(ENDS, m.end)) + '</span></div>';
     }
-    if(!loggedIn()){
+    if(wait){
+      h += '<p class="pr-sub" style="margin:12px 0 0">Predictions open as soon as ' + esc(wait.white) + ' vs ' + esc(wait.black) + ' (' + esc(when(wait.start)) + ') is finished.</p>';
+    } else if(!loggedIn()){
       h += '<p class="pr-sub" style="margin:12px 0 0">' + (locked ? 'Predictions for this match are closed.' : 'Log in to make your prediction.') + '</p>';
     } else if(!locked){
       h += '<div class="pr-form">' + fields('p_' + id, m, mine) + '</div><div class="pr-wide" style="margin-top:12px"><button class="prSave">' + (mine ? 'Update my prediction' : 'Lock in my prediction') + '</button><div class="pr-msg" role="status"></div></div>';
@@ -286,7 +310,8 @@
     }
     if(isStaff()){
       h += '<details class="pr-res"><summary>Staff: enter the result</summary><div class="pr-form">' + fields('r_' + id, m, done ? m : null) +
-        '</div><div class="pr-wide" style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">' + (m.round ? '<button class="secondary prImp">Fill in from the broadcast</button>' : '') +
+        '<div class="pr-wide"><label>Broadcast link ' + (m.round || m.tour ? '(saved)' : '(not set)') + '</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input class="prLink" style="flex:1;min-width:200px" placeholder="Paste the round link from lichess.org/broadcast"><button class="secondary prLinkSave">Save link</button></div></div>' +
+        '</div><div class="pr-wide" style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">' + '<button class="secondary prImp">Fill in from the broadcast</button>' +
         '<button class="prFin">Save result, mark finished and score</button>' + (done ? '<button class="secondary prRe">Score again</button>' : '') + '<button class="secondary prDel">Delete match</button><div class="pr-msg" role="status"></div></div>' +
         (m.crowd ? '<p class="pr-hint">' + esc(m.crowd.n) + ' players predicted this match.</p>' : '') + '</details>';
     }
@@ -327,7 +352,7 @@
       '<div class="pr-how"><div><b>1. Pick</b>Before the first move, choose your five calls.</div><div><b>2. Lock</b>Everything closes when the game starts. You can change it until then.</div><div><b>3. Score</b>When the game ends you get points for each right call. Rare calls pay a bonus.</div></div>' +
       '<details class="pr-pay"><summary>How points work</summary><div class="pr-table"><div><b>Result</b><span>10</span></div><div><b>How it ends</b><span>15</span></div><div><b>First piece captured</b><span>15</span></div><div><b>Opening</b><span>40 (20 for the right family)</span></div><div><b>Moves</b><span>20, minus 2 for each move you are off</span></div></div>' +
       '<p class="pr-hint">A right call that few players made earns a bonus on top: up to +10 for the result, +15 for how it ends and the first capture, +40 for the opening and +10 for the exact move count. Bonuses only count once at least 20 players have predicted the match.</p></details>' +
-      staff + (ids.length ? ids.map(function(id){ return card(id, matches[id], mine[id], myRes[id]); }).join('') : '<div class="card"><p class="pr-sub" style="margin:0">No matches yet. The next featured game will appear here.</p></div>') + '</div>';
+      staff + (ids.length ? ids.map(function(id){ return card(id, matches[id], mine[id], myRes[id], waitingOn(id, matches[id], matches)); }).join('') : '<div class="card"><p class="pr-sub" style="margin:0">No matches yet. The next featured game will appear here.</p></div>') + '</div>';
     wireTabs(); wire(matches);
   }
 
@@ -394,7 +419,7 @@
       var start = new Date(s).getTime(); if(!isFinite(start)){ msg(out, 'That start time is not valid.', 'bad'); return; }
       var m = {title:t, white:w, black:b, start:start, status:'open', by:ME.username, ts:firebase.database.ServerValue.TIMESTAMP};
       if(ev) m.event = ev;
-      var seg = rl.split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop(); if(/^[A-Za-z0-9]{8}$/.test(seg)) m.round = seg;
+      if(rl){ var pl = parseLink(rl); if(pl.round) m.round = pl.round; else if(pl.tour) m.tour = pl.tour; else { msg(out, 'That broadcast link does not look right. Paste the link of the round from lichess.org/broadcast, or leave it empty.', 'bad'); return; } }
       try{ await db.ref('hb/pred/matches').push().set(m); await render(); }catch(e){ msg(out, 'Could not save. Are the new Firebase rules published?', 'bad'); }
     };
     root.querySelectorAll('.pr-card').forEach(function(cd){
@@ -404,6 +429,7 @@
       if(sv) sv.onclick = async function(){
         var out = cd.querySelector('.pr-msg'), v = read('p_' + id, cd), bad = complete(v);
         if(bad){ msg(out, bad, 'bad'); return; }
+        if(waitingOn(id, m, matches)){ msg(out, 'Predictions for this match are not open yet.', 'bad'); return; }
         if(now() >= m.start){ msg(out, 'This match has started, so predictions are closed.', 'bad'); return; }
         v.ts = firebase.database.ServerValue.TIMESTAMP;
         sv.disabled = true;
@@ -411,16 +437,34 @@
         catch(e){ msg(out, 'Could not save. The match may have just started.', 'bad'); }
         sv.disabled = false;
       };
+      var lk = cd.querySelector('.prLinkSave');
+      if(lk) lk.onclick = async function(){
+        var out = cd.querySelector('.pr-res .pr-msg'), pl = parseLink(cd.querySelector('.prLink').value);
+        if(!pl.round && !pl.tour){ msg(out, 'That broadcast link does not look right. Paste the link of the round from lichess.org/broadcast.', 'bad'); return; }
+        try{
+          await db.ref('hb/pred/matches/' + id).update({round:pl.round || null, tour:pl.tour || null});
+          m.round = pl.round || null; m.tour = pl.tour || null; msg(out, 'Broadcast link saved. Now press Fill in from the broadcast.', 'ok');
+        }catch(e){ msg(out, 'Could not save the link (' + (e && (e.code || e.message) || 'error') + ').', 'bad'); }
+      };
       var imp = cd.querySelector('.prImp');
       if(imp) imp.onclick = async function(){
-        var out = cd.querySelector('.pr-res .pr-msg'); msg(out, 'Fetching the game...');
+        var out = cd.querySelector('.pr-res .pr-msg');
+        if(!m.round && !m.tour){ msg(out, 'Paste the broadcast link above and press Save link first.', 'bad'); return; }
+        msg(out, 'Fetching the game...'); imp.disabled = true;
         try{
-          var r = await fetch('https://lichess.org/api/broadcast/round/' + m.round + '.pgn'); if(!r.ok) throw new Error('http ' + r.status);
+          var round = m.round;
+          if(!round){   // only the tournament is known: take the round that starts closest to this match
+            var tr = await fetch('https://lichess.org/api/broadcast/' + m.tour); if(!tr.ok) throw new Error('Lichess answered ' + tr.status + ' for the tournament');
+            var rounds = ((await tr.json()).rounds || []).filter(function(x){ return x.id; }); if(!rounds.length) throw new Error('The tournament has no rounds yet');
+            rounds.sort(function(x, y){ return Math.abs((x.startsAt || 0) - m.start) - Math.abs((y.startsAt || 0) - m.start); }); round = rounds[0].id;
+          }
+          var r = await fetch('https://lichess.org/api/broadcast/round/' + round + '.pgn'); if(!r.ok) throw new Error('Lichess answered ' + r.status + (r.status === 404 ? ' (round not found, check the link)' : ''));
           var d = deriveFromPgn(await r.text(), m, window.Chess);
-          if(!d.ok){ msg(out, d.why, 'bad'); return; }
+          if(!d.ok){ msg(out, d.why, 'bad'); imp.disabled = false; return; }
           fillForm(cd, 'r_' + id, d.data);
           msg(out, 'Filled in from ' + d.names.white + ' vs ' + d.names.black + '. Check it, then press Save.' + (d.noCapture ? ' No piece was captured, so I put pawn. Change it if needed.' : ''), 'ok');
-        }catch(e){ msg(out, 'Could not reach the broadcast. Fill the result in by hand.', 'bad'); }
+        }catch(e){ msg(out, 'Could not read the broadcast: ' + (e && e.message ? e.message : 'no connection') + '. Fill the result in by hand.', 'bad'); }
+        imp.disabled = false;
       };
       var fin = cd.querySelector('.prFin');
       if(fin) fin.onclick = async function(){
@@ -441,7 +485,15 @@
       var del = cd.querySelector('.prDel');
       if(del) del.onclick = async function(){
         if(!confirm('Delete this match and every prediction for it?')) return;
-        try{ await db.ref('hb/pred/entries/' + id).remove(); await db.ref('hb/pred/results/' + id).remove(); await db.ref('hb/pred/matches/' + id).remove(); delete matches[id]; await totals(matches); await render(); }catch(e){ msg(cd.querySelector('.pr-res .pr-msg'), 'Could not delete.', 'bad'); }
+        var out = cd.querySelector('.pr-res .pr-msg'); del.disabled = true; msg(out, 'Deleting...');
+        try{ await db.ref('hb/pred/matches/' + id).remove(); }
+        catch(e){ msg(out, 'Could not delete (' + (e && (e.code || e.message) || 'error') + '). The Firebase rules must let staff remove hb/pred/matches.', 'bad'); del.disabled = false; return; }
+        delete matches[id];
+        // the match is gone for everyone; clearing its predictions is a tidy-up that must not block the delete
+        try{ await db.ref('hb/pred/entries/' + id).remove(); }catch(e){}
+        try{ await db.ref('hb/pred/results/' + id).remove(); }catch(e){}
+        try{ await totals(matches); }catch(e){}
+        await render();
       };
     });
   }
