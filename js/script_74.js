@@ -22,6 +22,84 @@
     return d ? d + 'd ' + h + 'h' : h ? h + 'h ' + mi + 'm' : mi + 'm';
   }
 
+  // ---------- scoring ----------
+  // Fixed points for every call, plus a bonus for calls few players got right (only once a match has 20+ predictions).
+  var BASE = {result:10, end:15, capture:15, opening:40, family:20, moves:20, step:2};
+  var BONUS = {result:10, end:15, capture:15, opening:40, moves:10};
+  var MIN_CROWD = 20;
+  function famOf(id){ for(var i = 0; i < OPS.length; i++) if(OPS[i].i === id) return OPS[i].f; return null; }
+  function rk(v){ return v === '1-0' ? 'w' : v === '0-1' ? 'b' : v === '1/2-1/2' ? 'd' : v; }   // '/' is not allowed in a database key
+  function crowdOf(entries){
+    var c = {n:0, result:{}, end:{}, capture:{}, opening:{}, moves:{}};
+    Object.keys(entries).forEach(function(u){
+      var e = entries[u]; c.n++;
+      ['result','end','capture','opening','moves'].forEach(function(k){ var key = k === 'result' ? rk(e[k]) : e[k]; c[k][key] = (c[k][key] || 0) + 1; });
+    });
+    return c;
+  }
+  function bonusFor(kind, key, crowd){
+    if(!crowd || crowd.n < MIN_CROWD) return 0;
+    var share = ((crowd[kind] || {})[key] || 0) / crowd.n;
+    return Math.round(BONUS[kind] * (1 - share));
+  }
+  function scoreEntry(e, act, crowd){
+    var parts = {}, total = 0, hit = 0;
+    function put(k, ok, base, bonus){ parts[k] = {ok:!!ok, base:base, bonus:bonus}; total += base + bonus; if(ok) hit++; }
+    ['result','end','capture'].forEach(function(k){
+      var ok = e[k] === act[k]; put(k, ok, ok ? BASE[k] : 0, ok ? bonusFor(k, k === 'result' ? rk(e[k]) : e[k], crowd) : 0);
+    });
+    var exact = e.opening === act.opening, fam = !exact && famOf(e.opening) && famOf(e.opening) === famOf(act.opening);
+    put('opening', exact, exact ? BASE.opening : fam ? BASE.family : 0, exact ? bonusFor('opening', e.opening, crowd) : 0);
+    var d = Math.abs((e.moves | 0) - (act.moves | 0));
+    put('moves', d === 0, Math.max(0, BASE.moves - BASE.step * d), d === 0 ? bonusFor('moves', e.moves, crowd) : 0);
+    return {total:total, hit:hit, parts:parts};
+  }
+
+  // ---------- reading a finished game from its PGN ----------
+  function norm(m){ return String(m).replace(/[+#!?]/g, ''); }
+  function splitPgn(txt){
+    return String(txt).replace(/\r/g, '').split(/\n\s*\n(?=\[Event )/).map(function(x){ return x.trim(); }).filter(Boolean);
+  }
+  function header(g, tag){ var m = g.match(new RegExp('\\[' + tag + ' "([^"]*)"\\]')); return m ? m[1] : ''; }
+  function pickGame(games, match){
+    if(games.length === 1) return games[0];
+    function last(n){ return String(n || '').toLowerCase().split(/[ ,]+/).filter(function(x){ return x.length > 2; }); }
+    var best = null, bs = -1;
+    games.forEach(function(g){
+      var w = header(g, 'White').toLowerCase(), b = header(g, 'Black').toLowerCase(), sc = 0;
+      last(match.white).forEach(function(t){ if(w.indexOf(t) >= 0) sc += 2; if(b.indexOf(t) >= 0) sc += 1; });
+      last(match.black).forEach(function(t){ if(b.indexOf(t) >= 0) sc += 2; if(w.indexOf(t) >= 0) sc += 1; });
+      if(sc > bs){ bs = sc; best = g; }
+    });
+    return best;
+  }
+  var PIECE = {p:'pawn', n:'knight', b:'bishop', r:'rook', q:'queen'};
+  function openingOf(sans){
+    var best = null, bl = -1;
+    OPS.forEach(function(o){
+      var mv = o.m.split(' ').map(norm);
+      if(mv.length <= sans.length && mv.length > bl && mv.every(function(x, i){ return x === sans[i]; })){ best = o; bl = mv.length; }
+    });
+    return best;
+  }
+  // returns {ok, why} or {ok:true, data:{result, opening, moves, capture, end}, names:{white, black}}
+  function deriveFromPgn(txt, match, ChessCls){
+    var games = splitPgn(txt); if(!games.length) return {ok:false, why:'The broadcast has no games yet.'};
+    var g = pickGame(games, match), res = header(g, 'Result');
+    if(res !== '1-0' && res !== '0-1' && res !== '1/2-1/2') return {ok:false, why:'That game is not finished yet.'};
+    var c = new ChessCls();
+    if(!c.load_pgn(g, {sloppy:true})) return {ok:false, why:'Could not read the moves of that game.'};
+    var hist = c.history({verbose:true}); if(!hist.length) return {ok:false, why:'That game has no moves yet.'};
+    var sans = hist.map(function(h){ return norm(h.san); }), cap = null;
+    for(var i = 0; i < hist.length; i++){ if(hist[i].captured){ cap = PIECE[hist[i].captured]; break; } }
+    var mate = c.in_checkmate ? c.in_checkmate() : false;
+    var op = openingOf(sans);
+    return {ok:true, names:{white:header(g, 'White'), black:header(g, 'Black')}, data:{
+      result:res, moves:Math.ceil(hist.length / 2), capture:cap || 'pawn',
+      end:mate ? 'mate' : res === '1/2-1/2' ? 'draw' : 'gaveup', opening:op ? op.i : 'other-first-move'}, noCapture:!cap};
+  }
+  window.PawniacPredict = {scoreEntry:scoreEntry, crowdOf:crowdOf, deriveFromPgn:deriveFromPgn, BASE:BASE, BONUS:BONUS};
+
   var css = '#screen-predict{--soft:#efe9db;--line:#e4ddcf;--muted:#5f5b52;--accent:#1f6f5c}[data-theme=dark] #screen-predict{--soft:#2c2a25;--line:#3a372f;--muted:#a39d8e;--accent:#52c4a4}' +
     '#screen-predict .pr-wrap{max-width:860px;margin:0 auto}' +
     '#screen-predict h2{margin:0 0 6px}#screen-predict .pr-sub{color:var(--muted,#7a766c);margin:0 0 18px}' +
@@ -44,6 +122,13 @@
     '#screen-predict .pr-st{width:52px;height:52px;border-radius:12px;font-size:26px;line-height:1;padding:0;background:rgba(127,127,127,.14);color:inherit;border:2px solid var(--line);cursor:pointer}#screen-predict .pr-st:hover{border-color:var(--accent)}' +
     '#screen-predict .pr-quick{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}#screen-predict .pr-q{padding:6px 14px;border-radius:999px;font-size:13px;background:transparent;color:inherit;border:1px solid var(--line);cursor:pointer}#screen-predict .pr-q:hover{border-color:var(--accent)}' +
     '#screen-predict .pr-mvw{max-width:440px}' +
+    '#screen-predict .pr-tabs{display:flex;gap:8px;margin:0 0 18px}#screen-predict .prTab{padding:9px 20px;border-radius:999px;background:transparent;color:inherit;border:1px solid var(--line,#8884);font-weight:600;cursor:pointer}#screen-predict .prTab.on{background:var(--accent);border-color:var(--accent);color:#fff}' +
+    '#screen-predict .pr-pills{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}#screen-predict .prEv{padding:7px 16px;border-radius:999px;background:transparent;color:inherit;border:1px solid var(--line,#8884);cursor:pointer}#screen-predict .prEv.on{border-color:var(--accent);background:var(--soft);font-weight:700}' +
+    '#screen-predict .pr-lb{padding:6px 8px}#screen-predict .pr-lbh,#screen-predict .pr-lbr{display:grid;grid-template-columns:44px 1fr 90px 90px;gap:8px;align-items:center;padding:11px 12px;border-radius:10px}#screen-predict .pr-lbh{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}#screen-predict .pr-lbr:nth-child(even){background:rgba(127,127,127,.07)}#screen-predict .pr-lbr.me{background:var(--soft);box-shadow:inset 0 0 0 2px var(--accent)}' +
+    '#screen-predict .pr-pay{margin:0 0 20px;border:1px solid var(--line,#8884);border-radius:12px;padding:12px 16px}#screen-predict .pr-pay summary{cursor:pointer;font-weight:700}#screen-predict .pr-table{margin-top:10px;display:grid;gap:6px}#screen-predict .pr-table div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line,#8884);padding:6px 0}' +
+    '#screen-predict .pr-bd{margin-top:14px;border:1px solid var(--line,#8884);border-radius:14px;padding:6px 14px 10px}#screen-predict .pr-bdh{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line,#8884)}#screen-predict .pr-pts{font-size:22px;font-weight:800;color:var(--accent)}' +
+    '#screen-predict .pr-bdr{display:grid;grid-template-columns:26px 120px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line,#8884);font-size:14.5px}#screen-predict .pr-bdr:last-child{border-bottom:0}#screen-predict .pr-bdr i{font-style:normal;font-weight:800;text-align:center}#screen-predict .pr-bdr em{font-style:normal;color:var(--muted)}#screen-predict .pr-bdr.ok i{color:var(--accent)}#screen-predict .pr-bdr.no i{color:#b3392f}#screen-predict .pr-bdr.part i{color:#c98a1b}#screen-predict .pr-bdr small{font-weight:400;color:var(--muted)}' +
+    '@media(max-width:560px){#screen-predict .pr-bdr{grid-template-columns:22px 1fr auto}#screen-predict .pr-bdr em{grid-column:2/4;order:3}#screen-predict .pr-lbh,#screen-predict .pr-lbr{grid-template-columns:34px 1fr 64px 64px}}' +
     '#screen-predict .pr-hint{font-size:12.5px;color:var(--muted);margin-top:8px}' +
     '#screen-predict .pr-op input.pr-opq{width:100%;box-sizing:border-box;height:50px;border-radius:12px;font-size:16px;padding:0 16px}' +
     '#screen-predict .pr-opsel{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px;padding:0 8px 0 18px;border:2px solid var(--accent);background:var(--soft);border-radius:12px;font-weight:700;font-size:16px}' +
@@ -158,7 +243,17 @@
   }
 
   // ---------- one match ----------
-  function card(id, m, mine){
+  function breakdown(m, mine, res){
+    var rows = [['result', 'Result', resultText(m, mine.result)], ['opening', 'Opening', opName(mine.opening)], ['moves', 'Moves', mine.moves + ' (it was ' + m.moves + ')'],
+      ['capture', 'First capture', label(CAPS, mine.capture)], ['end', 'How it ended', label(ENDS, mine.end)]];
+    return '<div class="pr-bd"><div class="pr-bdh"><b>Your prediction</b><span class="pr-pts">' + esc(res.total) + ' points</span></div>' + rows.map(function(r){
+      var p = (res.parts || {})[r[0]] || {}, got = (p.base || 0) + (p.bonus || 0);
+      var fam = r[0] === 'opening' && !p.ok && p.base > 0;
+      return '<div class="pr-bdr ' + (p.ok ? 'ok' : got ? 'part' : 'no') + '"><i>' + (p.ok ? '&#10003;' : got ? '&asymp;' : '&times;') + '</i><span>' + esc(r[1]) + '</span><em>' + esc(r[2]) + '</em><b>' + (got ? '+' + got : '0') +
+        (p.bonus ? ' <small>(' + esc(p.bonus) + ' bonus for a rare call)</small>' : fam ? ' <small>(same family)</small>' : '') + '</b></div>';
+    }).join('') + '</div>';
+  }
+  function card(id, m, mine, res){
     var locked = now() >= m.start, done = m.status === 'done';
     var chip = done ? '<span class="pr-chip">Finished</span>' : locked ? '<span class="pr-chip">Locked, game on</span>' : '<span class="pr-chip open">Open, closes in ' + left(m.start) + '</span>';
     var h = '<div class="card pr-card" data-id="' + esc(id) + '"><div class="pr-top"><div><div class="pr-vs">' + esc(m.white) + ' vs ' + esc(m.black) + '</div>' +
@@ -172,26 +267,30 @@
       h += '<div class="pr-form">' + fields('p_' + id, m, mine) + '</div><div class="pr-wide" style="margin-top:12px"><button class="prSave">' + (mine ? 'Update my prediction' : 'Lock in my prediction') + '</button><div class="pr-msg" role="status"></div></div>';
     } else if(mine){
       mine.resultText = resultText(m, mine.result);
-      h += '<div style="margin-top:12px;font-weight:600">Your prediction</div>' + mineView(mine);
+      h += done && res ? breakdown(m, mine, res) : '<div style="margin-top:12px;font-weight:600">Your prediction</div>' + mineView(mine) + (done ? '<p class="pr-sub" style="margin:8px 0 0">Points are being counted.</p>' : '');
     } else {
       h += '<p class="pr-sub" style="margin:12px 0 0">You did not make a prediction for this one.</p>';
     }
     if(isStaff()){
       h += '<details class="pr-res"><summary>Staff: enter the result</summary><div class="pr-form">' + fields('r_' + id, m, done ? m : null) +
-        '</div><div class="pr-wide" style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"><button class="prFin">Save result and mark finished</button><button class="secondary prDel">Delete match</button><div class="pr-msg" role="status"></div></div></details>';
+        '</div><div class="pr-wide" style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">' + (m.round ? '<button class="secondary prImp">Fill in from the broadcast</button>' : '') +
+        '<button class="prFin">Save result, mark finished and score</button>' + (done ? '<button class="secondary prRe">Score again</button>' : '') + '<button class="secondary prDel">Delete match</button><div class="pr-msg" role="status"></div></div>' +
+        (m.crowd ? '<p class="pr-hint">' + esc(m.crowd.n) + ' players predicted this match.</p>' : '') + '</details>';
     }
     return h + '</div>';
   }
 
   async function render(){
     root.innerHTML = '<div class="pr-wrap"><p class="pr-sub">Loading...</p></div>';
-    var matches = {}, mine = {};
+    var matches = {}, mine = {}, myRes = {};
     try{ matches = (await db.ref('hb/pred/matches').once('value')).val() || {}; }
     catch(e){ root.innerHTML = '<div class="pr-wrap"><h2>Predict the match</h2><p class="pr-sub">Predictions are not switched on yet. Please check back soon.</p></div>'; return; }
     var ids = Object.keys(matches);
     if(loggedIn()){
       await Promise.all(ids.map(function(id){
-        return db.ref('hb/pred/entries/' + id + '/' + ME.username).once('value').then(function(s){ if(s.val()) mine[id] = s.val(); }).catch(function(){});
+        var a = db.ref('hb/pred/entries/' + id + '/' + ME.username).once('value').then(function(s){ if(s.val()) mine[id] = s.val(); }).catch(function(){});
+        var b = matches[id].status === 'done' ? db.ref('hb/pred/results/' + id + '/' + ME.username).once('value').then(function(s){ if(s.val()) myRes[id] = s.val(); }).catch(function(){}) : null;
+        return Promise.all([a, b]);
       }));
     }
     ids.sort(function(a, b){
@@ -209,12 +308,67 @@
         '<div><label>Broadcast round link (optional)</label><input id="sRound" placeholder="Paste the round link"></div></div>' +
         '<div style="margin-top:12px"><button id="sAdd">Add match</button><div class="pr-msg" id="sMsg" role="status"></div></div></div>';
     }
-    root.innerHTML = '<div class="pr-wrap"><h2>Predict the match</h2><p class="pr-sub">Call the result, the opening, the number of moves and how the game ends before it starts. The harder the call, the more it will be worth.</p>' +
-      '<div class="pr-how"><div><b>1. Pick</b>Before the first move, choose your five calls.</div><div><b>2. Lock</b>Everything closes when the game starts. You can change it until then.</div><div><b>3. Score</b>When the game ends you get points. Scores and a leaderboard are coming next.</div></div>' +
-      staff + (ids.length ? ids.map(function(id){ return card(id, matches[id], mine[id]); }).join('') : '<div class="card"><p class="pr-sub" style="margin:0">No matches yet. The next featured game will appear here.</p></div>') + '</div>';
-    wire(matches);
+    var tabs = '<div class="pr-tabs"><button class="prTab' + (tab === 'm' ? ' on' : '') + '" data-t="m">Matches</button><button class="prTab' + (tab === 'l' ? ' on' : '') + '" data-t="l">Leaderboard</button></div>';
+    if(tab === 'l'){ root.innerHTML = '<div class="pr-wrap"><h2>Predict the match</h2>' + tabs + await leaderboard(matches) + '</div>'; wireTabs(); return; }
+    root.innerHTML = '<div class="pr-wrap"><h2>Predict the match</h2><p class="pr-sub">Call the result, the opening, the number of moves and how the game ends before it starts. The harder the call, the more it is worth.</p>' + tabs +
+      '<div class="pr-how"><div><b>1. Pick</b>Before the first move, choose your five calls.</div><div><b>2. Lock</b>Everything closes when the game starts. You can change it until then.</div><div><b>3. Score</b>When the game ends you get points for each right call. Rare calls pay a bonus.</div></div>' +
+      '<details class="pr-pay"><summary>How points work</summary><div class="pr-table"><div><b>Result</b><span>10</span></div><div><b>How it ends</b><span>15</span></div><div><b>First piece captured</b><span>15</span></div><div><b>Opening</b><span>40 (20 for the right family)</span></div><div><b>Moves</b><span>20, minus 2 for each move you are off</span></div></div>' +
+      '<p class="pr-hint">A right call that few players made earns a bonus on top: up to +10 for the result, +15 for how it ends and the first capture, +40 for the opening and +10 for the exact move count. Bonuses only count once at least 20 players have predicted the match.</p></details>' +
+      staff + (ids.length ? ids.map(function(id){ return card(id, matches[id], mine[id], myRes[id]); }).join('') : '<div class="card"><p class="pr-sub" style="margin:0">No matches yet. The next featured game will appear here.</p></div>') + '</div>';
+    wireTabs(); wire(matches);
   }
 
+  var tab = 'm', evSel = '';
+  function wireTabs(){
+    root.querySelectorAll('.prTab').forEach(function(b){ b.onclick = function(){ tab = b.dataset.t; render(); }; });
+    root.querySelectorAll('.prEv').forEach(function(b){ b.onclick = function(){ evSel = b.dataset.k; render(); }; });
+  }
+  function evKey(m){ return String(m.event || m.title || 'other').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'other'; }
+  async function leaderboard(matches){
+    var all = {}; try{ all = (await db.ref('hb/predScore').once('value')).val() || {}; }catch(e){}
+    var evs = {}; Object.keys(matches).forEach(function(id){ var m = matches[id]; if(m.status === 'done') evs[evKey(m)] = m.event || m.title; });
+    var keys = Object.keys(evs), rows = Object.keys(all).map(function(u){
+      var t = all[u], x = evSel ? ((t.ev || {})[evSel] || {}) : t;
+      return {u:u, pts:x.points || 0, n:x.n || 0};
+    }).filter(function(r){ return r.n > 0; }).sort(function(a, b){ return b.pts - a.pts || b.n - a.n || a.u.localeCompare(b.u); }).slice(0, 50);
+    var pills = '<div class="pr-pills"><button class="prEv' + (!evSel ? ' on' : '') + '" data-k="">All time</button>' + keys.map(function(k){ return '<button class="prEv' + (evSel === k ? ' on' : '') + '" data-k="' + esc(k) + '">' + esc(evs[k]) + '</button>'; }).join('') + '</div>';
+    if(!rows.length) return pills + '<div class="card"><p class="pr-sub" style="margin:0">No scores yet. They appear after the first match is finished.</p></div>';
+    var me = loggedIn() ? ME.username : '';
+    return pills + '<div class="card pr-lb"><div class="pr-lbh"><span>#</span><span>Player</span><span>Points</span><span>Matches</span></div>' + rows.map(function(r, i){
+      return '<div class="pr-lbr' + (r.u === me ? ' me' : '') + '"><span>' + (i + 1) + '</span><b>' + esc(r.u) + '</b><span>' + esc(r.pts) + '</span><span>' + esc(r.n) + '</span></div>';
+    }).join('') + '</div>';
+  }
+  async function totals(matches){
+    var all = (await db.ref('hb/pred/results').once('value')).val() || {}, tot = {};
+    Object.keys(all).forEach(function(mid){
+      var m = matches[mid]; if(!m) return; var ek = evKey(m);
+      Object.keys(all[mid]).forEach(function(u){
+        var r = all[mid][u], t = tot[u] = tot[u] || {points:0, n:0, hit:0, ev:{}};
+        t.points += r.total || 0; t.n++; t.hit += r.hit || 0;
+        var e = t.ev[ek] = t.ev[ek] || {points:0, n:0}; e.points += r.total || 0; e.n++;
+      });
+    });
+    var cur = (await db.ref('hb/predScore').once('value')).val() || {}, upd = {};
+    Object.keys(cur).forEach(function(u){ if(!tot[u]) upd[u] = null; });
+    Object.keys(tot).forEach(function(u){ upd[u] = tot[u]; });
+    if(Object.keys(upd).length) await db.ref('hb/predScore').update(upd);
+  }
+  async function scoreMatch(id, act, matches){
+    var entries = (await db.ref('hb/pred/entries/' + id).once('value')).val() || {}, crowd = crowdOf(entries), res = {};
+    Object.keys(entries).forEach(function(u){ var r = scoreEntry(entries[u], act, crowd); res[u] = {total:r.total, hit:r.hit, parts:r.parts}; });
+    await db.ref('hb/pred/results/' + id).set(Object.keys(res).length ? res : null);
+    await db.ref('hb/pred/matches/' + id).update({crowd:crowd, scored:firebase.database.ServerValue.TIMESTAMP});
+    await totals(matches);
+  }
+  function fillForm(cd, pfx, v){
+    [['res', 'result'], ['end', 'end'], ['cap', 'capture']].forEach(function(k){
+      var inp = cd.querySelector('#' + pfx + k[0]); inp.value = v[k[1]] || '';
+      [].forEach.call(cd.querySelectorAll('.pr-tile[data-for="' + pfx + k[0] + '"]'), function(t){ t.classList.toggle('on', t.dataset.val === inp.value); });
+    });
+    cd.querySelector('#' + pfx + 'mv').value = v.moves || '';
+    var hid = cd.querySelector('#' + pfx + 'op'), box = hid.closest('.pr-op'), sel = box.querySelector('.pr-opsel'), q = box.querySelector('.pr-opq');
+    hid.value = v.opening || ''; sel.querySelector('span').textContent = opName(v.opening); sel.hidden = !v.opening; q.hidden = !!v.opening;
+  }
   function msg(el, t, c){ if(el){ el.textContent = t; el.className = 'pr-msg ' + (c || ''); } }
 
   function wire(matches){
@@ -242,17 +396,37 @@
         catch(e){ msg(out, 'Could not save. The match may have just started.', 'bad'); }
         sv.disabled = false;
       };
+      var imp = cd.querySelector('.prImp');
+      if(imp) imp.onclick = async function(){
+        var out = cd.querySelector('.pr-res .pr-msg'); msg(out, 'Fetching the game...');
+        try{
+          var r = await fetch('https://lichess.org/api/broadcast/round/' + m.round + '.pgn'); if(!r.ok) throw new Error('http ' + r.status);
+          var d = deriveFromPgn(await r.text(), m, window.Chess);
+          if(!d.ok){ msg(out, d.why, 'bad'); return; }
+          fillForm(cd, 'r_' + id, d.data);
+          msg(out, 'Filled in from ' + d.names.white + ' vs ' + d.names.black + '. Check it, then press Save.' + (d.noCapture ? ' No piece was captured, so I put pawn. Change it if needed.' : ''), 'ok');
+        }catch(e){ msg(out, 'Could not reach the broadcast. Fill the result in by hand.', 'bad'); }
+      };
       var fin = cd.querySelector('.prFin');
       if(fin) fin.onclick = async function(){
         var out = cd.querySelector('.pr-res .pr-msg'), v = read('r_' + id, cd), bad = complete(v);
         if(bad){ msg(out, bad, 'bad'); return; }
-        v.status = 'done';
-        try{ await db.ref('hb/pred/matches/' + id).update(v); await render(); }catch(e){ msg(out, 'Could not save the result.', 'bad'); }
+        fin.disabled = true; msg(out, 'Saving and scoring...');
+        try{
+          await db.ref('hb/pred/matches/' + id).update(Object.assign({status:'done'}, v));
+          matches[id] = Object.assign({}, matches[id], v, {status:'done'});
+          await scoreMatch(id, v, matches); await render();
+        }catch(e){ msg(out, 'Could not save and score. Are the latest Firebase rules published?', 'bad'); fin.disabled = false; }
+      };
+      var re = cd.querySelector('.prRe');
+      if(re) re.onclick = async function(){
+        var out = cd.querySelector('.pr-res .pr-msg'); msg(out, 'Scoring...');
+        try{ await scoreMatch(id, m, matches); await render(); }catch(e){ msg(out, 'Could not score.', 'bad'); }
       };
       var del = cd.querySelector('.prDel');
       if(del) del.onclick = async function(){
         if(!confirm('Delete this match and every prediction for it?')) return;
-        try{ await db.ref('hb/pred/entries/' + id).remove(); await db.ref('hb/pred/matches/' + id).remove(); await render(); }catch(e){ msg(cd.querySelector('.pr-res .pr-msg'), 'Could not delete.', 'bad'); }
+        try{ await db.ref('hb/pred/entries/' + id).remove(); await db.ref('hb/pred/results/' + id).remove(); await db.ref('hb/pred/matches/' + id).remove(); delete matches[id]; await totals(matches); await render(); }catch(e){ msg(cd.querySelector('.pr-res .pr-msg'), 'Could not delete.', 'bad'); }
       };
     });
   }
