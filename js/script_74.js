@@ -7,7 +7,8 @@
   'use strict';
   var OPS = window.PAWNIAC_OPENINGS || [];
   var CAPS = [['pawn','a pawn'], ['knight','a knight'], ['bishop','a bishop'], ['rook','a rook'], ['queen','the queen']];
-  var ENDS = [['mate','Checkmate'], ['gaveup','Someone gives up (resigns or runs out of time)'], ['draw','A draw']];
+  var ENDS = [['mate','Checkmate'], ['resign','Resignation'], ['time','Timeout'], ['agreement','Draw by agreement'], ['fifty','50-move rule'], ['material','Insufficient material'], ['gaveup','Someone gives up'], ['draw','A draw']];
+  var WINEND = ['mate', 'resign', 'time'], DRAWEND = ['agreement', 'fifty', 'material'];
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function loggedIn(){ return typeof ME !== 'undefined' && !!ME && !!ME.username; }
@@ -92,11 +93,13 @@
     var hist = c.history({verbose:true}); if(!hist.length) return {ok:false, why:'That game has no moves yet.'};
     var sans = hist.map(function(h){ return norm(h.san); }), cap = null;
     for(var i = 0; i < hist.length; i++){ if(hist[i].captured){ cap = PIECE[hist[i].captured]; break; } }
-    var mate = c.in_checkmate ? c.in_checkmate() : false;
+    var mate = c.in_checkmate ? c.in_checkmate() : false, term = (header(g, 'Termination') || '').toLowerCase(), end;
+    if(res === '1/2-1/2') end = c.insufficient_material && c.insufficient_material() ? 'material' : hist.length >= 100 && !c.in_threefold_repetition() ? 'fifty' : 'agreement';
+    else end = mate ? 'mate' : /time|flag|clock/.test(term) ? 'time' : 'resign';
     var op = openingOf(sans);
     return {ok:true, names:{white:header(g, 'White'), black:header(g, 'Black')}, data:{
       result:res, moves:Math.ceil(hist.length / 2), capture:cap || 'pawn',
-      end:mate ? 'mate' : res === '1/2-1/2' ? 'draw' : 'gaveup', opening:op ? op.i : 'other-first-move'}, noCapture:!cap};
+      end:end, opening:op ? op.i : 'other-first-move'}, noCapture:!cap};
   }
   window.PawniacPredict = {scoreEntry:scoreEntry, crowdOf:crowdOf, deriveFromPgn:deriveFromPgn, BASE:BASE, BONUS:BONUS};
 
@@ -131,7 +134,7 @@
     '@media(max-width:560px){#screen-predict .pr-bdr{grid-template-columns:22px 1fr auto}#screen-predict .pr-bdr em{grid-column:2/4;order:3}#screen-predict .pr-lbh,#screen-predict .pr-lbr{grid-template-columns:34px 1fr 64px 64px}}' +
     '#screen-predict .pr-hint{font-size:12.5px;color:var(--muted);margin-top:8px}' +
     '#screen-predict .pr-op input.pr-opq{width:100%;box-sizing:border-box;height:50px;border-radius:12px;font-size:16px;padding:0 16px}' +
-    '#screen-predict .pr-opsel{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px;padding:0 8px 0 18px;border:2px solid var(--accent);background:var(--soft);border-radius:12px;font-weight:700;font-size:16px}' +
+    '#screen-predict .pr-opsel[hidden],#screen-predict .pr-opq[hidden]{display:none}#screen-predict .pr-opsel{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px;padding:0 8px 0 18px;border:2px solid var(--accent);background:var(--soft);border-radius:12px;font-weight:700;font-size:16px}' +
     '#screen-predict .pr-opx{width:36px;height:36px;border-radius:50%;font-size:22px;line-height:1;padding:0;background:transparent;color:inherit;border:0;cursor:pointer}' +
     '#screen-predict .pr-fams{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#screen-predict .pr-opfam{padding:7px 14px;border-radius:999px;font-size:13.5px;background:transparent;color:inherit;border:1px solid var(--line);cursor:pointer}#screen-predict .pr-opfam:hover{border-color:var(--accent);background:var(--soft)}' +
     '#screen-predict .pr-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:10px}' +
@@ -152,7 +155,17 @@
 
   // ---------- form pieces: tiles instead of plain drop-downs ----------
   var CAPIMG = {pawn:'wP', knight:'wN', bishop:'wB', rook:'wR', queen:'wQ'};
-  var ENDSUB = {mate:'The king is trapped', gaveup:'A resignation or flag fall', draw:'Agreement or a rule'};
+  var ENDSUB = {mate:'The king is trapped', resign:'A player gives up', time:'A clock runs out', agreement:'Both sides agree', fifty:'No capture or pawn move', material:'Not enough pieces to mate'};
+  function endTiles(pfx, res, cur){
+    if(!res) return '<p class="pr-hint" style="margin:0">Pick who wins, or a draw, above first.</p>';
+    var list = res === '1/2-1/2' ? DRAWEND : WINEND;
+    return '<div class="pr-tiles c3">' + list.map(function(k){ return tile(pfx, 'end', k, cur, '<b>' + esc(label(ENDS, k)) + '</b><small>' + ENDSUB[k] + '</small>'); }).join('') + '</div>';
+  }
+  function refreshEnd(cd, pfx, res){
+    var inp = cd.querySelector('#' + pfx + 'end'), list = res === '1/2-1/2' ? DRAWEND : WINEND;
+    if(list.indexOf(inp.value) < 0) inp.value = '';
+    cd.querySelector('#' + pfx + 'endbox').innerHTML = endTiles(pfx, res, inp.value);
+  }
   function tile(pfx, key, val, cur, inner, cls){
     return '<button type="button" class="pr-tile ' + (cls || '') + (val === cur ? ' on' : '') + '" data-for="' + pfx + key + '" data-val="' + esc(val) + '">' + inner + '</button>';
   }
@@ -181,9 +194,7 @@
     return '<div class="pr-wide"><label>Who wins?</label>' + resultTiles(pfx, m, v.result) + '</div>' +
       '<div class="pr-wide"><label>Opening <em>(the hardest call, worth the most)</em></label>' + opPicker(pfx, v.opening) + '</div>' +
       '<div class="pr-wide pr-mvw"><label>How many moves will it last?</label>' + movesBox(pfx, v.moves) + '<div class="pr-hint">Full moves, the number you see at the end of the game.</div></div>' +
-      '<div class="pr-wide"><label>How does it end?</label><div class="pr-tiles c3">' +
-        ENDS.map(function(x){ return tile(pfx, 'end', x[0], v.end, '<b>' + esc(x[0] === 'mate' ? 'Checkmate' : x[0] === 'gaveup' ? 'Someone gives up' : 'Draw') + '</b><small>' + ENDSUB[x[0]] + '</small>'); }).join('') +
-      '</div><input type="hidden" id="' + pfx + 'end" value="' + esc(v.end || '') + '"></div>' +
+      '<div class="pr-wide"><label>How does it end?</label><div id="' + pfx + 'endbox">' + endTiles(pfx, v.result, v.end) + '</div><input type="hidden" id="' + pfx + 'end" value="' + esc(v.end || '') + '"></div>' +
       '<div class="pr-wide"><label>First piece to be captured</label><div class="pr-tiles c5">' +
         CAPS.map(function(x){ return tile(pfx, 'cap', x[0], v.capture, '<img src="/images/' + CAPIMG[x[0]] + '.svg" alt=""><small>' + esc(x[0]) + '</small>', 'pc'); }).join('') +
       '</div><input type="hidden" id="' + pfx + 'cap" value="' + esc(v.capture || '') + '"></div>';
@@ -200,6 +211,7 @@
       if(t.classList.contains('pr-tile')){
         var inp = cd.querySelector('#' + t.dataset.for); inp.value = t.dataset.val;
         [].forEach.call(t.parentNode.children, function(x){ x.classList.toggle('on', x === t); });
+        if(/res$/.test(t.dataset.for)) refreshEnd(cd, t.dataset.for.slice(0, -3), t.dataset.val);
       } else if(t.classList.contains('pr-st') || t.classList.contains('pr-q')){
         var n = cd.querySelector('#' + t.dataset.for), cur = parseInt(n.value, 10);
         n.value = t.dataset.set ? +t.dataset.set : Math.max(10, Math.min(150, (isFinite(cur) ? cur : 40) + (+t.dataset.d)));
@@ -236,6 +248,7 @@
     if(!(v.moves >= 10 && v.moves <= 150)) return 'Enter a number of moves between 10 and 150.';
     if(!v.capture) return 'Pick the first piece captured.';
     if(!v.end) return 'Pick how the game ends.';
+    if((v.result === '1/2-1/2' ? DRAWEND : WINEND).indexOf(v.end) < 0) return 'Pick how the game ends.';
     return '';
   }
   function mineView(v){
@@ -361,10 +374,12 @@
     await totals(matches);
   }
   function fillForm(cd, pfx, v){
-    [['res', 'result'], ['end', 'end'], ['cap', 'capture']].forEach(function(k){
+    cd.querySelector('#' + pfx + 'end').value = v.end || '';
+    [['res', 'result'], ['cap', 'capture']].forEach(function(k){
       var inp = cd.querySelector('#' + pfx + k[0]); inp.value = v[k[1]] || '';
       [].forEach.call(cd.querySelectorAll('.pr-tile[data-for="' + pfx + k[0] + '"]'), function(t){ t.classList.toggle('on', t.dataset.val === inp.value); });
     });
+    refreshEnd(cd, pfx, v.result);
     cd.querySelector('#' + pfx + 'mv').value = v.moves || '';
     var hid = cd.querySelector('#' + pfx + 'op'), box = hid.closest('.pr-op'), sel = box.querySelector('.pr-opsel'), q = box.querySelector('.pr-opq');
     hid.value = v.opening || ''; sel.querySelector('span').textContent = opName(v.opening); sel.hidden = !v.opening; q.hidden = !!v.opening;
