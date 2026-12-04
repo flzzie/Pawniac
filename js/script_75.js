@@ -1,4 +1,4 @@
-// Rare Find: a daily game. Seven open questions ("Name a chess opening"), 25 seconds each, typed answers.
+// Chessillion: a daily game. Seven open questions ("Name a chess opening"), 25 seconds each, typed answers.
 // The rarer the answer, the more it scores: common 10, uncommon 25, rare 50, legendary 100 (max 700 a day).
 // Data:  hb/rareRuns/<user>/<day>   = {pts, ts, a:{0..6:{t:text, k:answer key or '', p:points}}}   (written once, owner reads)
 //        hb/rareDay/<day>/<user>    = points                                                        (public, today's board)
@@ -76,25 +76,25 @@
   window.PawniacRare = {norm:norm, match:match, pick:pick, score:score, dayNum:dayNum, dayKey:dayKey, PTS:PTS};
 
   // ---------- page ----------
-  var css = '#screen-rare{--soft:#efe9db;--line:#e4ddcf;--muted:#5f5b52;--accent:#1f6f5c}[data-theme=dark] #screen-rare{--soft:#2c2a25;--line:#3a372f;--muted:#a39d8e;--accent:#52c4a4}' +
-    '#screen-rare .rf-wrap{max-width:760px;margin:0 auto}#screen-rare h2{margin:0 0 6px}#screen-rare .rf-sub{color:var(--muted);margin:0 0 18px}' +
-    '#screen-rare .rf-tabs,#screen-rare .rf-pills{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}' +
-    '#screen-rare .rf-tab{padding:9px 20px;border-radius:999px;background:transparent;color:inherit;border:1px solid var(--line);font-weight:600;cursor:pointer}#screen-rare .rf-tab.on{background:var(--accent);border-color:var(--accent);color:#fff}' +
-    '#screen-rare .rf-how{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 18px}#screen-rare .rf-how div{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px}#screen-rare .rf-how b{display:block;margin-bottom:2px}' +
-    '#screen-rare .rf-scale{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 18px}#screen-rare .rf-scale div{border-radius:12px;padding:10px;text-align:center;border:2px solid var(--line)}#screen-rare .rf-scale b{display:block;font-size:22px}#screen-rare .rf-scale small{color:var(--muted)}' +
-    '#screen-rare .t-c{border-color:#8a8678!important}#screen-rare .t-u{border-color:#3e9d6a!important}#screen-rare .t-r{border-color:#3d7fd0!important}#screen-rare .t-x{border-color:#d29a2a!important}#screen-rare .t-n{border-color:var(--line)!important}' +
-    '#screen-rare .rf-qn{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:8px}' +
-    '#screen-rare .rf-q{font-size:26px;font-weight:700;line-height:1.25;margin:6px 0 18px}' +
-    '#screen-rare .rf-bar{height:10px;border-radius:99px;background:rgba(127,127,127,.18);overflow:hidden;margin:0 0 16px}#screen-rare .rf-bar i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;transition:width .25s linear}#screen-rare .rf-bar.low i{background:#c9533f}' +
-    '#screen-rare .rf-in{display:flex;gap:10px}#screen-rare .rf-in input{flex:1;font-size:18px;padding:14px 16px;border-radius:12px;border:2px solid var(--line);background:transparent;color:inherit}#screen-rare .rf-in input:focus{outline:none;border-color:var(--accent)}' +
-    '#screen-rare .rf-total{text-align:center;margin:6px 0 18px}#screen-rare .rf-total b{display:block;font-size:54px;line-height:1.1;color:var(--accent)}#screen-rare .rf-total span{color:var(--muted)}' +
-    '#screen-rare .rf-row{border:2px solid var(--line);border-radius:14px;padding:12px 16px;margin:0 0 10px}#screen-rare .rf-row .rf-rq{font-size:13px;color:var(--muted)}#screen-rare .rf-row .rf-ra{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:18px;font-weight:700;margin-top:2px}' +
-    '#screen-rare .rf-tag{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}#screen-rare .rf-meta{font-size:13px;color:var(--muted);margin-top:6px}' +
-    '#screen-rare .rf-lb{padding:6px 8px}#screen-rare .rf-lbh,#screen-rare .rf-lbr{display:grid;grid-template-columns:44px 1fr 90px 80px;gap:8px;align-items:center;padding:11px 12px;border-radius:10px}#screen-rare .rf-lbh{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}#screen-rare .rf-lbr:nth-child(even){background:rgba(127,127,127,.07)}#screen-rare .rf-lbr.me{background:var(--soft);box-shadow:inset 0 0 0 2px var(--accent)}' +
-    '#screen-rare .rf-msg{min-height:20px;margin-top:10px;font-size:14px;color:var(--muted)}#screen-rare .rf-msg.bad{color:#c9533f}' +
-    '@media(max-width:560px){#screen-rare .rf-q{font-size:21px}#screen-rare .rf-scale{grid-template-columns:repeat(2,1fr)}#screen-rare .rf-lbh,#screen-rare .rf-lbr{grid-template-columns:34px 1fr 64px 56px}}';
+  var css = '#screen-chessillion{--soft:#efe9db;--line:#e4ddcf;--muted:#5f5b52;--accent:#1f6f5c}[data-theme=dark] #screen-chessillion{--soft:#2c2a25;--line:#3a372f;--muted:#a39d8e;--accent:#52c4a4}' +
+    '#screen-chessillion .rf-wrap{max-width:760px;margin:0 auto}#screen-chessillion h2{margin:0 0 6px}#screen-chessillion .rf-sub{color:var(--muted);margin:0 0 18px}' +
+    '#screen-chessillion .rf-tabs,#screen-chessillion .rf-pills{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}' +
+    '#screen-chessillion .rf-tab{padding:9px 20px;border-radius:999px;background:transparent;color:inherit;border:1px solid var(--line);font-weight:600;cursor:pointer}#screen-chessillion .rf-tab.on{background:var(--accent);border-color:var(--accent);color:#fff}' +
+    '#screen-chessillion .rf-how{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 18px}#screen-chessillion .rf-how div{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px}#screen-chessillion .rf-how b{display:block;margin-bottom:2px}' +
+    '#screen-chessillion .rf-scale{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 18px}#screen-chessillion .rf-scale div{border-radius:12px;padding:10px;text-align:center;border:2px solid var(--line)}#screen-chessillion .rf-scale b{display:block;font-size:22px}#screen-chessillion .rf-scale small{color:var(--muted)}' +
+    '#screen-chessillion .t-c{border-color:#8a8678!important}#screen-chessillion .t-u{border-color:#3e9d6a!important}#screen-chessillion .t-r{border-color:#3d7fd0!important}#screen-chessillion .t-x{border-color:#d29a2a!important}#screen-chessillion .t-n{border-color:var(--line)!important}' +
+    '#screen-chessillion .rf-qn{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:8px}' +
+    '#screen-chessillion .rf-q{font-size:26px;font-weight:700;line-height:1.25;margin:6px 0 18px}' +
+    '#screen-chessillion .rf-bar{height:10px;border-radius:99px;background:rgba(127,127,127,.18);overflow:hidden;margin:0 0 16px}#screen-chessillion .rf-bar i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;transition:width .25s linear}#screen-chessillion .rf-bar.low i{background:#c9533f}' +
+    '#screen-chessillion .rf-in{display:flex;gap:10px}#screen-chessillion .rf-in input{flex:1;font-size:18px;padding:14px 16px;border-radius:12px;border:2px solid var(--line);background:transparent;color:inherit}#screen-chessillion .rf-in input:focus{outline:none;border-color:var(--accent)}' +
+    '#screen-chessillion .rf-total{text-align:center;margin:6px 0 18px}#screen-chessillion .rf-total b{display:block;font-size:54px;line-height:1.1;color:var(--accent)}#screen-chessillion .rf-total span{color:var(--muted)}' +
+    '#screen-chessillion .rf-row{border:2px solid var(--line);border-radius:14px;padding:12px 16px;margin:0 0 10px}#screen-chessillion .rf-row .rf-rq{font-size:13px;color:var(--muted)}#screen-chessillion .rf-row .rf-ra{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:18px;font-weight:700;margin-top:2px}' +
+    '#screen-chessillion .rf-tag{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}#screen-chessillion .rf-meta{font-size:13px;color:var(--muted);margin-top:6px}' +
+    '#screen-chessillion .rf-lb{padding:6px 8px}#screen-chessillion .rf-lbh,#screen-chessillion .rf-lbr{display:grid;grid-template-columns:44px 1fr 90px 80px;gap:8px;align-items:center;padding:11px 12px;border-radius:10px}#screen-chessillion .rf-lbh{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}#screen-chessillion .rf-lbr:nth-child(even){background:rgba(127,127,127,.07)}#screen-chessillion .rf-lbr.me{background:var(--soft);box-shadow:inset 0 0 0 2px var(--accent)}' +
+    '#screen-chessillion .rf-msg{min-height:20px;margin-top:10px;font-size:14px;color:var(--muted)}#screen-chessillion .rf-msg.bad{color:#c9533f}' +
+    '@media(max-width:560px){#screen-chessillion .rf-q{font-size:21px}#screen-chessillion .rf-scale{grid-template-columns:repeat(2,1fr)}#screen-chessillion .rf-lbh,#screen-chessillion .rf-lbr{grid-template-columns:34px 1fr 64px 56px}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
-  var scr = document.createElement('div'); scr.id = 'screen-rare'; scr.style.display = 'none';
+  var scr = document.createElement('div'); scr.id = 'screen-chessillion'; scr.style.display = 'none';
   document.querySelector('.wrap').appendChild(scr);
 
   var tab = 'play', timer = null;
@@ -104,7 +104,7 @@
   function lsSet(day, v){ try{ localStorage.setItem(lsKey(day), JSON.stringify(v)); }catch(e){} }
 
   function head(){
-    return '<h2>Rare Find</h2><div class="rf-tabs"><button class="rf-tab' + (tab === 'play' ? ' on' : '') + '" data-t="play">Today</button><button class="rf-tab' + (tab === 'lb' ? ' on' : '') + '" data-t="lb">Leaderboard</button></div>';
+    return '<h2>Chessillion</h2><div class="rf-tabs"><button class="rf-tab' + (tab === 'play' ? ' on' : '') + '" data-t="play">Today</button><button class="rf-tab' + (tab === 'lb' ? ' on' : '') + '" data-t="lb">Leaderboard</button></div>';
   }
   function wireTabs(){ scr.querySelectorAll('.rf-tab').forEach(function(b){ b.onclick = function(){ tab = b.dataset.t; stopTimer(); render(); }; }); }
 
@@ -205,7 +205,7 @@
       return '<div class="rf-row ' + (rec ? 't-' + rec.tier : 't-n') + '"><div class="rf-rq">' + esc(q.q) + '</div><div class="rf-ra"><span>' + (a.t ? esc(a.t) : 'No answer') + '</span><span>+' + (a.p || 0) + '</span></div>' +
         '<div class="rf-tag">' + (rec ? esc(rec.name) + ' - ' + TIERS[rec.tier] : (a.t ? 'Not on the list' : 'Skipped')) + '</div><div class="rf-meta">' + lines.join(' ') + '</div></div>';
     }).join('');
-    var txt = 'Rare Find ' + day + ': ' + run.pts + ' / ' + (qs.length * 100) + '\n' + qs.map(function(q, i){ var a = (run.a || {})[i] || {}; return (i + 1) + '. ' + (a.p || 0); }).join('  ');
+    var txt = 'Chessillion ' + day + ': ' + run.pts + ' / ' + (qs.length * 100) + '\n' + qs.map(function(q, i){ var a = (run.a || {})[i] || {}; return (i + 1) + '. ' + (a.p || 0); }).join('  ');
     scr.innerHTML = '<div class="rf-wrap">' + head() + '<div class="rf-total"><b>' + run.pts + '</b><span>out of ' + (qs.length * 100) + ' today. Come back tomorrow for a new set.</span></div>' + rows +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><button id="rfCopy">Copy my score</button><button class="secondary" id="rfLb">See the leaderboard</button></div><div class="rf-msg" id="rfMsg"></div></div>';
     wireTabs();
@@ -238,38 +238,38 @@
 
   // ---------- nav link (inside the Play menu), screen, route ----------
   var nav = $('navbar');
-  var link = document.createElement('a'); link.setAttribute('data-nav', 'rare'); link.textContent = 'Rare Find';
+  var link = document.createElement('a'); link.setAttribute('data-nav', 'chessillion'); link.textContent = 'Chessillion';
   var playA = nav.querySelector('[data-nav="play"]'), grp = playA && playA.parentNode, panel = grp && grp.querySelector && grp.querySelector('.nd-panel');
   if(panel){ panel.appendChild(link); if(grp._kids) grp._kids.push(link); }
   else { var dn = nav.querySelector('[data-nav="donate"]'); if(dn) nav.insertBefore(link, dn); else nav.appendChild(link); }
 
-  window.renderRare = async function(){
+  window.renderChessillion = async function(){
     if(typeof stopPoll === 'function') stopPoll();
-    showScreen('rare');
-    try{ PW.replace('#/rare'); }catch(e){}
+    showScreen('chessillion');
+    try{ PW.replace('#/chessillion'); }catch(e){}
     await render();
     window.scrollTo(0, 0);
   };
   var prevShow = window.showScreen;
   window.showScreen = function(n){
     prevShow(n);
-    scr.style.display = (n === 'rare') ? 'block' : 'none';
-    if(n !== 'rare') stopTimer();
-    if(n === 'rare') nav.querySelectorAll('[data-nav]').forEach(function(a){ a.classList.toggle('active', a.dataset.nav === 'rare'); });
+    scr.style.display = (n === 'chessillion') ? 'block' : 'none';
+    if(n !== 'chessillion') stopTimer();
+    if(n === 'chessillion') nav.querySelectorAll('[data-nav]').forEach(function(a){ a.classList.toggle('active', a.dataset.nav === 'chessillion'); });
   };
   function open(){
     var s = $('screen-game');
     if(loggedIn() && s && s.style.display === 'block' && typeof gameState !== 'undefined' && gameState && gameState.status === 'active' && !confirm('Your clock keeps running while you are away. Leave the game?')) return;
-    tab = 'play'; window.renderRare();
+    tab = 'play'; window.renderChessillion();
   }
   link.onclick = open;
-  var RT = /^#\/rare\/?$/i;
+  var RT = /^#\/chessillion\/?$/i;
   window.addEventListener('hashchange', function(){ if(RT.test(PW.hash()) && scr.style.display !== 'block') open(); });
   var boot = true, prevAfter = window.afterAuth;
   if(typeof prevAfter === 'function') window.afterAuth = async function(){
     var h = boot ? PW.hash() : ''; boot = false;
     var r = await prevAfter.apply(this, arguments);
-    try{ var gs = $('screen-game'); if(RT.test(h) && !(gs && gs.style.display === 'block')) window.renderRare(); }catch(e){ console.error(e); }
+    try{ var gs = $('screen-game'); if(RT.test(h) && !(gs && gs.style.display === 'block')) window.renderChessillion(); }catch(e){ console.error(e); }
     return r;
   };
 })();
