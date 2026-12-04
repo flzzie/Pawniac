@@ -12,6 +12,8 @@
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function loggedIn(){ return typeof ME !== 'undefined' && !!ME && !!ME.username; }
+  // Chessillion is hidden for now: only staff (script_48 ADMINS) can see or open it
+  function isStaff(){ try{ return !!(window.pawniacIsAdmin && window.pawniacIsAdmin()); }catch(e){ return false; } }
   function now(){ try{ return serverNow(); }catch(e){ return Date.now(); } }
 
   // ---------- matching ----------
@@ -244,6 +246,7 @@
   else { var dn = nav.querySelector('[data-nav="donate"]'); if(dn) nav.insertBefore(link, dn); else nav.appendChild(link); }
 
   window.renderChessillion = async function(){
+    if(!isStaff()) return;
     if(typeof stopPoll === 'function') stopPoll();
     showScreen('chessillion');
     try{ PW.replace('#/chessillion'); }catch(e){}
@@ -258,18 +261,27 @@
     if(n === 'chessillion') nav.querySelectorAll('[data-nav]').forEach(function(a){ a.classList.toggle('active', a.dataset.nav === 'chessillion'); });
   };
   function open(){
+    if(!isStaff()) return;
     var s = $('screen-game');
     if(loggedIn() && s && s.style.display === 'block' && typeof gameState !== 'undefined' && gameState && gameState.status === 'active' && !confirm('Your clock keeps running while you are away. Leave the game?')) return;
     tab = 'play'; window.renderChessillion();
   }
   link.onclick = open;
+  function syncNav(){ link.style.display = isStaff() ? '' : 'none'; }
+  syncNav(); setInterval(syncNav, 1500);   // picks up login / logout
   var RT = /^#\/chessillion\/?$/i;
-  window.addEventListener('hashchange', function(){ if(RT.test(PW.hash()) && scr.style.display !== 'block') open(); });
+  window.addEventListener('hashchange', function(){ if(RT.test(PW.hash()) && scr.style.display !== 'block' && isStaff()) open(); });
   var boot = true, prevAfter = window.afterAuth;
   if(typeof prevAfter === 'function') window.afterAuth = async function(){
     var h = boot ? PW.hash() : ''; boot = false;
     var r = await prevAfter.apply(this, arguments);
-    try{ var gs = $('screen-game'); if(RT.test(h) && !(gs && gs.style.display === 'block')) window.renderChessillion(); }catch(e){ console.error(e); }
+    syncNav();
+    try{
+      if(RT.test(h)){
+        if(!isStaff()){ PW.replace(''); }   // visitors who open /chessillion/ land on the home page
+        else { var gs = $('screen-game'); if(!(gs && gs.style.display === 'block')) window.renderChessillion(); }
+      }
+    }catch(e){ console.error(e); }
     return r;
   };
 })();
