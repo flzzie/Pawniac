@@ -63,7 +63,7 @@
   // =====================================================================
   //  2. the list of achievements (plain text badges)
   // =====================================================================
-  var CATS = [['games','Games'], ['rating','Rating'], ['openings','Openings'], ['analysis','Analysis'], ['streaks','Streaks'], ['variants','Variants'], ['fun','Fun']];
+  var CATS = [['games','Games'], ['rating','Rating'], ['openings','Openings'], ['analysis','Analysis'], ['streaks','Streaks'], ['variants','Variants'], ['predict','Predict'], ['fun','Fun']];
   var L = [];
   function def(id, cat, name, desc, g, s, tier, goal, cur, base){ L.push({id:id, cat:cat, name:name, desc:desc, g:g, s:s, tier:tier, goal:goal, cur:cur, base:base || 0}); }
 
@@ -107,6 +107,15 @@
   def('expert','variants','Giant Slayer','Beat the Expert bot.','BOT','EXPERT',4,1,function(S){ return S.be; });
   def('quiz10','variants','Book Worm','Get 10 correct answers in one opening-quiz run.','Q10','QUIZ',2,10,function(S){ return S.quiz; });
 
+  // Predict (hb/pred): counted from your own predictions and scored results, see predictStats()
+  def('pr1','predict','First Call','Make your first match prediction.','1','PREDICT',1,1,function(S){ return S.pMade; });
+  def('pr_res','predict','Called It','Get the result of a match right.','1-0','RESULT',1,1,function(S){ return S.pRes; });
+  def('pr10','predict','Regular Caller','Predict 10 matches.','10','PREDICTED',2,10,function(S){ return S.pMade; });
+  def('pr_roll','predict','On a Roll','Score points in 3 finished matches in a row.','x3','ROLL',2,3,function(S){ return S.pRoll; });
+  def('pr_op','predict','Opening Whisperer','Name the exact opening of a match.','OP','OPENING',3,1,function(S){ return S.pOp; });
+  def('pr_mv','predict','Mind Reader','Predict the exact number of moves.','=N','MOVES',3,1,function(S){ return S.pMv; });
+  def('pr5','predict','Perfect Five','Get all five calls right in one match.','5/5','PERFECT',4,1,function(S){ return S.pFive; });
+
   def('fastmate','fun','Blitzkrieg','Win by checkmate in under 15 moves.','#','FAST MATE',2,1,function(S){ return S.f1; });
   def('flag5','fun','Photo Finish','Win on time with under 5 seconds left on your own clock.',':05','FLAG',3,1,function(S){ return S.f2; });
   def('comeback','fun','Houdini','Win a game after being down 5 or more points of material.','\u21BA','COMEBACK',3,1,function(S){ return S.f3; });
@@ -121,6 +130,30 @@
   var SEEN = {}, busy = false, again = false, evalT = null;
 
   function scheduleEval(ms){ clearTimeout(evalT); evalT = setTimeout(evalAll, ms || 1500); }
+
+  // Predict counters, worked out from the player's own entries and scored results (nothing extra is stored)
+  async function predictStats(me){
+    var z = {pMade:0, pRes:0, pOp:0, pMv:0, pFive:0, pRoll:0};
+    try{
+      var ms = (await db.ref('hb/pred/matches').once('value')).val() || {}, ids = Object.keys(ms); if(!ids.length) return z;
+      var ent = await Promise.all(ids.map(function(id){ return db.ref('hb/pred/entries/' + id + '/' + me).once('value').then(function(x){ return x.exists(); }).catch(function(){ return false; }); }));
+      var done = ids.filter(function(id){ return ms[id].status === 'done'; }).sort(function(a, b){ return ms[a].start - ms[b].start; });
+      var res = await Promise.all(done.map(function(id){ return db.ref('hb/pred/results/' + id + '/' + me).once('value').then(function(x){ return x.val(); }).catch(function(){ return null; }); }));
+      z.pMade = ent.filter(Boolean).length;
+      var run = 0;
+      res.forEach(function(r){
+        if(r && r.total > 0){ run++; z.pRoll = Math.max(z.pRoll, run); } else run = 0;
+        if(!r || !r.parts) return;
+        if(r.parts.result && r.parts.result.ok) z.pRes = 1;
+        if(r.parts.opening && r.parts.opening.ok) z.pOp = 1;
+        if(r.parts.moves && r.parts.moves.ok) z.pMv = 1;
+        if(r.hit >= 5) z.pFive = 1;
+      });
+      z.pMade = Math.max(z.pMade, res.filter(Boolean).length);
+    }catch(e){}
+    return z;
+  }
+  window.pawniacCheckAchievements = function(ms){ scheduleEval(ms || 1200); };
 
   async function gather(){
     var me = ME.username, P = function(p){ return val(p).catch(function(){ return undefined; }); };
@@ -145,6 +178,7 @@
     S.aw = c.aw ? 1 : 0; S.hw = c.hw ? 1 : 0; S.tw = c.tw ? 1 : 0; S.be = c.be ? 1 : 0;
     S.kt = (r[5] && typeof r[5].sq === 'number') ? r[5].sq : 0;
     S.bbScore = (r[6] && +r[6].score) || 0; S.bbLevel = (r[6] && +r[6].level) || 0; S.quiz = (r[7] && +r[7].q) || 0;
+    var pz = await predictStats(me); Object.keys(pz).forEach(function(k){ S[k] = pz[k]; });
     S.f1 = c.f1 ? 1 : 0; S.f2 = c.f2 ? 1 : 0; S.f3 = c.f3 ? 1 : 0; S.f4 = c.f4 ? 1 : 0;
     return {S:S, u:node.u || {}, pin:arr(node.pin)};
   }
