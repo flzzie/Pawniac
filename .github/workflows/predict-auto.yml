@@ -1,0 +1,48 @@
+# Scores Predict matches by itself: when a game on a Lichess broadcast is over, the result is saved, everyone is scored,
+# the leaderboard is updated and the next queued match opens. Needs the repo secret FIREBASE_SERVICE_ACCOUNT.
+name: Predict auto-score
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"          # GitHub may start it a few minutes late
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only report what would be saved (1 = yes)"
+        default: "0"
+
+permissions:
+  contents: read
+
+# one scorer at a time. A running job keeps polling every 30 seconds while a game is on; the next one waits and takes over.
+concurrency:
+  group: predict-auto
+  cancel-in-progress: false
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    if: ${{ github.repository == 'flzzie/Pawniac' }}
+    steps:
+      - name: Check the secret
+        id: sec
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then echo "FIREBASE_SERVICE_ACCOUNT is not set, nothing to do"; echo "ok=no" >> "$GITHUB_OUTPUT"; else echo "ok=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.sec.outputs.ok == 'yes'
+      - uses: actions/setup-node@v4
+        if: steps.sec.outputs.ok == 'yes'
+        with:
+          node-version: 20
+      - name: Install chess.js (same version as the site)
+        if: steps.sec.outputs.ok == 'yes'
+        run: npm install --no-save --no-audit --no-fund chess.js@0.10.3
+      - name: Score finished matches
+        if: steps.sec.outputs.ok == 'yes'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: node tools/predict_auto.js
