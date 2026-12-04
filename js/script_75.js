@@ -87,7 +87,10 @@
     '#screen-chessillion .rf-stage:before,#screen-chessillion .rf-stage:after{content:"";position:absolute;left:0;right:0;bottom:-40px;height:140px;pointer-events:none;background:radial-gradient(circle at 12% 100%,rgba(255,255,255,.22) 0 5px,transparent 6px),radial-gradient(circle at 34% 100%,rgba(255,255,255,.16) 0 8px,transparent 9px),radial-gradient(circle at 58% 100%,rgba(255,255,255,.2) 0 4px,transparent 5px),radial-gradient(circle at 81% 100%,rgba(255,255,255,.14) 0 7px,transparent 8px);animation:rfUp 9s linear infinite}' +
     '#screen-chessillion .rf-stage:after{animation-duration:14s;animation-delay:-5s;opacity:.7}@keyframes rfUp{from{transform:translateY(0)}to{transform:translateY(-420px)}}' +
     '#screen-chessillion .rf-stage>*{position:relative;z-index:1}' +
-    '#screen-chessillion .rf-depth{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#a9d6ee;margin-bottom:6px}#screen-chessillion .rf-depth b{font-size:28px;letter-spacing:0;color:#fff;font-variant-numeric:tabular-nums}' +
+    '#screen-chessillion .rf-stage>.rf-drift{position:absolute;z-index:0;bottom:-90px;width:84px;height:84px;color:#fff;opacity:.07;animation:rfPiece 26s linear infinite;pointer-events:none}@keyframes rfPiece{from{transform:translateY(0) rotate(-8deg)}to{transform:translateY(-760px) rotate(10deg)}}' +
+    '#screen-chessillion .rf-stage>.rf-floor{position:absolute;z-index:0;left:0;right:0;bottom:0;height:110px;pointer-events:none;background:repeating-conic-gradient(rgba(255,255,255,.10) 0 25%,rgba(0,0,0,.18) 0 50%) 0 0/56px 56px;-webkit-mask-image:linear-gradient(to top,#000,transparent);mask-image:linear-gradient(to top,#000,transparent);transition:opacity 1.2s ease}' +
+    '#screen-chessillion .rf-mini{width:36px;height:36px;display:block;margin:0 auto 4px}' +
+    '#screen-chessillion .rf-depth{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#a9d6ee;margin-bottom:6px}#screen-chessillion .rf-depth b{font-size:28px;letter-spacing:0;text-transform:none;color:#fff;font-variant-numeric:tabular-nums}' +
     '#screen-chessillion .rf-gauge{height:8px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;margin-bottom:22px}#screen-chessillion .rf-gauge i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6fd3ff,#2f7bd8);transition:width 1s cubic-bezier(.2,.8,.2,1)}' +
     '#screen-chessillion .rf-qn{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#a9d6ee;display:flex;justify-content:space-between;margin-bottom:8px}' +
     '#screen-chessillion .rf-q{font-size:30px;font-weight:800;line-height:1.2;margin:4px 0 20px;text-shadow:0 2px 12px rgba(0,0,0,.35)}' +
@@ -123,15 +126,23 @@
     return 'linear-gradient(180deg,rgb(' + c.join(',') + '),rgb(' + c2.join(',') + '))';
   }
   function fmt(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-  var FISH = {
-    c:'<circle cx="30" cy="48" r="5"/><circle cx="52" cy="40" r="4"/><circle cx="64" cy="58" r="6"/><circle cx="42" cy="66" r="3.5"/>',
-    u:'<path d="M20 48c14-16 34-16 46 0-12 16-32 16-46 0z"/><path d="M66 48l12-10v20z"/><circle cx="34" cy="45" r="2.5" fill="#06324f"/>',
-    r:'<path d="M12 48c16-20 44-20 58-2l14-12v28L70 50C56 68 28 68 12 48z"/><path d="M34 34l6-8 8 8z"/><circle cx="30" cy="45" r="3" fill="#06324f"/>',
-    x:'<path d="M10 52c6-24 40-34 62-14l14-10v34L72 52c-20 18-52 18-62 0z"/><path d="M38 30l8-14 6 14z"/><circle cx="52" cy="14" r="5"/><path d="M52 19v10" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="28" cy="46" r="3.5" fill="#06324f"/><path d="M50 56l4 6 4-6" fill="#06324f"/>',
-    n:'<path d="M24 40l32 32M56 40L24 72" stroke="currentColor" stroke-width="8" stroke-linecap="round" fill="none"/>'
+  // chess pieces drawn as silhouettes; the tiers are pawn, knight, bishop and queen
+  var PIECE = {
+    c:'<circle cx="48" cy="26" r="12"/><path d="M36 42h24l-3 7c9 6 13 16 14 28H25c1-12 5-22 14-28z"/><rect x="20" y="78" width="56" height="9" rx="3"/>',
+    u:'<path d="M26 84c0-22 5-30 16-40-8 2-14 5-22 4l-2-11L42 14c4-4 9-6 14-5 17 3 27 18 26 36v39z"/><circle cx="52" cy="28" r="3" fill="#06324f"/><rect x="20" y="78" width="62" height="9" rx="3"/>',
+    r:'<path d="M48 8c12 8 20 20 16 34-2 6-7 9-7 16H39c0-7-5-10-7-16-4-14 4-26 16-34z"/><path d="M44 24l10 12" stroke="#06324f" stroke-width="3" fill="none"/><rect x="30" y="58" width="36" height="9" rx="3"/><rect x="20" y="78" width="56" height="9" rx="3"/>',
+    x:'<circle cx="18" cy="26" r="5"/><circle cx="33" cy="16" r="5"/><circle cx="48" cy="12" r="5"/><circle cx="63" cy="16" r="5"/><circle cx="78" cy="26" r="5"/><path d="M18 34l12 30h36l12-30-15 13-9-23-9 23z"/><rect x="28" y="64" width="40" height="9" rx="3"/><rect x="20" y="78" width="56" height="9" rx="3"/>',
+    n:'<path d="M26 28l44 44M70 28L26 72" stroke="currentColor" stroke-width="9" stroke-linecap="round" fill="none"/>'
   };
+  var FISH = PIECE;
+  function mini(t){ return '<svg class="rf-mini" viewBox="0 0 96 96" fill="currentColor" aria-hidden="true">' + PIECE[t] + '</svg>'; }
   function fishSvg(t){ return '<svg class="rf-fish k-' + t + '" viewBox="0 0 96 96" fill="currentColor" aria-hidden="true">' + FISH[t] + '</svg>'; }
 
+  function stageIn(depth){      // faint pieces drifting up and a chequered sea floor that shows more the deeper you go
+    var pos = [[6,'p',0],[24,'n',-6],[43,'b',-11],[62,'q',-3],[80,'p',-8],[92,'n',-14]], h = '';
+    pos.forEach(function(x){ h += '<svg class="rf-drift" style="left:' + x[0] + '%;animation-delay:' + x[2] + 's" viewBox="0 0 96 96" fill="currentColor" aria-hidden="true">' + PIECE[{p:'c', n:'u', b:'r', q:'x'}[x[1]]] + '</svg>'; });
+    return h + '<div class="rf-floor" style="opacity:' + (0.25 + Math.min(1, depth / MAXD) * 0.75) + '"></div>';
+  }
   function head(){
     return '<h2>Chessillion</h2><div class="rf-tabs"><button class="rf-tab' + (tab === 'play' ? ' on' : '') + '" data-t="play">Today</button><button class="rf-tab' + (tab === 'lb' ? ' on' : '') + '" data-t="lb">Leaderboard</button></div>';
   }
@@ -154,9 +165,9 @@
   }
 
   function intro(day, qs){
-    scr.innerHTML = '<div class="rf-wrap">' + head() + '<div class="rf-stage" style="background:' + stageBg(0) + '"><div class="rf-title">Daily dive ' + esc(day) + '</div><div class="rf-big">How deep can your answers take you?</div>' +
+    scr.innerHTML = '<div class="rf-wrap">' + head() + '<div class="rf-stage" style="background:' + stageBg(0) + '">' + stageIn(0) + '<div class="rf-title">Daily dive ' + esc(day) + '</div><div class="rf-big">How deep can your answers take you?</div>' +
       '<p style="margin:0 0 18px;color:#cfe9f7">Seven questions. Type the rarest answer you can. Common answers barely get you wet. A rare one drags you down.</p>' +
-      '<div class="rf-scale"><div class="k-c"><b>10</b><small>Plankton</small></div><div class="k-u"><b>30</b><small>Minnow</small></div><div class="k-r"><b>60</b><small>Barracuda</small></div><div class="k-x"><b>100</b><small>One in a Chessillion</small></div></div>' +
+      '<div class="rf-scale"><div class="k-c">' + mini('c') + '<b>10</b><small>Plankton</small></div><div class="k-u">' + mini('u') + '<b>30</b><small>Minnow</small></div><div class="k-r">' + mini('r') + '<b>60</b><small>Barracuda</small></div><div class="k-x">' + mini('x') + '<b>100</b><small>One in a Chessillion</small></div></div>' +
       '<div class="rf-how"><div><b>25 seconds</b>For each question. A refresh does not reset the clock.</div><div><b>Try again</b>If an answer is not recognised, you can type another until time runs out.</div><div><b>One dive a day</b>Come back tomorrow for a new set.</div></div>' +
       '<button class="rf-btn" id="rfGo">Dive in</button></div></div>';
     wireTabs();
@@ -169,7 +180,7 @@
     if(i >= qs.length){ loc.fin = true; lsSet(day, loc); finish(day, qs, loc.ans); return; }
     var q = qs[i], depth = 0, left;
     score(qs.slice(0, i), loc.ans).forEach(function(r){ depth += r.p * 10; });
-    scr.innerHTML = '<div class="rf-wrap"><div class="rf-stage" id="rfStage" style="background:' + stageBg(depth) + '">' +
+    scr.innerHTML = '<div class="rf-wrap"><div class="rf-stage" id="rfStage" style="background:' + stageBg(depth) + '">' + stageIn(depth) +
       '<div class="rf-depth"><span>Depth</span><b id="rfD">' + fmt(depth) + ' m</b></div><div class="rf-gauge"><i id="rfG" style="width:' + (depth / MAXD * 100) + '%"></i></div>' +
       '<div class="rf-qn"><span>Question ' + (i + 1) + ' of ' + qs.length + '</span><span>' + esc(q.t) + '</span></div>' +
       '<div class="rf-bar" id="rfBar"><i></i></div><div class="rf-q">' + esc(q.q) + '</div>' +
@@ -180,7 +191,7 @@
       loc.ans[i] = text; loc.i = i + 1; loc.qs = now(); lsSet(day, loc);
       var gain = rec ? rec.pts * 10 : 0, nd = depth + gain, t = rec ? rec.tier : 'n';
       $('rfStage').style.background = stageBg(nd);
-      $('rfG').style.width = (nd / MAXD * 100) + '%';
+      $('rfG').style.width = (nd / MAXD * 100) + '%'; var fl = $('rfStage').querySelector('.rf-floor'); if(fl) fl.style.opacity = 0.25 + Math.min(1, nd / MAXD) * 0.75;
       var from = depth, t0 = Date.now(); (function step(){ var f = Math.min(1, (Date.now() - t0) / 900); $('rfD') && ($('rfD').textContent = fmt(Math.round(from + gain * f)) + ' m'); if(f < 1) requestAnimationFrame(step); })();
       var box = document.createElement('div'); box.className = 'rf-reveal';
       box.innerHTML = fishSvg(t) + '<div class="rf-tier k-' + t + '">' + (rec ? esc(TIERS[t]) : (text ? 'Not recognised' : 'Time ran out')) + '</div><div class="rf-plus k-' + t + '">+' + (rec ? rec.pts : 0) + '</div>' +
@@ -256,7 +267,7 @@
     }).join('');
     var depth = run.pts * 10;
     var txt = 'Chessillion ' + day + ': dove ' + fmt(depth) + ' m (' + run.pts + ' / ' + (qs.length * 100) + ')\n' + qs.map(function(q, i){ var a = (run.a || {})[i] || {}; return (i + 1) + '. ' + (a.p || 0); }).join('  ');
-    scr.innerHTML = '<div class="rf-wrap">' + head() + '<div class="rf-stage" style="background:' + stageBg(depth) + '"><div class="rf-title">Your dive</div><div class="rf-total"><b>' + fmt(depth) + ' m</b><span>' + run.pts + ' out of ' + (qs.length * 100) + ' points. Come back tomorrow for a new set.</span></div>' + rows +
+    scr.innerHTML = '<div class="rf-wrap">' + head() + '<div class="rf-stage" style="background:' + stageBg(depth) + '">' + stageIn(depth) + '<div class="rf-title">Your dive</div><div class="rf-total"><b>' + fmt(depth) + ' m</b><span>' + run.pts + ' out of ' + (qs.length * 100) + ' points. Come back tomorrow for a new set.</span></div>' + rows +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px"><button class="rf-btn" id="rfCopy">Copy my score</button><button class="rf-btn ghost" id="rfLb">See the leaderboard</button></div><div class="rf-msg" id="rfMsg"></div></div></div>';
     wireTabs();
     $('rfLb').onclick = function(){ tab = 'lb'; render(); };
