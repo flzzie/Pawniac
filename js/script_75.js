@@ -11,6 +11,8 @@
   var NQ = 7, SECS = 25;
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  // Private for now: only staff can see or open Chessillion. Delete the next line (and its uses) to open it to everyone.
+  function staff(){ try{ return !!(window.pawniacIsAdmin && window.pawniacIsAdmin()); }catch(e){ return false; } }
   function loggedIn(){ return typeof ME !== 'undefined' && !!ME && !!ME.username; }
   function now(){ try{ return serverNow(); }catch(e){ return Date.now(); } }
 
@@ -306,18 +308,21 @@
     if(n === 'chessillion') nav.querySelectorAll('[data-nav]').forEach(function(a){ a.classList.toggle('active', a.dataset.nav === 'chessillion'); });
   };
   function open(){
+    if(!staff()) return;
     var s = $('screen-game');
     if(loggedIn() && s && s.style.display === 'block' && typeof gameState !== 'undefined' && gameState && gameState.status === 'active' && !confirm('Your clock keeps running while you are away. Leave the game?')) return;
     tab = 'play'; window.renderChessillion();
   }
   link.onclick = open;
+  link.style.display = 'none';
+  setInterval(function(){ link.style.display = staff() ? '' : 'none'; if(!staff() && scr.style.display === 'block'){ try{ window.renderLobby ? showScreen('lobby') : showScreen('home'); }catch(e){} } }, 1500);
   var RT = /^#\/chessillion\/?$/i;
   window.addEventListener('hashchange', function(){ if(RT.test(PW.hash()) && scr.style.display !== 'block') open(); });
   var boot = true, prevAfter = window.afterAuth;
   if(typeof prevAfter === 'function') window.afterAuth = async function(){
     var h = boot ? PW.hash() : ''; boot = false;
     var r = await prevAfter.apply(this, arguments);
-    try{ var gs = $('screen-game'); if(RT.test(h) && !(gs && gs.style.display === 'block')) window.renderChessillion(); }catch(e){ console.error(e); }
+    try{ var gs = $('screen-game'); if(staff() && RT.test(h) && !(gs && gs.style.display === 'block')) window.renderChessillion(); }catch(e){ console.error(e); }
     return r;
   };
 })();
