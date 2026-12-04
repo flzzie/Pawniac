@@ -119,6 +119,8 @@ ROUTES = [
          desc="Support Pawniac, the free chess variants site, and get a gradient name.", h=None, text=[]),
     dict(path="puzzle", nav=None, sitemap=False, title="Daily Puzzle | Pawniac",
          desc="A new chess mate puzzle every day on Pawniac, with a streak that shows on your profile.", h=None, text=[]),
+    dict(path="chessillion", nav=None, sitemap=False, title="Rare Find: a daily chess answer game | Pawniac",
+         desc="Seven chess questions a day. Type the rarest answer you can. The rarer it is, the more it scores.", h=None, text=[]),
     dict(path="predict", nav=None, sitemap=False, title="Predict the Match | Pawniac",
          desc="Predict the result, opening, number of moves and ending of featured chess matches and climb the prediction leaderboard.", h=None, text=[]),
     dict(path="improve", nav=None, sitemap=False, title="Improve at Chess | Pawniac",
