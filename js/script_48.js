@@ -63,7 +63,7 @@
   // =====================================================================
   //  2. the list of achievements (plain text badges)
   // =====================================================================
-  var CATS = [['games','Games'], ['rating','Rating'], ['openings','Openings'], ['analysis','Analysis'], ['streaks','Streaks'], ['variants','Variants'], ['fun','Fun']];
+  var CATS = [['games','Games'], ['rating','Rating'], ['openings','Openings'], ['analysis','Analysis'], ['streaks','Streaks'], ['variants','Variants'], ['predict','Predict'], ['fun','Fun']];
   var L = [];
   function def(id, cat, name, desc, g, s, tier, goal, cur, base){ L.push({id:id, cat:cat, name:name, desc:desc, g:g, s:s, tier:tier, goal:goal, cur:cur, base:base || 0}); }
 
@@ -107,6 +107,14 @@
   def('expert','variants','Giant Slayer','Beat the Expert bot.','BOT','EXPERT',4,1,function(S){ return S.be; });
   def('quiz10','variants','Book Worm','Get 10 correct answers in one opening-quiz run.','Q10','QUIZ',2,10,function(S){ return S.quiz; });
 
+  def('pr1','predict','First Call','Make your first prediction.','1','CALL',1,1,function(S){ return S.pq; });
+  def('prwin','predict','Called It','Get the result right in a match.','1','RESULT',1,1,function(S){ return S.pcall; });
+  def('prperf','predict','Perfect Five','All five calls right in one match.','5/5','PERFECT',4,1,function(S){ return S.pperf; });
+  def('propen','predict','Opening Whisperer','Name the exact opening.','OP','OPENING',3,1,function(S){ return S.popen; });
+  def('prmv','predict','Mind Reader','Hit the exact move count.','#','MOVES',3,1,function(S){ return S.pexact; });
+  def('prroll','predict','On a Roll','Score points in 3 matches in a row.','x3','STREAK',2,3,function(S){ return S.pbest; });
+  def('pr10','predict','Regular Caller','Predict 10 matches.','10','MATCHES',2,10,function(S){ return S.pq; });
+
   def('fastmate','fun','Blitzkrieg','Win by checkmate in under 15 moves.','#','FAST MATE',2,1,function(S){ return S.f1; });
   def('flag5','fun','Photo Finish','Win on time with under 5 seconds left on your own clock.',':05','FLAG',3,1,function(S){ return S.f2; });
   def('comeback','fun','Houdini','Win a game after being down 5 or more points of material.','\u21BA','COMEBACK',3,1,function(S){ return S.f3; });
@@ -121,11 +129,12 @@
   var SEEN = {}, busy = false, again = false, evalT = null;
 
   function scheduleEval(ms){ clearTimeout(evalT); evalT = setTimeout(evalAll, ms || 1500); }
+  window.pawniacAchCheck = function(){ if(window.ME || typeof ME !== 'undefined') scheduleEval(800); };
 
   async function gather(){
     var me = ME.username, P = function(p){ return val(p).catch(function(){ return undefined; }); };
     var r = await Promise.all(['hb/achievements/' + me, 'hb/stats/' + me, 'hb/leaderboard/' + me, 'hb/leaderboardStd/' + me, 'hb/leaderboardAuc/' + me,
-      'hb/ktLeaderboard/' + me, 'hb/bbLeaderboard/' + me, 'hb/quizLeaderboard/' + me, 'hb/leaderboardDbl/' + me].map(P));
+      'hb/ktLeaderboard/' + me, 'hb/bbLeaderboard/' + me, 'hb/quizLeaderboard/' + me, 'hb/leaderboardDbl/' + me, 'hb/predScore/' + me].map(P));
     if(r[0] === undefined) throw new Error('rules');
     var node = r[0] || {}, c = node.c || {}, S = {}, tot = 0, won = 0, st = r[1] || {};
     ['hb', 'team', 'std'].forEach(function(k){
@@ -145,6 +154,8 @@
     S.aw = c.aw ? 1 : 0; S.hw = c.hw ? 1 : 0; S.tw = c.tw ? 1 : 0; S.be = c.be ? 1 : 0;
     S.kt = (r[5] && typeof r[5].sq === 'number') ? r[5].sq : 0;
     S.bbScore = (r[6] && +r[6].score) || 0; S.bbLevel = (r[6] && +r[6].level) || 0; S.quiz = (r[7] && +r[7].q) || 0;
+    var ps = r[9] || {}, pm = c.pm || {};
+    S.pq = Math.max(Object.keys(pm).length, +ps.n || 0); S.pcall = +ps.called || 0; S.pperf = +ps.perfect || 0; S.popen = +ps.opn || 0; S.pexact = +ps.exact || 0; S.pbest = +ps.best || 0;
     S.f1 = c.f1 ? 1 : 0; S.f2 = c.f2 ? 1 : 0; S.f3 = c.f3 ? 1 : 0; S.f4 = c.f4 ? 1 : 0;
     return {S:S, u:node.u || {}, pin:arr(node.pin)};
   }

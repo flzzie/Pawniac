@@ -331,6 +331,11 @@
         return Promise.all([a, b]);
       }));
     }
+    if(loggedIn()){      // count predictions made earlier towards the achievements, then let them check for new ones
+      var up = {}; Object.keys(mine).forEach(function(k){ up[k] = 1; });
+      var go = function(){ if(window.pawniacAchCheck) window.pawniacAchCheck(); };
+      if(Object.keys(up).length) db.ref('hb/achievements/' + ME.username + '/c/pm').update(up).then(go).catch(go); else go();
+    }
     ids.sort(function(a, b){
       var A = matches[a], B = matches[b], da = A.status === 'done', dbn = B.status === 'done';
       if(da !== dbn) return da ? 1 : -1;
@@ -381,10 +386,19 @@
     Object.keys(all).forEach(function(mid){
       var m = matches[mid]; if(!m) return; var ek = evKey(m);
       Object.keys(all[mid]).forEach(function(u){
-        var r = all[mid][u], t = tot[u] = tot[u] || {points:0, n:0, hit:0, ev:{}};
+        var r = all[mid][u], t = tot[u] = tot[u] || {points:0, n:0, hit:0, called:0, perfect:0, opn:0, exact:0, ev:{}, seq:[]}, pt = r.parts || {};
         t.points += r.total || 0; t.n++; t.hit += r.hit || 0;
+        if((pt.result || {}).ok) t.called++;
+        if((r.hit || 0) >= 5) t.perfect++;
+        if((pt.opening || {}).ok) t.opn++;
+        if((pt.moves || {}).ok) t.exact++;
+        t.seq.push([m.start || 0, (r.total || 0) > 0 ? 1 : 0]);
         var e = t.ev[ek] = t.ev[ek] || {points:0, n:0}; e.points += r.total || 0; e.n++;
       });
+    });
+    Object.keys(tot).forEach(function(u){      // longest run of matches in a row where the player scored
+      var run = 0, best = 0; tot[u].seq.sort(function(x, y){ return x[0] - y[0]; }).forEach(function(x){ run = x[1] ? run + 1 : 0; if(run > best) best = run; });
+      tot[u].best = best; delete tot[u].seq;
     });
     var cur = (await db.ref('hb/predScore').once('value')).val() || {}, upd = {};
     Object.keys(cur).forEach(function(u){ if(!tot[u]) upd[u] = null; });
@@ -433,7 +447,7 @@
         if(now() >= m.start){ msg(out, 'This match has started, so predictions are closed.', 'bad'); return; }
         v.ts = firebase.database.ServerValue.TIMESTAMP;
         sv.disabled = true;
-        try{ await db.ref('hb/pred/entries/' + id + '/' + ME.username).set(v); msg(out, 'Saved. You can change it until the game starts.', 'ok'); sv.textContent = 'Update my prediction'; }
+        try{ await db.ref('hb/pred/entries/' + id + '/' + ME.username).set(v); try{ await db.ref('hb/achievements/' + ME.username + '/c/pm/' + id).set(1); if(window.pawniacAchCheck) window.pawniacAchCheck(); }catch(e2){} msg(out, 'Saved. You can change it until the game starts.', 'ok'); sv.textContent = 'Update my prediction'; }
         catch(e){ msg(out, 'Could not save. The match may have just started.', 'bad'); }
         sv.disabled = false;
       };
