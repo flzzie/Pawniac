@@ -53,6 +53,8 @@
   //  engine (Stockfish worker with a small fallback)
   // =====================================================================
   var ENGINE = null;
+  // let the page breathe between positions; a MessageChannel is not slowed down in a background tab like setTimeout is (about 1 s per call)
+  function yieldNow(){ return new Promise(function(r){ try{ var c = new MessageChannel(); c.port1.onmessage = function(){ c.port1.close(); r(); }; c.port2.postMessage(0); }catch(e){ setTimeout(r, 0); } }); }
   function sfHandshake(w){
     return new Promise(function(res, rej){
       var t = setTimeout(function(){ try{ w.terminate(); }catch(e){} rej(new Error('engine did not answer')); }, 25000);
@@ -90,11 +92,12 @@
   }
   // search to a fixed depth so results do not depend on how fast the device is;
   // the time cap only stops positions that are very slow to search
-  // time per position: Fast 0.35 s, Balanced 0.5 s, Deep 2 s (the engine searches as deep as it can in that time)
-  function sfLimits(ms){
+  // time per position: Fast depth 14 (about 0.1 s), Balanced up to 0.5 s, Deep 2 s (the engine searches as deep as it can in that time)
+  function sfLimits(ms, multi){
     if(ms >= 2000) return {depth:60, cap:ms};
-    if(ms <= 300) return {depth:40, cap:350};
-    if(ms <= 800) return {depth:40, cap:500};
+    // Fast stops at depth 14 (about 0.1 s here) instead of always using the full 0.35 s; Balanced stops early on the opponent's moves
+    if(ms <= 300) return {depth:14, cap:350};
+    if(ms <= 800) return {depth:(multi > 1 ? 40 : 16), cap:500};
     return {depth:40, cap:700};
   }
   function scoreToCp(L){
@@ -112,7 +115,7 @@
   function sfEval0(w, fen, ms, multi){
     multi = multi || 1;
     return new Promise(function(resolve, reject){
-      var lines = {}, settled = false, lim = sfLimits(ms);
+      var lines = {}, settled = false, lim = sfLimits(ms, multi);
       // the engine answers within the cap; if it says nothing for much longer it is stuck on this position
       var guard = setTimeout(function(){ fail(new Error('engine timed out')); }, Math.max(5000, lim.cap * 8));
       function finish(){ clearTimeout(guard); if(curAbort === abort) curAbort = null; }
@@ -1944,7 +1947,7 @@
         '<div class="an-row">' +
           '<button id="anGo">Analyze</button><button class="secondary" id="anFileBtn">Upload .pgn</button>' +
           '<input type="file" id="anFile" accept=".pgn,.txt,text/plain" style="display:none;">' +
-          '<select id="anSpeed" aria-label="Analysis depth"><option value="300"' + (ms === 300 ? ' selected' : '') + '>Fast (0.35 s per move)</option><option value="800"' + (ms === 800 ? ' selected' : '') + '>Balanced (0.5 s per move)</option><option value="2000"' + (ms === 2000 ? ' selected' : '') + '>Deep (2 s per move)</option></select>' +
+          '<select id="anSpeed" aria-label="Analysis depth"><option value="300"' + (ms === 300 ? ' selected' : '') + '>Fast (about 0.1 s per move)</option><option value="800"' + (ms === 800 ? ' selected' : '') + '>Balanced (up to 0.5 s per move)</option><option value="2000"' + (ms === 2000 ? ' selected' : '') + '>Deep (2 s per move)</option></select>' +
         '</div><div id="anProg"></div></div>';
     refreshForm();
     document.getElementById('anSideW').onclick = function(){ formSide = 'w'; sideManual = true; refreshForm(); };
@@ -2004,9 +2007,9 @@
         if(cancelFlag) throw new Error('Analysis cancelled.');
         setProg('Analyzing position ' + (i + 1) + ' of ' + total + ' with the ' + note + '...', Math.round(i / total * 100));
         // before YOUR moves, also look at the 2nd and 3rd best moves (to spot equally good options)
-        var multi = (i < parsed.moves.length && parsed.moves[i].color === side) ? 3 : 1;
+        var multi = (ms > 300 && i < parsed.moves.length && parsed.moves[i].color === side) ? 3 : 1;      // Fast skips the extra lines
         ev.push(await evalFen(eng, parsed.fens[i], ms, multi));
-        await new Promise(function(r){ setTimeout(r, 0); });
+        await yieldNow();
       }
       if(eng.kind === 'stockfish'){
         var sg0 = side === 'w' ? 1 : -1, sus = [];
@@ -2032,7 +2035,7 @@
       // "threat" pass: for each costly move of yours, ask the engine what your opponent would play if it were THEIR turn in the position before your move.
       // The engine sees pins, overloaded defenders, checks and mates that a simple capture count cannot.
       var thr = {};
-      if(eng.kind === 'stockfish'){
+      if(eng.kind === 'stockfish' && ms > 300){      // Fast skips the extra checking passes
         var sg1 = side === 'w' ? 1 : -1, cand = [], oppS = side === 'w' ? 'b' : 'w';
         for(var q1 = 0; q1 < parsed.moves.length; q1++){
           if(parsed.moves[q1].color !== side || isMate(ev[q1].cp)) continue;
@@ -2057,7 +2060,7 @@
       // "free material" check: a capture that only looks free by counting pieces may hide a discovered check, a pin or a mate.
       // Before telling you that you missed a free piece, let the engine look at the position after that capture.
       var capv = null;
-      if(eng.kind === 'stockfish'){
+      if(eng.kind === 'stockfish' && ms > 300){
         capv = {};
         var sg2 = side === 'w' ? 1 : -1, cand2 = [];
         for(var q2 = 0; q2 < parsed.moves.length; q2++){
