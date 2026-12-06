@@ -35,8 +35,8 @@ START, END = "<!-- SEO-BLOCK-START -->", "<!-- SEO-BLOCK-END -->"
 # text = a few real sentences for people and for Google (shown under the app). Edit freely.
 ROUTES = [
     dict(path="standard", nav="Standard Chess", sitemap=True,
-         title="Play Free Standard Chess Online with Coach-Style Analysis | Pawniac",
-         desc="Play free standard chess online on Pawniac, with detailed analysis that explains your moves like a coach would. No ads.",
+         title="Play Free Chess Online with Analysis That Explains Your Mistakes | Pawniac",
+         desc="Play free standard chess online, then review the game: Pawniac explains your moves, finds your recurring mistakes and makes puzzles from them. No ads.",
          h="Play standard chess online",
          text=["Classic chess with normal rules, plus analysis that explains your moves like a coach would instead of just showing numbers.",
                "Pick a time control (no clock, 1+0, 3+2, 5+3, 10+5, 15+10, or your own custom clock) and press Find opponent for a quick match, or create a private room and invite a friend with a 5-letter code or an invite link. Rated games count toward your Standard rating and the leaderboard.",
@@ -69,12 +69,15 @@ ROUTES = [
          text=["Warm up or practise without waiting for an opponent. Choose standard chess, Hand and Brain, Piece Auction or Double Move, then a time control, your colour and a bot level: Beginner, Easy, Medium, Hard or Expert.",
                "The bot is the Stockfish engine running on your own device (Double Move uses a built-in search made for two-move turns). Bot games are timed but never rated and never saved, so they are a safe place to try new ideas."]),
     dict(path="analyze", nav="Game Analysis", sitemap=True,
-         title="Free Chess Game Analysis That Explains Your Moves | Pawniac",
-         desc="Analyze your chess games for free. Paste a PGN and Pawniac explains your moves in plain language, like a coach would.",
-         h="Chess game analysis that explains your moves",
+         title="Free Chess Game Analysis That Explains Your Mistakes | Pawniac",
+         desc="Free chess game analysis: explains the ideas behind your moves, their pros and cons, and the mistakes you repeat, then makes puzzles from your own games.",
+         h="Chess game analysis that explains your moves and your mistakes",
          text=["Most analysis tools show an evaluation bar and leave you to work out why. Pawniac's analysis explains your moves like a coach would.",
                "Paste a PGN or upload a .pgn file, choose whether you played White or Black, and press Analyze. A Stockfish engine runs inside your browser, so the game is not uploaded anywhere. Every move is rated from best, excellent and good down to inaccuracy, mistake and blunder, and book moves are marked as known opening theory.",
-               "The report shows your accuracy, what went well, what to work on, your opening, time per move and highlights, and you can download it as a PDF. Practice mode gives you the positions where you went wrong and lets you try to find the better move."]),
+               "Each important move comes with the idea behind it, what was good about it and what was wrong with it, so you learn why a move works and not only that it was rated well or badly.",
+               "Pawniac also looks for recurring mistakes. After a few of your games it shows the patterns you keep repeating, for example the kind of move or the phase of the game where you lose the most, and these habits are kept on your own device.",
+               "Then it turns your mistakes into puzzles. Practice mode builds puzzles from the positions in your own games where you went wrong, so you practise exactly what you keep getting wrong instead of random puzzles.",
+               "The report shows your accuracy, what went well, what to work on, your opening, time per move and highlights, and you can download it as a PDF."]),
     dict(path="minigames", nav="Minigames", sitemap=True,
          title="Chess Minigames: Knight's Tour and Blindfold Board | Pawniac",
          desc="Play free chess minigames on Pawniac: Knight's tour and Blindfold board. Train your board vision and memory.",
@@ -127,10 +130,11 @@ ROUTES = [
          desc="A free place to improve at chess: a check-up, daily training and written feedback from volunteers. Coming soon.", h=None, text=[]),
 ]
 
-HOME_H = "Free chess variants, with analysis that explains your moves"
+HOME_H = "Free chess analysis that explains your mistakes, plus chess variants"
 HOME_TEXT = [
-    "Pawniac is a free chess website built around chess variants. Play classic standard chess, Hand and Brain (where one piece type is named before every move), Piece Auction (where you bid coins to build your own army) and Double Move (where each side plays two moves per turn).",
-    "There is also a bot to practise against, a game analyzer that explains your moves like a coach would, minigames, an openings quiz, leaderboards and achievements. There are no ads.",
+    "Pawniac's game analysis reviews your moves, explains the idea behind each one, points out its pros and cons, and finds the mistakes you keep repeating. It then generates puzzles from the mistakes in your own games, so you practise exactly what you get wrong.",
+    "Pawniac is also a free chess website built around chess variants. Play classic standard chess, Hand and Brain (where one piece type is named before every move), Piece Auction (where you bid coins to build your own army) and Double Move (where each side plays two moves per turn).",
+    "There is also a bot to practise against, minigames, an openings quiz, leaderboards and achievements. There are no ads.",
 ]
 
 RE_TITLE = re.compile(r"<title>.*?</title>\s*", re.I | re.S)
