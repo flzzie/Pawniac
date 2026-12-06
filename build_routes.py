@@ -35,7 +35,7 @@ START, END = "<!-- SEO-BLOCK-START -->", "<!-- SEO-BLOCK-END -->"
 # text = a few real sentences for people and for Google (shown under the app). Edit freely.
 ROUTES = [
     dict(path="standard", nav="Standard Chess", sitemap=True,
-         title="Play Free Chess Online with Analysis That Explains Your Mistakes | Pawniac",
+         title="Pawniac | Play Free Chess Online with Coach-Style Analysis",
          desc="Play free standard chess online, then review the game: Pawniac explains your moves, finds your recurring mistakes and makes puzzles from them. No ads.",
          h="Play standard chess online",
          text=["Classic chess with normal rules, plus analysis that explains your moves like a coach would instead of just showing numbers.",
@@ -69,7 +69,7 @@ ROUTES = [
          text=["Warm up or practise without waiting for an opponent. Choose standard chess, Hand and Brain, Piece Auction or Double Move, then a time control, your colour and a bot level: Beginner, Easy, Medium, Hard or Expert.",
                "The bot is the Stockfish engine running on your own device (Double Move uses a built-in search made for two-move turns). Bot games are timed but never rated and never saved, so they are a safe place to try new ideas."]),
     dict(path="analyze", nav="Game Analysis", sitemap=True,
-         title="Free Chess Game Analysis That Explains Your Mistakes | Pawniac",
+         title="Pawniac | Free Chess Game Analysis That Explains Your Mistakes",
          desc="Free chess game analysis: explains the ideas behind your moves, their pros and cons, and the mistakes you repeat, then makes puzzles from your own games.",
          h="Chess game analysis that explains your moves and your mistakes",
          text=["Most analysis tools show an evaluation bar and leave you to work out why. Pawniac's analysis explains your moves like a coach would.",
