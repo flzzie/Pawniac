@@ -126,6 +126,8 @@ ROUTES = [
                "Your streak shows on your Pawniac profile, so a few minutes a day adds up. Come back tomorrow for the next puzzle."]),
     dict(path="chessillion", nav=None, sitemap=False, noindex=True, title="Pawniac | Chessillion: a daily chess answer game",
          desc="Seven chess questions a day. Type the rarest answer you can. The rarer it is, the more it scores.", h=None, text=[]),
+    dict(path="apply", nav=None, sitemap=False, noindex=True, title="Pawniac | Volunteer with Pawniac",
+         desc="Apply for an unpaid volunteer role at Pawniac: Discord moderator, content writer, video editor or social media manager.", h=None, text=[]),
     dict(path="predict", nav="Predict", sitemap=True, title="Pawniac | Predict Top Chess Matches and Climb the Board",
          desc="Predict the result, opening, move count and ending of top matches while they are being played, then climb the prediction leaderboard.", h="Predict top chess matches",
          text=["Pick a top match that is being played right now, or one coming up, and predict the result, the opening, how many moves it lasts and how it ends.",
