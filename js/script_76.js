@@ -6,7 +6,7 @@
     ['mod', 'Discord moderator', 'Keep the server friendly, answer questions, handle spam and rule-breakers. Bans only after asking me.'],
     ['writer', 'Content writer', 'Blog guides, chess lessons and announcements. I approve everything before it goes out.'],
     ['editor', 'Video editor', 'Edit short chess reels and Shorts, sized right for each platform.'],
-    ['growth', 'Growth manager', 'Reach out to chess creators, coaches and clubs about trying Pawniac or collaborating, track where new sign-ups come from, and suggest growth ideas.'],
+    ['growth', 'Growth manager', 'Reach out to chess creators, coaches and clubs about trying Pawniac or collaborating, track where new sign-ups come from, compare Pawniac with new and established chess sites to see which features they have and we don\'t, and suggest growth ideas.'],
     ['smm', 'Social media manager', 'Post the reels, comment on chess reels and posts, and reply to viewers.']
   ];
   var PLATS = ['Instagram', 'YouTube', 'X'];
@@ -39,7 +39,7 @@
     ],
     growth: [
       ['idea', 'Suggest one way to grow Pawniac. Any one idea is fine.', 'long'],
-      ['s1', 'Scenario: you message a chess coach with a large following about trying Pawniac, and the coach replies, "Why should I send my students to Pawniac?" What do you say?', 'long']
+      ['s1', 'Scenario: you message the owner of a chess club about sharing Pawniac with their members, and the owner replies, "Why should I share this with my members? What\'s in it for me?" What do you say?', 'long']
     ],
     smm: [
       ['known', 'Which platforms do you know best?', 'text'],
