@@ -6,6 +6,7 @@
     ['mod', 'Discord moderator', 'Keep the server friendly, answer questions, handle spam and rule-breakers. Bans only after asking me.'],
     ['writer', 'Content writer', 'Blog guides, chess lessons and announcements. I approve everything before it goes out.'],
     ['editor', 'Video editor', 'Edit short chess reels and Shorts, sized right for each platform.'],
+    ['growth', 'Growth manager', 'Reach out to chess creators, coaches and clubs about trying Pawniac or collaborating, track where new sign-ups come from, and suggest growth ideas.'],
     ['smm', 'Social media manager', 'Post the reels, comment on chess reels and posts, and reply to viewers.']
   ];
   var PLATS = ['Instagram', 'YouTube', 'X'];
@@ -36,6 +37,10 @@
       ['vids', 'How many videos a week can you edit?', 'select', VIDS],
       ['portfolio', 'A link to a video or videos you edited. It can be anything, it does not have to be chess.', 'link']
     ],
+    growth: [
+      ['idea', 'Suggest one way to grow Pawniac. Any one idea is fine.', 'long'],
+      ['s1', 'Scenario: you message a chess coach with a large following about trying Pawniac, and the coach replies, "Why should I send my students to Pawniac?" What do you say?', 'long']
+    ],
     smm: [
       ['known', 'Which platforms do you know best?', 'text'],
       ['acct', 'A link to an account you run or ran now (optional)', 'link'],
@@ -58,11 +63,12 @@
     if(q[2] === 'checks') return Array.prototype.map.call(el.querySelectorAll('input:checked'), function(i){ return i.value; }).join(', ');
     return el.value.trim();
   }
-  var REQ = {mod:['exp', 'active', 's1', 's2', 's3', 's4'], writer:['topics', 'rating', 'knight'], editor:['ctype', 'vids', 'portfolio'], smm:['known', 'exp', 's1', 's2', 's3']};
+  var REQ = {mod:['exp', 'active', 's1', 's2', 's3', 's4'], writer:['topics', 'rating', 'knight'], editor:['ctype', 'vids', 'portfolio'], smm:['known', 'exp', 's1', 's2', 's3'], growth:['idea', 's1']};
   var ICON = {
     mod: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>',
     writer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>',
     editor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg>',
+    growth: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19l5-6 4 3 7-9"/><path d="M15 7h5v5"/></svg>',
     smm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13v-2l12-5v12z"/><path d="M7 14l1 5h3l-1-4.5"/><path d="M19 9.5a4 4 0 010 5"/></svg>'
   };
   function $(id){ return document.getElementById(id); }
