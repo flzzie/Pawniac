@@ -35,10 +35,10 @@ START, END = "<!-- SEO-BLOCK-START -->", "<!-- SEO-BLOCK-END -->"
 # text = a few real sentences for people and for Google (shown under the app). Edit freely.
 ROUTES = [
     dict(path="standard", nav="Standard Chess", sitemap=True,
-         title="Pawniac | Play Free Chess Online with Coach-Style Analysis",
-         desc="Play free standard chess online, then review the game: Pawniac explains your moves, finds your recurring mistakes and makes puzzles from them. No ads.",
+         title="Pawniac | Play Free Standard Chess Online, No Ads",
+         desc="Play free standard chess online: quick match or a private room with a code, from no clock to 15+10. Rated games and a leaderboard. No ads.",
          h="Play standard chess online",
-         text=["Classic chess with normal rules, plus analysis that explains your moves like a coach would instead of just showing numbers.",
+         text=["Classic chess with normal rules.",
                "Pick a time control (no clock, 1+0, 3+2, 5+3, 10+5, 15+10, or your own custom clock) and press Find opponent for a quick match, or create a private room and invite a friend with a 5-letter code or an invite link. Rated games count toward your Standard rating and the leaderboard.",
                "Everything on Pawniac is free, with no ads. You need an account to play online games, and you can sign up with an email and password, or continue with Google or Discord."]),
     dict(path="handandbrain", nav="Hand and Brain", sitemap=True,
