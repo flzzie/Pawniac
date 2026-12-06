@@ -1,0 +1,180 @@
+// Volunteer applications. Signed-in players send one application (they can change it later).
+// Data: hb/apply/<username> = {role, platform, discord, tz, hours, sample, why, ts}. Only staff can read the list.
+(function(){
+  'use strict';
+  var ROLES = [
+    ['mod', 'Discord moderator', 'Keep the server friendly, answer questions, handle spam and rule-breakers. Bans only after asking me.'],
+    ['writer', 'Content writer', 'Blog guides, chess lessons and announcements. I approve everything before it goes out.'],
+    ['editor', 'Video editor', 'Edit short chess reels and Shorts, sized right for each platform.'],
+    ['smm', 'Social media manager', 'Post the reels, comment on chess reels and posts, and reply to viewers.']
+  ];
+  var PLATS = ['Instagram', 'YouTube', 'X'];
+  var HOURS = ['1 to 2 hours a week', '3 to 5 hours a week', '6 to 10 hours a week', 'More than 10 hours a week'];
+
+  var LEVELS = ['Beginner', 'Under 1000', '1000 to 1500', '1500 to 2000', 'Above 2000'];
+  var CTYPES = ['Shorts and reels', 'Long form', 'Both'];
+  var VIDS = ['1 to 2', '3 to 5', 'More than 5'];
+  var TOPICS = ['Openings', 'Endgames', 'Tactics and puzzles', 'Chess history', 'Chess news', 'Beginner lessons'];
+  // role-specific questions: [key, label, kind, extra]. kinds: text, long, link, select, checks
+  var QS = {
+    mod: [
+      ['exp', 'Have you moderated a server before? Give the server name, how long you did it and how many members it had. (Write "none" if not.)', 'long'],
+      ['active', 'Which hours of the day are you usually online, in your own local time? (for example 6 pm to 11 pm)', 'text'],
+      ['s1', 'Scenario 1: a member keeps insulting others after you warned them once. What do you do?', 'long'],
+      ['s2', 'Scenario 2: someone posts a link saying "free chess coaching, click here" in several channels. What do you do?', 'long'],
+      ['s3', 'Scenario 3: two members argue about a game, it gets heated, and one of them tags you demanding the other be banned. What do you do?', 'long'],
+      ['s4', 'Scenario 4: a friend of yours breaks a rule. What do you do?', 'long']
+    ],
+    writer: [
+      ['topics', 'Which topics can you write about? Pick all that fit.', 'checks', TOPICS],
+      ['rating', 'What is your chess rating, and where is it from? (an online site, FIDE or a national federation). Write "unrated" if you have none.', 'text'],
+      ['knight', 'Describe how a knight moves.', 'long'],
+      ['sample', 'A link to something you have written (optional)', 'link']
+    ],
+    editor: [
+      ['ctype', 'What kind of videos can you edit?', 'select', CTYPES],
+      ['vids', 'How many videos a week can you edit?', 'select', VIDS],
+      ['portfolio', 'A link to a video or videos you edited. It can be anything, it does not have to be chess.', 'link']
+    ],
+    smm: [
+      ['known', 'Which platforms do you know best?', 'text'],
+      ['acct', 'A link to an account you run or ran now (optional)', 'link'],
+      ['exp', 'Do you have experience managing social media? Tell me briefly (write "none" if not).', 'long'],
+      ['s1', 'Scenario 1: a reel shows a YouTuber posting his best win. What do you comment from the Pawniac account?', 'long'],
+      ['s2', 'Scenario 2: chess has a new world champion. What do you comment from the Pawniac account?', 'long'],
+      ['s3', 'Scenario 3: a reel shows a player blundering their queen in a big tournament, and viewers are mocking them. What do you comment from the Pawniac account?', 'long']
+    ]
+  };
+  function qHtml(r, q, v){
+    var id = 'apq_' + r + '_' + q[0], val = v[q[0]] || '', h = '<div><label>' + esc(q[1]) + '</label>';
+    if(q[2] === 'long') h += '<textarea id="' + id + '" maxlength="500">' + esc(val) + '</textarea>';
+    else if(q[2] === 'select') h += '<select id="' + id + '">' + q[3].map(function(o){ return '<option' + (val === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
+    else if(q[2] === 'checks'){ var have = String(val).split(', '); h += '<div class="ap-checks" id="' + id + '">' + q[3].map(function(o){ return '<label><input type="checkbox" value="' + esc(o) + '"' + (have.indexOf(o) > -1 ? ' checked' : '') + '> ' + esc(o) + '</label>'; }).join('') + '</div>'; }
+    else h += '<input id="' + id + '" maxlength="' + (q[2] === 'link' ? 300 : 120) + '" value="' + esc(val) + '">';
+    return h + '</div>';
+  }
+  function qRead(r, q){
+    var el = $('apq_' + r + '_' + q[0]); if(!el) return '';
+    if(q[2] === 'checks') return Array.prototype.map.call(el.querySelectorAll('input:checked'), function(i){ return i.value; }).join(', ');
+    return el.value.trim();
+  }
+  var REQ = {mod:['exp', 'active', 's1', 's2', 's3', 's4'], writer:['topics', 'rating', 'knight'], editor:['ctype', 'vids', 'portfolio'], smm:['known', 'exp', 's1', 's2', 's3']};
+  var ICON = {
+    mod: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+    writer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>',
+    editor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg>',
+    smm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13v-2l12-5v12z"/><path d="M7 14l1 5h3l-1-4.5"/><path d="M19 9.5a4 4 0 010 5"/></svg>'
+  };
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function loggedIn(){ return typeof ME !== 'undefined' && !!ME && !!ME.username; }
+  function isStaff(){ return typeof window.pawniacIsAdmin === 'function' && window.pawniacIsAdmin(); }
+  function roleName(k){ for(var i = 0; i < ROLES.length; i++) if(ROLES[i][0] === k) return ROLES[i][1]; return k || '-'; }
+
+  var css = '#screen-apply{--soft:#efe9db;--line:#ddd5c4;--muted:#5f5b52;--accent:#1f6f5c;--card:#fffdf8}[data-theme=dark] #screen-apply{--soft:#2c2a25;--line:#3f3b32;--muted:#a39d8e;--accent:#52c4a4;--card:#23211d}' +
+    '#screen-apply .ap-wrap{max-width:760px;margin:0 auto}' +
+    '#screen-apply .ap-hero{text-align:center;padding:10px 6px 22px}#screen-apply .ap-hero h2{margin:0 0 8px;font-size:30px;letter-spacing:-.01em}' +
+    '#screen-apply .ap-hero p{color:var(--muted);margin:0 auto;max-width:560px;line-height:1.6;font-size:16px}' +
+    '#screen-apply .ap-perks{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:16px 0 0}' +
+    '#screen-apply .ap-perks span{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:5px 13px;font-size:13px;font-weight:600}' +
+    '#screen-apply .ap-step{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin:0 0 16px}' +
+    '#screen-apply .ap-step h3{margin:0 0 14px;font-size:17px;display:flex;align-items:center;gap:10px}' +
+    '#screen-apply .ap-step h3 i{font-style:normal;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:14px;display:inline-flex;align-items:center;justify-content:center}' +
+    '#screen-apply .ap-roles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}' +
+    '#screen-apply .ap-role{display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;background:transparent;text-align:left;font:inherit;color:inherit;transition:border-color .15s,transform .15s,box-shadow .15s}' +
+    '#screen-apply .ap-role:hover{border-color:var(--accent);transform:translateY(-1px)}' +
+    '#screen-apply .ap-role svg{flex:none;width:38px;height:38px;padding:8px;box-sizing:border-box;border-radius:10px;background:var(--soft);color:var(--accent)}' +
+    '#screen-apply .ap-role b{display:block;margin-bottom:3px;font-size:15.5px}#screen-apply .ap-role small{color:var(--muted);line-height:1.45;display:block;font-size:13px}' +
+    '#screen-apply .ap-role.on{border-color:var(--accent);background:var(--soft);box-shadow:0 0 0 3px rgba(31,111,92,.18)}#screen-apply .ap-role.on svg{background:var(--accent);color:#fff}' +
+    '#screen-apply .ap-form{display:grid;gap:16px}#screen-apply .ap-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}#screen-apply .ap-wide{grid-column:1/-1}' +
+    '#screen-apply label{display:block;font-size:14px;font-weight:600;margin-bottom:6px;line-height:1.45}' +
+    '#screen-apply input:not([type=checkbox]),#screen-apply select,#screen-apply textarea{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:11px 13px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:inherit;outline:0;transition:border-color .15s,box-shadow .15s}' +
+    '#screen-apply input:focus,#screen-apply select:focus,#screen-apply textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(31,111,92,.18)}#screen-apply textarea{min-height:110px;resize:vertical;line-height:1.5}' +
+    '#screen-apply .ap-checks{display:flex;flex-wrap:wrap;gap:8px}#screen-apply .ap-checks label{font-weight:500;margin:0;display:inline-flex;align-items:center;gap:7px;border:1.5px solid var(--line);border-radius:999px;padding:6px 13px;cursor:pointer;font-size:14px}' +
+    '#screen-apply .ap-checks label:has(input:checked){border-color:var(--accent);background:var(--soft)}#screen-apply .ap-checks input{width:auto;margin:0;accent-color:var(--accent)}' +
+    '#screen-apply [hidden]{display:none}#screen-apply .ap-pick{color:var(--muted);font-size:14px;margin:0}' +
+    '#screen-apply .ap-send{display:flex;align-items:center;gap:14px;flex-wrap:wrap}#screen-apply .ap-send .btn{padding:12px 26px;font-size:16px}' +
+    '#screen-apply .ap-msg{min-height:20px;font-size:14px;line-height:1.5}#screen-apply .ap-msg.ok{color:var(--accent);font-weight:600}#screen-apply .ap-msg.bad{color:#b3392f}' +
+    '#screen-apply .ap-list{max-width:760px}#screen-apply .ap-list .ap-it{border-top:1px solid var(--line);padding:12px 0;font-size:14px;line-height:1.55}#screen-apply .ap-it b{font-size:15px}#screen-apply .ap-it span{color:var(--muted)}' +
+    '@media(max-width:600px){#screen-apply .ap-roles,#screen-apply .ap-grid{grid-template-columns:1fr}#screen-apply .ap-step{padding:16px}#screen-apply .ap-hero h2{font-size:25px}}';
+  var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+
+  var scr = document.createElement('div'); scr.id = 'screen-apply'; scr.style.display = 'none';
+  document.querySelector('.wrap').insertBefore(scr, $('pnFooter') || null);
+  var root = document.createElement('div'); scr.appendChild(root);
+  var role = '';
+
+  async function render(){
+    var h = '<div class="ap-wrap"><div class="ap-hero"><h2>Help build Pawniac</h2>' +
+      '<p>I am opening a few unpaid, voluntary roles. Everything you make is approved by me before it goes out. Pick a role and tell me a little about yourself.</p>' +
+      '<div class="ap-perks"><span>Profile badge</span><span>Discord role</span><span>Credit for your work</span><span>Certificate after one month</span><span>Reference letter</span><span>Two week trial first</span></div></div>';
+    if(!loggedIn()){
+      root.innerHTML = h + '<div class="ap-step"><p class="ap-pick">Please sign in to apply, so I know which player you are.</p></div></div>';
+      return;
+    }
+    var mine = null;
+    try{ mine = (await db.ref('hb/apply/' + ME.username).once('value')).val(); }catch(e){}
+    if(mine && !role) role = mine.role || '';
+    var v = mine || {};
+    h += '<div class="ap-step"><h3><i>1</i>Choose a role</h3><div class="ap-roles">' + ROLES.map(function(r){
+      return '<button type="button" class="ap-role' + (role === r[0] ? ' on' : '') + '" data-r="' + r[0] + '">' + ICON[r[0]] + '<span><b>' + esc(r[1]) + '</b><small>' + esc(r[2]) + '</small></span></button>';
+    }).join('') + '</div></div>';
+    h += '<div class="ap-step"><h3><i>2</i>About you</h3><div class="ap-grid">' +
+      '<div><label>Discord username</label><input id="apDisc" maxlength="40" value="' + esc(v.discord) + '" placeholder="for example name or name#1234"></div>' +
+      '<div><label>Your time zone</label><input id="apTz" maxlength="40" value="' + esc(v.tz) + '" placeholder="for example IST, UTC+5:30"></div>' +
+      '<div id="apPlatBox"' + (role === 'smm' ? '' : ' hidden') + '><label>Platform you would manage</label><select id="apPlat">' + PLATS.map(function(p){ return '<option' + (v.platform === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' +
+      '<div class="ap-wide"><label>How many hours a week can you give to this role? Please be honest. If you say more than you can give, I will remove you from the role.</label><select id="apHrs">' + HOURS.map(function(p){ return '<option' + (v.hours === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' +
+      '</div></div>';
+    h += '<div class="ap-step"><h3><i>3</i>Questions for the role</h3><p class="ap-pick" id="apNone"' + (role ? ' hidden' : '') + '>Choose a role above to see its questions.</p><div class="ap-form">' +
+      ROLES.map(function(r){ return '<div class="ap-sec ap-form" data-sec="' + r[0] + '"' + (role === r[0] ? '' : ' hidden') + '>' + QS[r[0]].map(function(q){ return qHtml(r[0], q, v); }).join('') + '</div>'; }).join('') +
+      '<div><label>Why do you want this role?</label><textarea id="apWhy" maxlength="600">' + esc(v.why) + '</textarea></div></div></div>';
+    h += '<div class="ap-step ap-send"><button class="btn" id="apSend">' + (mine ? 'Update my application' : 'Send application') + '</button><div class="ap-msg" id="apMsg"></div></div></div>';
+    if(isStaff()){
+      var all = {};
+      try{ all = (await db.ref('hb/apply').once('value')).val() || {}; }catch(e){}
+      var ks = Object.keys(all).sort(function(a, b){ return (all[b].ts || 0) - (all[a].ts || 0); });
+      h += '<div class="ap-wrap ap-step ap-list"><h2>Applications (' + ks.length + ')</h2>' + (ks.length ? ks.map(function(k){
+        var a = all[k];
+        var qs = (QS[a.role] || []).filter(function(q){ return a[q[0]]; }).map(function(q){ return '<span>' + esc(q[1]) + '</span><br>' + esc(a[q[0]]) + '<br>'; }).join('');
+        return '<div class="ap-it"><b class="user-link" data-user="' + esc(k) + '">' + esc(k) + '</b> <span>' + esc(roleName(a.role)) + (a.role === 'smm' && a.platform ? ' (' + esc(a.platform) + ')' : '') + '</span><br>' +
+          '<span>Discord:</span> ' + esc(a.discord) + ' &middot; <span>Time zone:</span> ' + esc(a.tz) + ' &middot; ' + esc(a.hours) + '<br>' + qs + '<span>Why this role:</span> ' + esc(a.why) + '</div>';
+      }).join('') : '<p>No applications yet.</p>') + '</div>';
+    }
+    root.innerHTML = h;
+    root.querySelectorAll('.ap-role').forEach(function(b){
+      b.onclick = function(){ role = b.dataset.r; root.querySelectorAll('.ap-role').forEach(function(x){ x.classList.toggle('on', x === b); }); $('apPlatBox').hidden = role !== 'smm'; $('apNone').hidden = true; root.querySelectorAll('.ap-sec').forEach(function(x){ x.hidden = x.dataset.sec !== role; }); };
+    });
+    $('apSend').onclick = async function(){
+      var m = $('apMsg'); m.className = 'ap-msg';
+      var d = {role:role, discord:$('apDisc').value.trim(), tz:$('apTz').value.trim(), hours:$('apHrs').value, why:$('apWhy').value.trim()};
+      if(role) QS[role].forEach(function(q){ var x = qRead(role, q); if(x) d[q[0]] = x; });
+      if(role === 'smm') d.platform = $('apPlat').value;
+      if(!role){ m.textContent = 'Pick a role first.'; m.className = 'ap-msg bad'; return; }
+      if(!d.discord || !d.tz || d.why.length < 20){ m.textContent = 'Fill in your Discord name, time zone and a few words on why you want this role.'; m.className = 'ap-msg bad'; return; }
+      var miss = REQ[role].filter(function(k){ return !d[k]; });
+      if(miss.length){ m.textContent = 'Please answer all the questions for this role.'; m.className = 'ap-msg bad'; return; }
+      d.ts = firebase.database.ServerValue.TIMESTAMP;
+      try{ await db.ref('hb/apply/' + ME.username).set(d); m.textContent = 'Sent. I will message you on Discord. You can come back here to change it.'; m.className = 'ap-msg ok'; $('apSend').textContent = 'Update my application'; }
+      catch(e){ m.textContent = 'Could not send. Please try again.'; m.className = 'ap-msg bad'; }
+    };
+  }
+
+  window.renderApply = async function(){
+    if(typeof stopPoll === 'function') stopPoll();
+    showScreen('apply');
+    try{ PW.replace('#/apply'); }catch(e){}
+    await render();
+    window.scrollTo(0, 0);
+  };
+  var prevShow = window.showScreen;
+  window.showScreen = function(n){ prevShow(n); scr.style.display = (n === 'apply') ? 'block' : 'none'; };
+  var RT = /^#\/apply\/?$/i;
+  window.addEventListener('hashchange', function(){ if(RT.test(PW.hash()) && scr.style.display !== 'block') window.renderApply(); });
+  var boot = true, prevAfter = window.afterAuth;
+  if(typeof prevAfter === 'function') window.afterAuth = async function(){
+    var h = boot ? PW.hash() : ''; boot = false;
+    var r = await prevAfter.apply(this, arguments);
+    try{ var gs = $('screen-game'); if(RT.test(h) && !(gs && gs.style.display === 'block')) window.renderApply(); }catch(e){ console.error(e); }
+    return r;
+  };
+})();
