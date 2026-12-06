@@ -44,7 +44,34 @@
         list.push(rec);
       });
     });
+    if(q.fide && window.PAWNIAC_FIDE){ addFide(q, ix, list); return cache[q.id] = {map:ix, list:list}; }
+    if(q.fide) return {map:ix, list:list};         // player list not loaded yet: use what we have and do not remember it
     return cache[q.id] = {map:ix, list:list};
+  }
+  // FIDE players: q.fide is 'GM' (every grandmaster) or a country code like 'IND'. Points come from rating (higher rated = more common = fewer points).
+  // Typing the full name in either order works. Typing only a first name or only a surname works when it points at exactly one player in this question's list
+  // (carlsen, magnus, hikaru), so common names like adam or alexander are not accepted on their own.
+  function fideTier(r){ return r >= 2650 ? 'c' : r >= 2550 ? 'u' : r >= 2450 ? 'r' : 'x'; }
+  function addFide(q, ix, list){
+    var people = [];
+    String(window.PAWNIAC_FIDE).split('\n').forEach(function(line){
+      var f = line.split('|'); if(f.length < 4) return;
+      if(q.fide === 'GM' ? f[2] !== 'GM' : f[1] !== q.fide) return;
+      var raw = f[0], ci = raw.indexOf(','), first = '', last = raw;
+      if(ci > 0){ last = raw.slice(0, ci); first = raw.slice(ci + 1); }
+      var name = (first + ' ' + last).replace(/\s+/g, ' ').trim();
+      var toks = norm(raw).split(' ').filter(function(t){ return t.length >= 3; });
+      people.push({name:name, rating:parseInt(f[3], 10) || 0, orders:[norm(first + ' ' + last), norm(last + ' ' + first)], toks:toks});
+    });
+    var holders = {};
+    people.forEach(function(P){ P.toks.forEach(function(t){ (holders[t] = holders[t] || []).push(P); }); });
+    people.forEach(function(P){
+      if(ix[P.orders[0]] || ix[P.orders[1]]) return;                         // a curated answer already covers this player
+      var t = fideTier(P.rating), rec = {name:P.name, key:slug(P.name), tier:t, pts:PTS[t]};
+      list.push(rec);
+      P.orders.forEach(function(k){ if(k && !ix[k]){ ix[k] = rec; ix[k.replace(/ /g, '')] = ix[k.replace(/ /g, '')] || rec; } });
+      P.toks.forEach(function(k){ if(holders[k].length === 1 && !ix[k]) ix[k] = rec; });
+    });
   }
   // returns the answer record {name,key,tier,pts} or null
   function match(q, text){
@@ -314,11 +341,23 @@
   if(panel){ panel.appendChild(link); if(grp._kids) grp._kids.push(link); }
   else { var dn = nav.querySelector('[data-nav="donate"]'); if(dn) nav.insertBefore(link, dn); else nav.appendChild(link); }
 
+  // the player list (js/fide_players.js, about 80 KB) is only fetched when a staff member opens Chessillion
+  var fideP = null;
+  function loadFide(){
+    if(window.PAWNIAC_FIDE) return Promise.resolve();
+    if(fideP) return fideP;
+    return fideP = new Promise(function(res){
+      var sc = document.createElement('script'); sc.src = 'js/fide_players.js?v=20261206';
+      sc.onload = sc.onerror = function(){ res(); };
+      document.head.appendChild(sc);
+    });
+  }
   window.renderChessillion = async function(){
     if(!isStaff()) return;
     if(typeof stopPoll === 'function') stopPoll();
     showScreen('chessillion');
     try{ PW.replace('#/chessillion'); }catch(e){}
+    await loadFide();
     await render();
     window.scrollTo(0, 0);
   };
