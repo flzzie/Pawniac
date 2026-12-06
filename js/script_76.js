@@ -30,12 +30,13 @@
       ['topics', 'Which topics can you write about? Pick all that fit.', 'checks', TOPICS],
       ['rating', 'What is your chess rating, and where is it from? (an online site, FIDE or a national federation). Write "unrated" if you have none.', 'text'],
       ['knight', 'Describe how a knight moves.', 'long'],
+      ['s1', 'Explain to a complete beginner, in 3 or 4 sentences, why you should not move the same piece many times in the opening.', 'long'],
       ['sample', 'A link to something you have written (optional)', 'link']
     ],
     editor: [
       ['ctype', 'What kind of videos can you edit?', 'select', CTYPES],
       ['vids', 'How many videos a week can you edit?', 'select', VIDS],
-      ['portfolio', 'A link to a video or videos you edited. It can be anything, it does not have to be chess.', 'link']
+      ['portfolio', 'A link to a video/s you have edited. It can be anything, it does not have to be chess.', 'link']
     ],
     growth: [
       ['idea', 'Suggest one way to grow Pawniac. Any one idea is fine.', 'long'],
@@ -63,7 +64,7 @@
     if(q[2] === 'checks') return Array.prototype.map.call(el.querySelectorAll('input:checked'), function(i){ return i.value; }).join(', ');
     return el.value.trim();
   }
-  var REQ = {mod:['exp', 'active', 's1', 's2', 's3', 's4'], writer:['topics', 'rating', 'knight'], editor:['ctype', 'vids', 'portfolio'], smm:['known', 'exp', 's1', 's2', 's3'], growth:['idea', 's1']};
+  var REQ = {mod:['exp', 'active', 's1', 's2', 's3', 's4'], writer:['topics', 'rating', 'knight', 's1'], editor:['ctype', 'vids', 'portfolio'], smm:['known', 'exp', 's1', 's2', 's3'], growth:['idea', 's1']};
   var ICON = {
     mod: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>',
     writer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>',
@@ -122,7 +123,7 @@
       '<li>Send your application below.</li>' +
       '<li>I read it first. If it looks good, I will notify you about everything.</li>' +
       '<li>A two week trial period starts.</li>' +
-      '<li>After the trial, you join the team officially.</li></ol></details></div>';
+      '<li>If you are selected, you join the team.</li></ol></details></div>';
     if(!loggedIn()){
       root.innerHTML = h + '<div class="ap-step"><p class="ap-pick">Please sign in to apply, so I know which player you are.</p></div></div>';
       return;
