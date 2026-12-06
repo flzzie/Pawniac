@@ -130,10 +130,10 @@ ROUTES = [
          desc="A free place to improve at chess: a check-up, daily training and written feedback from volunteers. Coming soon.", h=None, text=[]),
 ]
 
-HOME_H = "Free chess analysis that explains your mistakes, plus chess variants"
+HOME_H = "Free chess variants and game analysis"
 HOME_TEXT = [
-    "Pawniac's game analysis reviews your moves, explains the idea behind each one, points out its pros and cons, and finds the mistakes you keep repeating. It then generates puzzles from the mistakes in your own games, so you practise exactly what you get wrong.",
-    "Pawniac is also a free chess website built around chess variants. Play classic standard chess, Hand and Brain (where one piece type is named before every move), Piece Auction (where you bid coins to build your own army) and Double Move (where each side plays two moves per turn).",
+    "Pawniac is a free chess website built around chess variants. Play Hand and Brain (where one piece type is named before every move), Piece Auction (where you bid coins to build your own army), Double Move (where each side plays two moves per turn) and classic standard chess.",
+    "Pawniac's game analysis reviews your moves, explains the idea behind each one, points out its pros and cons, and finds the mistakes you keep repeating. It then generates puzzles from the mistakes in your own games, so you practise what you get wrong.",
     "There is also a bot to practise against, minigames, an openings quiz, leaderboards and achievements. There are no ads.",
 ]
 
