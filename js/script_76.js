@@ -36,7 +36,7 @@
     editor: [
       ['ctype', 'What kind of videos can you edit?', 'select', CTYPES],
       ['vids', 'How many videos a week can you edit?', 'select', VIDS],
-      ['portfolio', 'A link to a video/s you have edited.', 'link']
+      ['portfolio', 'A link to a video/s you have edited. It can be anything, it does not have to be chess.', 'link']
     ],
     growth: [
       ['idea', 'Suggest one way to grow Pawniac. Any one idea is fine.', 'long'],
