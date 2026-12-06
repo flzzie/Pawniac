@@ -5,7 +5,7 @@
   var ROLES = [
     ['mod', 'Discord moderator', 'Keep the server friendly, answer questions, handle spam and rule-breakers. Bans only after asking me.'],
     ['writer', 'Content writer', 'Blog guides, chess lessons and announcements. I approve everything before it goes out.'],
-    ['editor', 'Video editor', 'Edit short chess reels and Shorts, sized right for each platform.'],
+    ['editor', 'Video editor', 'Edit short chess reels and Shorts, trailers and promos for new features and variants, and meme and trend edits, sized right for each platform. Add captions and subtitles, and pick music and sound that is safe to use.'],
     ['growth', 'Growth manager', 'Reach out to chess creators, coaches and clubs about trying Pawniac or collaborating, track where new sign-ups come from, compare Pawniac with new and established chess sites to see which features they have and we don\'t, and suggest growth ideas.'],
     ['smm', 'Social media manager', 'Post the reels, comment on chess reels and posts, and reply to viewers.']
   ];
