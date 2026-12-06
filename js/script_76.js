@@ -77,6 +77,7 @@
     '#screen-apply .ap-hero p{color:var(--muted);margin:0 auto;max-width:560px;line-height:1.6;font-size:16px}' +
     '#screen-apply .ap-perks{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:16px 0 0}' +
     '#screen-apply .ap-perks span{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:5px 13px;font-size:13px;font-weight:600}' +
+    '#screen-apply .ap-info{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 16px}#screen-apply .ap-info details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px}#screen-apply .ap-info summary{cursor:pointer;font-weight:700;font-size:16px}#screen-apply .ap-info ul,#screen-apply .ap-info ol{margin:10px 0 2px;padding-left:20px;line-height:1.65;font-size:14.5px;color:var(--muted)}#screen-apply .ap-info li{margin-bottom:4px}' +
     '#screen-apply .ap-step{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin:0 0 16px}' +
     '#screen-apply .ap-step h3{margin:0 0 14px;font-size:17px;display:flex;align-items:center;gap:10px}' +
     '#screen-apply .ap-step h3 i{font-style:normal;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:14px;display:inline-flex;align-items:center;justify-content:center}' +
@@ -96,7 +97,7 @@
     '#screen-apply .ap-send{display:flex;align-items:center;gap:14px;flex-wrap:wrap}#screen-apply .ap-send .btn{padding:12px 26px;font-size:16px}' +
     '#screen-apply .ap-msg{min-height:20px;font-size:14px;line-height:1.5}#screen-apply .ap-msg.ok{color:var(--accent);font-weight:600}#screen-apply .ap-msg.bad{color:#b3392f}' +
     '#screen-apply .ap-list{max-width:760px}#screen-apply .ap-list .ap-it{border-top:1px solid var(--line);padding:12px 0;font-size:14px;line-height:1.55}#screen-apply .ap-it b{font-size:15px}#screen-apply .ap-it span{color:var(--muted)}' +
-    '@media(max-width:600px){#screen-apply .ap-roles,#screen-apply .ap-grid{grid-template-columns:1fr}#screen-apply .ap-step{padding:16px}#screen-apply .ap-hero h2{font-size:25px}}';
+    '@media(max-width:600px){#screen-apply .ap-info{grid-template-columns:1fr}#screen-apply .ap-roles,#screen-apply .ap-grid{grid-template-columns:1fr}#screen-apply .ap-step{padding:16px}#screen-apply .ap-hero h2{font-size:25px}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   var scr = document.createElement('div'); scr.id = 'screen-apply'; scr.style.display = 'none';
@@ -105,9 +106,17 @@
   var role = '';
 
   async function render(){
-    var h = '<div class="ap-wrap"><div class="ap-hero"><h2>Help build Pawniac</h2>' +
-      '<p>I am opening a few unpaid, voluntary roles. Everything you make is approved by me before it goes out. Pick a role and tell me a little about yourself.</p>' +
-      '<div class="ap-perks"><span>Profile badge</span><span>Discord role</span><span>Credit for your work</span><span>Certificate after one month</span><span>Reference letter</span><span>Two week trial first</span></div></div>';
+    var h = '<div class="ap-wrap"><div class="ap-hero"><h2>Join the Pawniac team</h2>' +
+      '<p>Pawniac is growing, and I am looking for dedicated volunteers to grow it with me. These roles are unpaid and voluntary, and everything you create is reviewed and approved by me before it goes out. Choose the role that fits you and tell me about yourself.</p></div>' +
+      '<div class="ap-info"><details open><summary>What you get</summary><ul>' +
+      '<li>A badge on your Pawniac profile and a role in the Discord server.</li>' +
+      '<li>After your trial period, your name is listed on the Pawniac credits page.</li>' +
+      '<li>A certificate after one month of actual work.</li></ul></details>' +
+      '<details open><summary>How it works</summary><ol>' +
+      '<li>Send your application below.</li>' +
+      '<li>I read it first. If it looks good, I will notify you about everything.</li>' +
+      '<li>A two week trial period starts.</li>' +
+      '<li>After the trial, you join the team officially.</li></ol></details></div>';
     if(!loggedIn()){
       root.innerHTML = h + '<div class="ap-step"><p class="ap-pick">Please sign in to apply, so I know which player you are.</p></div></div>';
       return;
