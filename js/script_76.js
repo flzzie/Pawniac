@@ -12,13 +12,14 @@
   var HOURS = ['1 to 2 hours a week', '3 to 5 hours a week', '6 to 10 hours a week', 'More than 10 hours a week'];
 
   var LEVELS = ['Beginner', 'Under 1000', '1000 to 1500', '1500 to 2000', 'Above 2000'];
+  var CTYPES = ['Shorts and reels', 'Long form', 'Both'];
   var VIDS = ['1 to 2', '3 to 5', 'More than 5'];
   var TOPICS = ['Openings', 'Endgames', 'Tactics and puzzles', 'Chess history', 'Chess news', 'Beginner lessons'];
   // role-specific questions: [key, label, kind, extra]. kinds: text, long, link, select, checks
   var QS = {
     mod: [
-      ['exp', 'Have you moderated a server before? Which one and for how long? (write "none" if not)', 'long'],
-      ['active', 'Which hours of the day are you usually online (with your time zone)?', 'text'],
+      ['exp', 'Have you moderated a server before? Give the server name, how long you did it and how many members it had. (Write "none" if not.)', 'long'],
+      ['active', 'Which hours of the day are you usually online, in your own local time? (for example 6 pm to 11 pm)', 'text'],
       ['s1', 'Scenario 1: a member keeps insulting others after you warned them once. What do you do?', 'long'],
       ['s2', 'Scenario 2: someone posts a link saying "free chess coaching, click here" in several channels. What do you do?', 'long'],
       ['s3', 'Scenario 3: two members argue about a game, it gets heated, and one of them tags you demanding the other be banned. What do you do?', 'long'],
@@ -26,21 +27,22 @@
     ],
     writer: [
       ['topics', 'Which topics can you write about? Pick all that fit.', 'checks', TOPICS],
-      ['level', 'What is your chess level?', 'select', LEVELS],
-      ['test', 'Short test: in 3 or 4 sentences, explain to a beginner why the knight is the trickiest piece.', 'long'],
+      ['rating', 'What is your chess rating, and where is it from? (an online site, FIDE or a national federation). Write "unrated" if you have none.', 'text'],
+      ['knight', 'Describe how a knight moves.', 'long'],
       ['sample', 'A link to something you have written (optional)', 'link']
     ],
     editor: [
+      ['ctype', 'What kind of videos can you edit?', 'select', CTYPES],
       ['vids', 'How many videos a week can you edit?', 'select', VIDS],
-      ['portfolio', 'A link to videos you edited. It can be anything, it does not have to be chess.', 'link']
+      ['portfolio', 'A link to a video or videos you edited. It can be anything, it does not have to be chess.', 'link']
     ],
     smm: [
       ['known', 'Which platforms do you know best?', 'text'],
       ['acct', 'A link to an account you run or ran now (optional)', 'link'],
       ['exp', 'Do you have experience managing social media? Tell me briefly (write "none" if not).', 'long'],
       ['s1', 'Scenario 1: a reel shows a YouTuber posting his best win. What do you comment from the Pawniac account?', 'long'],
-      ['s2', 'Scenario 2: chess has a new world champion. What do you comment from the Pawniac account? "Congratulations" on its own does not count.', 'long'],
-      ['s3', 'Scenario 3: a reel shows a player blundering their queen in a big tournament, and viewers are mocking them. What do you comment from the Pawniac account, and why?', 'long']
+      ['s2', 'Scenario 2: chess has a new world champion. What do you comment from the Pawniac account?', 'long'],
+      ['s3', 'Scenario 3: a reel shows a player blundering their queen in a big tournament, and viewers are mocking them. What do you comment from the Pawniac account?', 'long']
     ]
   };
   function qHtml(r, q, v){
@@ -56,7 +58,7 @@
     if(q[2] === 'checks') return Array.prototype.map.call(el.querySelectorAll('input:checked'), function(i){ return i.value; }).join(', ');
     return el.value.trim();
   }
-  var REQ = {mod:['exp', 'active', 's1', 's2', 's3', 's4'], writer:['topics', 'test'], editor:['portfolio'], smm:['known', 'exp', 's1', 's2', 's3']};
+  var REQ = {mod:['exp', 'active', 's1', 's2', 's3', 's4'], writer:['topics', 'rating', 'knight'], editor:['ctype', 'vids', 'portfolio'], smm:['known', 'exp', 's1', 's2', 's3']};
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function loggedIn(){ return typeof ME !== 'undefined' && !!ME && !!ME.username; }
@@ -99,8 +101,8 @@
     h += '<div class="ap-form">' +
       '<div id="apPlatBox"' + (role === 'smm' ? '' : ' hidden') + '><label>Platform you would manage</label><select id="apPlat">' + PLATS.map(function(p){ return '<option' + (v.platform === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' +
       '<div><label>Discord username</label><input id="apDisc" maxlength="40" value="' + esc(v.discord) + '" placeholder="for example name or name#1234"></div>' +
-      '<div><label>Time zone or country</label><input id="apTz" maxlength="40" value="' + esc(v.tz) + '" placeholder="for example India, UTC+5:30"></div>' +
-      '<div><label>Time you can give</label><select id="apHrs">' + HOURS.map(function(p){ return '<option' + (v.hours === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' +
+      '<div><label>Your time zone</label><input id="apTz" maxlength="40" value="' + esc(v.tz) + '" placeholder="for example IST, UTC+5:30"></div>' +
+      '<div><label>How many hours a week can you give to this role? Please be honest. If you say more than you can give, I will remove you from the role.</label><select id="apHrs">' + HOURS.map(function(p){ return '<option' + (v.hours === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' +
       ROLES.map(function(r){ return '<div class="ap-sec" data-sec="' + r[0] + '"' + (role === r[0] ? '' : ' hidden') + '>' + QS[r[0]].map(function(q){ return qHtml(r[0], q, v); }).join('') + '</div>'; }).join('') +
       '<div><label>Why do you want this role?</label><textarea id="apWhy" maxlength="600">' + esc(v.why) + '</textarea></div>' +
       '<div><button class="btn" id="apSend">' + (mine ? 'Update my application' : 'Send application') + '</button></div><div class="ap-msg" id="apMsg"></div></div></div>';
