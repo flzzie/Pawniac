@@ -59,23 +59,44 @@
     return el.value.trim();
   }
   var REQ = {mod:['exp', 'active', 's1', 's2', 's3', 's4'], writer:['topics', 'rating', 'knight'], editor:['ctype', 'vids', 'portfolio'], smm:['known', 'exp', 's1', 's2', 's3']};
+  var ICON = {
+    mod: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+    writer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg>',
+    editor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg>',
+    smm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13v-2l12-5v12z"/><path d="M7 14l1 5h3l-1-4.5"/><path d="M19 9.5a4 4 0 010 5"/></svg>'
+  };
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function loggedIn(){ return typeof ME !== 'undefined' && !!ME && !!ME.username; }
   function isStaff(){ return typeof window.pawniacIsAdmin === 'function' && window.pawniacIsAdmin(); }
   function roleName(k){ for(var i = 0; i < ROLES.length; i++) if(ROLES[i][0] === k) return ROLES[i][1]; return k || '-'; }
 
-  var css = '#screen-apply{--soft:#efe9db;--line:#e4ddcf;--muted:#5f5b52;--accent:#1f6f5c}[data-theme=dark] #screen-apply{--soft:#2c2a25;--line:#3a372f;--muted:#a39d8e;--accent:#52c4a4}' +
-    '#screen-apply .ap-wrap{max-width:720px;margin:0 auto}#screen-apply h2{margin:0 0 6px}#screen-apply .ap-sub{color:var(--muted);margin:0 0 18px;line-height:1.55}' +
-    '#screen-apply .ap-roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:0 0 18px}' +
-    '#screen-apply .ap-role{border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;background:transparent;text-align:left;font:inherit;color:inherit}' +
-    '#screen-apply .ap-role b{display:block;margin-bottom:3px}#screen-apply .ap-role small{color:var(--muted);line-height:1.45;display:block}' +
-    '#screen-apply .ap-role.on{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}' +
-    '#screen-apply .ap-form{display:grid;gap:12px}#screen-apply label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}' +
-    '#screen-apply input,#screen-apply select,#screen-apply textarea{width:100%;box-sizing:border-box;font:inherit}#screen-apply textarea{min-height:110px;resize:vertical}' +
-    '#screen-apply .ap-checks{display:flex;flex-wrap:wrap;gap:6px 14px}#screen-apply .ap-checks label{font-weight:500;margin:0}#screen-apply .ap-checks input{width:auto}#screen-apply [hidden]{display:none}#screen-apply .ap-msg{min-height:20px;font-size:14px}#screen-apply .ap-msg.ok{color:var(--accent);font-weight:600}#screen-apply .ap-msg.bad{color:#b3392f}' +
-    '#screen-apply .ap-perks{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.6;margin:0 0 18px}' +
-    '#screen-apply .ap-list .ap-it{border-top:1px solid var(--line);padding:12px 0;font-size:14px;line-height:1.55}#screen-apply .ap-it b{font-size:15px}#screen-apply .ap-it span{color:var(--muted)}';
+  var css = '#screen-apply{--soft:#efe9db;--line:#ddd5c4;--muted:#5f5b52;--accent:#1f6f5c;--card:#fffdf8}[data-theme=dark] #screen-apply{--soft:#2c2a25;--line:#3f3b32;--muted:#a39d8e;--accent:#52c4a4;--card:#23211d}' +
+    '#screen-apply .ap-wrap{max-width:760px;margin:0 auto}' +
+    '#screen-apply .ap-hero{text-align:center;padding:10px 6px 22px}#screen-apply .ap-hero h2{margin:0 0 8px;font-size:30px;letter-spacing:-.01em}' +
+    '#screen-apply .ap-hero p{color:var(--muted);margin:0 auto;max-width:560px;line-height:1.6;font-size:16px}' +
+    '#screen-apply .ap-perks{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:16px 0 0}' +
+    '#screen-apply .ap-perks span{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:5px 13px;font-size:13px;font-weight:600}' +
+    '#screen-apply .ap-step{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin:0 0 16px}' +
+    '#screen-apply .ap-step h3{margin:0 0 14px;font-size:17px;display:flex;align-items:center;gap:10px}' +
+    '#screen-apply .ap-step h3 i{font-style:normal;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:14px;display:inline-flex;align-items:center;justify-content:center}' +
+    '#screen-apply .ap-roles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}' +
+    '#screen-apply .ap-role{display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;background:transparent;text-align:left;font:inherit;color:inherit;transition:border-color .15s,transform .15s,box-shadow .15s}' +
+    '#screen-apply .ap-role:hover{border-color:var(--accent);transform:translateY(-1px)}' +
+    '#screen-apply .ap-role svg{flex:none;width:38px;height:38px;padding:8px;box-sizing:border-box;border-radius:10px;background:var(--soft);color:var(--accent)}' +
+    '#screen-apply .ap-role b{display:block;margin-bottom:3px;font-size:15.5px}#screen-apply .ap-role small{color:var(--muted);line-height:1.45;display:block;font-size:13px}' +
+    '#screen-apply .ap-role.on{border-color:var(--accent);background:var(--soft);box-shadow:0 0 0 3px rgba(31,111,92,.18)}#screen-apply .ap-role.on svg{background:var(--accent);color:#fff}' +
+    '#screen-apply .ap-form{display:grid;gap:16px}#screen-apply .ap-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}#screen-apply .ap-wide{grid-column:1/-1}' +
+    '#screen-apply label{display:block;font-size:14px;font-weight:600;margin-bottom:6px;line-height:1.45}' +
+    '#screen-apply input:not([type=checkbox]),#screen-apply select,#screen-apply textarea{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:11px 13px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:inherit;outline:0;transition:border-color .15s,box-shadow .15s}' +
+    '#screen-apply input:focus,#screen-apply select:focus,#screen-apply textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(31,111,92,.18)}#screen-apply textarea{min-height:110px;resize:vertical;line-height:1.5}' +
+    '#screen-apply .ap-checks{display:flex;flex-wrap:wrap;gap:8px}#screen-apply .ap-checks label{font-weight:500;margin:0;display:inline-flex;align-items:center;gap:7px;border:1.5px solid var(--line);border-radius:999px;padding:6px 13px;cursor:pointer;font-size:14px}' +
+    '#screen-apply .ap-checks label:has(input:checked){border-color:var(--accent);background:var(--soft)}#screen-apply .ap-checks input{width:auto;margin:0;accent-color:var(--accent)}' +
+    '#screen-apply [hidden]{display:none}#screen-apply .ap-pick{color:var(--muted);font-size:14px;margin:0}' +
+    '#screen-apply .ap-send{display:flex;align-items:center;gap:14px;flex-wrap:wrap}#screen-apply .ap-send .btn{padding:12px 26px;font-size:16px}' +
+    '#screen-apply .ap-msg{min-height:20px;font-size:14px;line-height:1.5}#screen-apply .ap-msg.ok{color:var(--accent);font-weight:600}#screen-apply .ap-msg.bad{color:#b3392f}' +
+    '#screen-apply .ap-list{max-width:760px}#screen-apply .ap-list .ap-it{border-top:1px solid var(--line);padding:12px 0;font-size:14px;line-height:1.55}#screen-apply .ap-it b{font-size:15px}#screen-apply .ap-it span{color:var(--muted)}' +
+    '@media(max-width:600px){#screen-apply .ap-roles,#screen-apply .ap-grid{grid-template-columns:1fr}#screen-apply .ap-step{padding:16px}#screen-apply .ap-hero h2{font-size:25px}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   var scr = document.createElement('div'); scr.id = 'screen-apply'; scr.style.display = 'none';
@@ -84,33 +105,35 @@
   var role = '';
 
   async function render(){
-    var h = '<div class="ap-wrap card"><h2>Help build Pawniac</h2>' +
-      '<p class="ap-sub">I am opening a few unpaid, voluntary roles. Everything you make is approved by me before it goes out. Pick a role and tell me a little about yourself.</p>' +
-      '<div class="ap-perks"><b>What you get:</b> a badge on your profile (Mod or Helper), a role in the Discord server, credit for your work, a certificate after your first month, and a reference letter if you did well. There is a two week trial first.</div>';
+    var h = '<div class="ap-wrap"><div class="ap-hero"><h2>Help build Pawniac</h2>' +
+      '<p>I am opening a few unpaid, voluntary roles. Everything you make is approved by me before it goes out. Pick a role and tell me a little about yourself.</p>' +
+      '<div class="ap-perks"><span>Profile badge</span><span>Discord role</span><span>Credit for your work</span><span>Certificate after one month</span><span>Reference letter</span><span>Two week trial first</span></div></div>';
     if(!loggedIn()){
-      root.innerHTML = h + '<p>Please sign in to apply, so I know which player you are.</p></div>';
+      root.innerHTML = h + '<div class="ap-step"><p class="ap-pick">Please sign in to apply, so I know which player you are.</p></div></div>';
       return;
     }
     var mine = null;
     try{ mine = (await db.ref('hb/apply/' + ME.username).once('value')).val(); }catch(e){}
     if(mine && !role) role = mine.role || '';
-    h += '<div class="ap-roles">' + ROLES.map(function(r){
-      return '<button type="button" class="ap-role' + (role === r[0] ? ' on' : '') + '" data-r="' + r[0] + '"><b>' + esc(r[1]) + '</b><small>' + esc(r[2]) + '</small></button>';
-    }).join('') + '</div>';
     var v = mine || {};
-    h += '<div class="ap-form">' +
-      '<div id="apPlatBox"' + (role === 'smm' ? '' : ' hidden') + '><label>Platform you would manage</label><select id="apPlat">' + PLATS.map(function(p){ return '<option' + (v.platform === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' +
+    h += '<div class="ap-step"><h3><i>1</i>Choose a role</h3><div class="ap-roles">' + ROLES.map(function(r){
+      return '<button type="button" class="ap-role' + (role === r[0] ? ' on' : '') + '" data-r="' + r[0] + '">' + ICON[r[0]] + '<span><b>' + esc(r[1]) + '</b><small>' + esc(r[2]) + '</small></span></button>';
+    }).join('') + '</div></div>';
+    h += '<div class="ap-step"><h3><i>2</i>About you</h3><div class="ap-grid">' +
       '<div><label>Discord username</label><input id="apDisc" maxlength="40" value="' + esc(v.discord) + '" placeholder="for example name or name#1234"></div>' +
       '<div><label>Your time zone</label><input id="apTz" maxlength="40" value="' + esc(v.tz) + '" placeholder="for example IST, UTC+5:30"></div>' +
-      '<div><label>How many hours a week can you give to this role? Please be honest. If you say more than you can give, I will remove you from the role.</label><select id="apHrs">' + HOURS.map(function(p){ return '<option' + (v.hours === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' +
-      ROLES.map(function(r){ return '<div class="ap-sec" data-sec="' + r[0] + '"' + (role === r[0] ? '' : ' hidden') + '>' + QS[r[0]].map(function(q){ return qHtml(r[0], q, v); }).join('') + '</div>'; }).join('') +
-      '<div><label>Why do you want this role?</label><textarea id="apWhy" maxlength="600">' + esc(v.why) + '</textarea></div>' +
-      '<div><button class="btn" id="apSend">' + (mine ? 'Update my application' : 'Send application') + '</button></div><div class="ap-msg" id="apMsg"></div></div></div>';
+      '<div id="apPlatBox"' + (role === 'smm' ? '' : ' hidden') + '><label>Platform you would manage</label><select id="apPlat">' + PLATS.map(function(p){ return '<option' + (v.platform === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' +
+      '<div class="ap-wide"><label>How many hours a week can you give to this role? Please be honest. If you say more than you can give, I will remove you from the role.</label><select id="apHrs">' + HOURS.map(function(p){ return '<option' + (v.hours === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' +
+      '</div></div>';
+    h += '<div class="ap-step"><h3><i>3</i>Questions for the role</h3><p class="ap-pick" id="apNone"' + (role ? ' hidden' : '') + '>Choose a role above to see its questions.</p><div class="ap-form">' +
+      ROLES.map(function(r){ return '<div class="ap-sec ap-form" data-sec="' + r[0] + '"' + (role === r[0] ? '' : ' hidden') + '>' + QS[r[0]].map(function(q){ return qHtml(r[0], q, v); }).join('') + '</div>'; }).join('') +
+      '<div><label>Why do you want this role?</label><textarea id="apWhy" maxlength="600">' + esc(v.why) + '</textarea></div></div></div>';
+    h += '<div class="ap-step ap-send"><button class="btn" id="apSend">' + (mine ? 'Update my application' : 'Send application') + '</button><div class="ap-msg" id="apMsg"></div></div></div>';
     if(isStaff()){
       var all = {};
       try{ all = (await db.ref('hb/apply').once('value')).val() || {}; }catch(e){}
       var ks = Object.keys(all).sort(function(a, b){ return (all[b].ts || 0) - (all[a].ts || 0); });
-      h += '<div class="ap-wrap card ap-list" style="margin-top:16px"><h2>Applications (' + ks.length + ')</h2>' + (ks.length ? ks.map(function(k){
+      h += '<div class="ap-wrap ap-step ap-list"><h2>Applications (' + ks.length + ')</h2>' + (ks.length ? ks.map(function(k){
         var a = all[k];
         var qs = (QS[a.role] || []).filter(function(q){ return a[q[0]]; }).map(function(q){ return '<span>' + esc(q[1]) + '</span><br>' + esc(a[q[0]]) + '<br>'; }).join('');
         return '<div class="ap-it"><b class="user-link" data-user="' + esc(k) + '">' + esc(k) + '</b> <span>' + esc(roleName(a.role)) + (a.role === 'smm' && a.platform ? ' (' + esc(a.platform) + ')' : '') + '</span><br>' +
@@ -119,7 +142,7 @@
     }
     root.innerHTML = h;
     root.querySelectorAll('.ap-role').forEach(function(b){
-      b.onclick = function(){ role = b.dataset.r; root.querySelectorAll('.ap-role').forEach(function(x){ x.classList.toggle('on', x === b); }); $('apPlatBox').hidden = role !== 'smm'; root.querySelectorAll('.ap-sec').forEach(function(x){ x.hidden = x.dataset.sec !== role; }); };
+      b.onclick = function(){ role = b.dataset.r; root.querySelectorAll('.ap-role').forEach(function(x){ x.classList.toggle('on', x === b); }); $('apPlatBox').hidden = role !== 'smm'; $('apNone').hidden = true; root.querySelectorAll('.ap-sec').forEach(function(x){ x.hidden = x.dataset.sec !== role; }); };
     });
     $('apSend').onclick = async function(){
       var m = $('apMsg'); m.className = 'ap-msg';
