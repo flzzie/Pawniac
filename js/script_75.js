@@ -34,6 +34,7 @@
     return p[b.length];
   }
   var cache = {};
+  var PEOPLE = {wc:1, '2700':1, ind:1, wwc:1, usa:1, chn:1, strm:1, auth:1};
   function indexOf(q){
     if(cache[q.id]) return cache[q.id];
     var ix = {}, list = [];
@@ -46,6 +47,17 @@
     });
     if(q.fide && window.PAWNIAC_FIDE){ addFide(q, ix, list); return cache[q.id] = {map:ix, list:list}; }
     if(q.fide) return {map:ix, list:list};         // player list not loaded yet: use what we have and do not remember it
+    // people questions: a first name or a surname alone is enough (magnus, carlsen), unless two different people share it
+    if(PEOPLE[q.id]){
+      var seen = {};
+      list.forEach(function(rec){
+        norm(rec.name).split(' ').forEach(function(w){
+          if(w.length < 3 || /\d/.test(w)) return;
+          if(seen[w] && seen[w] !== rec) seen[w] = 'x'; else if(!seen[w]) seen[w] = rec;
+        });
+      });
+      Object.keys(seen).forEach(function(w){ if(seen[w] !== 'x' && !ix[w]) ix[w] = seen[w]; });
+    }
     return cache[q.id] = {map:ix, list:list};
   }
   // FIDE players: q.fide is 'GM' (every grandmaster) or a country code like 'IND'. Points come from rating (higher rated = more common = fewer points).
