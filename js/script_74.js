@@ -287,7 +287,7 @@
     if(!rows.length) return pills + '<div class="card"><p class="pr-sub" style="margin:0">No scores yet. They appear after the first match is finished.</p></div>';
     var me = loggedIn() ? ME.username : '';
     return pills + '<div class="card pr-lb"><div class="pr-lbh"><span>#</span><span>Player</span><span>Points</span><span>Matches</span></div>' + rows.map(function(r, i){
-      return '<div class="pr-lbr' + (r.u === me ? ' me' : '') + '"><span>' + (i + 1) + '</span><b>' + esc(r.u) + '</b><span>' + esc(r.pts) + '</span><span>' + esc(r.n) + '</span></div>';
+      return '<div class="pr-lbr' + (r.u === me ? ' me' : '') + '"><span>' + (i + 1) + '</span><b class="user-link" data-user="' + esc(r.u) + '">' + esc(r.u) + '</b><span>' + esc(r.pts) + '</span><span>' + esc(r.n) + '</span></div>';
     }).join('') + '</div>';
   }
   async function totals(matches){
