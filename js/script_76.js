@@ -5,7 +5,7 @@
   var ROLES = [
     ['mod', 'Discord moderator', 'Keep the server friendly, answer questions, handle spam and rule-breakers. Bans only after asking me.'],
     ['writer', 'Content writer', 'Blog guides, chess lessons and announcements. I approve everything before it goes out.'],
-    ['editor', 'Video editor', 'Edit short chess reels and Shorts, sized right for each platform.'],
+    ['editor', 'Video editor', 'Edit short chess reels and Shorts, trailers and promos for new features and variants, and meme and trend edits, sized right for each platform. Add captions and subtitles, and pick music and sound that is safe to use.'],
     ['growth', 'Growth manager', 'Reach out to chess creators, coaches and clubs about trying Pawniac or collaborating, track where new sign-ups come from, compare Pawniac with new and established chess sites to see which features they have and we don\'t, and suggest growth ideas.'],
     ['smm', 'Social media manager', 'Post the reels, comment on chess reels and posts, and reply to viewers.']
   ];
@@ -185,11 +185,56 @@
   window.showScreen = function(n){ prevShow(n); scr.style.display = (n === 'apply') ? 'block' : 'none'; };
   var RT = /^#\/apply\/?$/i;
   window.addEventListener('hashchange', function(){ if(RT.test(PW.hash()) && scr.style.display !== 'block') window.renderApply(); });
+  // One-time popup for signed-in players: the volunteer roles are open.
+  // OK or Apply = never show again. Remind me later (or closing it) = show again the next time the site is opened after 2 hours.
+  var POPKEY = 'pawniac-roles-popup-v1:', POPWAIT = 2 * 60 * 60 * 1000, popShown = false;
+  function popState(){ try{ return JSON.parse(localStorage.getItem(POPKEY + ME.username) || 'null'); }catch(e){ return null; } }
+  function popSave(st, t){ try{ localStorage.setItem(POPKEY + ME.username, JSON.stringify({s:st, t:t || Date.now()})); }catch(e){} }
+  function popDue(){
+    var st = popState();
+    if(!st) return true;
+    if(st.s === 'later') return Date.now() - (st.t || 0) >= POPWAIT;
+    return false;
+  }
+  function showRolesPopup(){
+    if(popShown || !loggedIn() || !popDue()) return;
+    if(RT.test(PW.hash())) return;                    // already on the apply page
+    var gs = $('screen-game'); if(gs && gs.style.display === 'block') return;   // never interrupt a game
+    popShown = true;
+    var st = document.createElement('style');
+    st.textContent = '#rolesPop{position:fixed;inset:0;z-index:5000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}' +
+      '#rolesPop .rp-box{background:#fffdf8;color:#2a2823;border-radius:18px;max-width:430px;width:100%;padding:24px 24px 20px;box-shadow:0 18px 60px rgba(0,0,0,.35)}' +
+      '[data-theme=dark] #rolesPop .rp-box{background:#23211d;color:#f1ede4}' +
+      '#rolesPop h3{margin:0 0 8px;font-size:21px;letter-spacing:-.01em}#rolesPop p{margin:0 0 10px;line-height:1.55;font-size:15px;color:inherit;opacity:.85}' +
+      '#rolesPop ul{margin:0 0 14px;padding-left:20px;line-height:1.6;font-size:15px}' +
+      '#rolesPop .rp-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}#rolesPop .rp-btns button{font:inherit;font-size:15px;padding:10px 18px;border-radius:10px;cursor:pointer;border:1.5px solid #cfc7b5;background:transparent;color:inherit}' +
+      '#rolesPop .rp-btns .rp-go{background:#1f6f5c;border-color:#1f6f5c;color:#fff;font-weight:600}';
+    var box = document.createElement('div'); box.id = 'rolesPop';
+    box.innerHTML = '<div class="rp-box" role="dialog" aria-modal="true" aria-labelledby="rpT"><h3 id="rpT">Volunteer roles are open</h3>' +
+      '<p>Pawniac is opening a few unpaid, voluntary roles. You can apply now:</p><ul>' +
+      ROLES.map(function(r){ return '<li>' + esc(r[1]) + '</li>'; }).join('') + '</ul>' +
+      '<p>You get a badge on your profile, a Discord role and your name on the credits page after the trial.</p>' +
+      '<div class="rp-btns"><button class="rp-go" id="rpGo">Apply now</button><button id="rpOk">OK</button><button id="rpLater">Remind me later</button></div></div>';
+    document.head.appendChild(st);
+    function close(){ try{ box.remove(); st.remove(); document.removeEventListener('keydown', onKey); }catch(e){} }
+    function later(){ popSave('later'); close(); }
+    function onKey(e){ if(e.key === 'Escape') later(); }
+    document.addEventListener('keydown', onKey);
+    box.addEventListener('click', function(e){ if(e.target === box) later(); });
+    document.body.appendChild(box);
+    $('rpGo').onclick = function(){ popSave('done'); close(); window.renderApply(); };
+    $('rpOk').onclick = function(){ popSave('done'); close(); };
+    $('rpLater').onclick = later;
+    $('rpGo').focus();
+  }
+  window.pawniacShowRolesPopup = showRolesPopup;
+
   var boot = true, prevAfter = window.afterAuth;
   if(typeof prevAfter === 'function') window.afterAuth = async function(){
     var h = boot ? PW.hash() : ''; boot = false;
     var r = await prevAfter.apply(this, arguments);
     try{ var gs = $('screen-game'); if(RT.test(h) && !(gs && gs.style.display === 'block')) window.renderApply(); }catch(e){ console.error(e); }
+    try{ setTimeout(showRolesPopup, 2500); }catch(e){}
     return r;
   };
 })();
