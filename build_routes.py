@@ -131,10 +131,10 @@ ROUTES = [
          text=["Pick a top match that is being played right now, or one coming up, and predict the result, the opening, how many moves it lasts and how it ends.",
                "Points are scored automatically when the game finishes, and your predictions count toward the prediction leaderboard, so you can see who reads the top games best."]),
     dict(path="improve", nav="Improve", sitemap=True, title="Pawniac | Improve at Chess with Free Feedback and a Plan",
-         desc="New to chess? Take a short check-up to see what you do well and where you struggle, get free reviews from real chess players, and follow an automatic plan to improve.", h="Improve at chess",
+         desc="Rated under 2000? Take a short check-up to see what you do well and where you struggle, get free reviews from real players, and follow an automatic plan.", h="Improve at chess",
          text=["Improve starts with a short check-up. It looks at how you play and at your own games to show what you do well and where you struggle, in plain words.",
                "Real chess players from the community review your games for free and write you feedback. You also get an automatic plan for what to work on, and daily training to follow it.",
-               "It is built for beginners, but anyone who wants to know what to practise next can use it."]),
+               "It is built for players rated under 2000, from beginners up, but anyone who wants to know what to practise next can use it."]),
 ]
 
 HOME_H = "Free chess variants and game analysis"
