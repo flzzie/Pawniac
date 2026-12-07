@@ -7,10 +7,12 @@ const end = Date.now() + (parseInt(RUN_MINUTES, 10) || 330) * 60000;
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext();
-  await ctx.addInitScript(a => {
+  const ch = { on: process.env.BOT_CHALLENGE === '1' ? '1' : '0', v: process.env.BOT_VARIANT || 'standard', tc: process.env.BOT_TC || '5+3' };
+  await ctx.addInitScript(([a, ch]) => {
     try { localStorage.setItem('pawniac-testbot-auto', '1'); localStorage.setItem('pawniac-testbot-allow', a);
-      localStorage.setItem('pawniac-testbot-limit', '999'); localStorage.setItem('pawniac-testbot-run', '1'); } catch (e) {}
-  }, BOT_ALLOW);
+      localStorage.setItem('pawniac-testbot-limit', '999'); localStorage.setItem('pawniac-testbot-run', '1');
+      localStorage.setItem('pawniac-testbot-ch', ch.on); localStorage.setItem('pawniac-testbot-chv', ch.v); localStorage.setItem('pawniac-testbot-cht', ch.tc); } catch (e) {}
+  }, [BOT_ALLOW, ch]);
   const p = await ctx.newPage();
   p.on('pageerror', e => console.log('page error:', e.message));
   await p.goto('https://pawniac.fun/?testbot=1', { waitUntil: 'load' });

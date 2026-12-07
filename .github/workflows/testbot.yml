@@ -25,3 +25,6 @@ jobs:
           BOT_EMAIL: ${{ secrets.BOT_EMAIL }}
           BOT_PASSWORD: ${{ secrets.BOT_PASSWORD }}
           BOT_ALLOW: ${{ secrets.BOT_ALLOW }}
+          BOT_CHALLENGE: ${{ vars.BOT_CHALLENGE }}   # 1 = also send challenges to the BOT_ALLOW usernames
+          BOT_VARIANT: ${{ vars.BOT_VARIANT }}       # standard, hb or double
+          BOT_TC: ${{ vars.BOT_TC }}                 # for example 5+3
