@@ -164,6 +164,18 @@
       var all = {};
       try{ all = (await db.ref('hb/apply').once('value')).val() || {}; }catch(e){}
       var ks = Object.keys(all).sort(function(a, b){ return (all[b].ts || 0) - (all[a].ts || 0); });
+      var refs = {}; try{ refs = (await db.ref('hb/referredBy').once('value')).val() || {}; }catch(e){}
+      var byRef = {}; Object.keys(refs).forEach(function(u){ var b = refs[u] && refs[u].by; if(b){ (byRef[b] = byRef[b] || []).push({u:u, ts:refs[u].ts || 0}); } });
+      var rk = Object.keys(byRef).sort(function(a, b){ return byRef[b].length - byRef[a].length; });
+      h += '<div class="ap-wrap ap-step ap-list"><h3><i>' + Object.keys(refs).length + '</i>Referrals</h3>' +
+        '<div class="ap-qa"><small>Make a link for someone. Only new accounts that sign up through it are counted.</small>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;background:none;padding:0"><input id="rfName" maxlength="20" placeholder="their Pawniac username" style="flex:1;min-width:160px"><button type="button" class="btn" id="rfMake">Make link</button></div>' +
+        '<div id="rfOut" style="margin-top:6px"></div></div>' +
+        (rk.length ? rk.map(function(b){
+          var l = byRef[b].sort(function(x, y){ return y.ts - x.ts; });
+          return '<details class="ap-card"><summary><b>' + esc(b) + '</b><span class="ap-pill">' + l.length + ' sign-up' + (l.length === 1 ? '' : 's') + '</span></summary><div class="ap-body">' +
+            l.map(function(x){ return '<div class="ap-qa"><div><b class="user-link" data-user="' + esc(x.u) + '">' + esc(x.u) + '</b> <small>' + esc(x.ts ? new Date(x.ts).toLocaleDateString(undefined, {day:'numeric', month:'short', year:'numeric'}) : '') + '</small></div></div>'; }).join('') + '</div></details>';
+        }).join('') : '<p class="ap-pick">No referred sign-ups yet.</p>') + '</div>';
       var cnt = {}; ks.forEach(function(k){ var r0 = all[k].role || '?'; cnt[r0] = (cnt[r0] || 0) + 1; });
       h += '<div class="ap-wrap ap-step ap-list"><h3 style="margin-bottom:12px"><i>' + ks.length + '</i>Applications</h3>' +
         '<div class="ap-fl"><button type="button" data-f="" class="on">All (' + ks.length + ')</button>' + ROLES.map(function(r){ return cnt[r[0]] ? '<button type="button" data-f="' + r[0] + '">' + esc(r[1]) + ' (' + cnt[r[0]] + ')</button>' : ''; }).join('') + '</div>' +
@@ -177,6 +189,14 @@
       }).join('') : '<p class="ap-pick">No applications yet.</p>') + '</div>';
     }
     root.innerHTML = h;
+    var rm = $('rfMake');
+    if(rm) rm.onclick = function(){
+      var n = String($('rfName').value || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, ''), o = $('rfOut');
+      if(n.length < 3){ o.textContent = 'Type their username (3 to 20 letters, numbers or underscores).'; return; }
+      var link = 'https://pawniac.fun/?ref=' + n;
+      o.innerHTML = '<b>' + esc(link) + '</b> <button type="button" class="ap-fl-copy" style="margin-left:8px">Copy</button>';
+      o.querySelector('button').onclick = function(){ try{ navigator.clipboard.writeText(link); this.textContent = 'Copied'; }catch(e){ this.textContent = 'Select and copy it'; } };
+    };
     root.querySelectorAll('.ap-fl button').forEach(function(b){
       b.onclick = function(){ root.querySelectorAll('.ap-fl button').forEach(function(x){ x.classList.toggle('on', x === b); }); root.querySelectorAll('.ap-card').forEach(function(c){ c.hidden = !!b.dataset.f && c.dataset.role !== b.dataset.f; }); };
     });
