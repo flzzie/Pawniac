@@ -34,7 +34,8 @@ const end = Date.now() + (parseInt(RUN_MINUTES, 10) || 330) * 60000;
     }, [BOT_ALLOW, ch]);
 
     const p = await ctx.newPage();
-    p.on('pageerror', e => console.log('[PAGE ERROR]', e.message));
+    p.on('dialog', d => d.accept().catch(() => {}));
+  p.on('pageerror', e => console.log('[PAGE ERROR]', e.message));
     p.on('console', msg => {
       if (msg.type() === 'error') console.log('[BROWSER ERROR]', msg.text());
     });

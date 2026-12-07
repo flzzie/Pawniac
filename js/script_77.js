@@ -7,7 +7,7 @@
       ELO = 'pawniac-testbot-elo', CH = 'pawniac-testbot-ch', CHV = 'pawniac-testbot-chv', CHT = 'pawniac-testbot-cht';
   try{ if(/[?&]testbot=1(&|$)/.test(location.search)) localStorage.setItem(AUTO, '1'); }catch(e){}
   try{ if(localStorage.getItem(AUTO) !== '1') return; }catch(e){ return; }
-  var on = false, busy = false, wasInGame = false, games = 0, timer = null, lock = null, outTo = null, outAt = 0, outRef = null, chIdx = 0, tried = [];
+  var on = false, busy = false, wasInGame = false, games = 0, timer = null, lock = null, outTo = null, outAt = 0, outRef = null, chIdx = 0, tried = [], idleKey = '', idleAt = Date.now();
   function $(id){ return document.getElementById(id); }
   function get(k, d){ try{ return localStorage.getItem(k) || d; }catch(e){ return d; } }
   function put(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
@@ -256,6 +256,15 @@
       if(inGame){
         wasInGame = true;
         var r = myRole(g);
+        // stuck game: the opponent left and nothing has moved. Claim the win when the site offers it, else abort, else resign after 6 minutes.
+        var sk = currentGameId + '|' + g.fen + '|' + (g.moveLog || []).length + '|' + (g.movesLeft || '') + '|' + (g.turn || '');
+        if(sk !== idleKey){ idleKey = sk; idleAt = Date.now(); }
+        var cw = $('abWin'); if(cw){ status('Opponent left: claiming the win.'); cw.click(); return; }
+        if(Date.now() - idleAt > 360000){
+          var ab = $('btnAbort'), rs = $('btnResign');
+          if(ab){ status('Opponent is gone: aborting the game.'); ab.click(); idleAt = Date.now(); return; }
+          if(rs && typeof resignGame === 'function'){ status('Opponent is gone: resigning to free the bot.'); idleAt = Date.now(); resignGame(r.side); return; }
+        }
         busy = true; try{ await playTurn(g, r); } finally { busy = false; }
         return;
       }
