@@ -42,7 +42,38 @@ const end = Date.now() + (parseInt(RUN_MINUTES, 10) || 330) * 60000;
 
     console.log('Opening Pawniac...');
     await p.goto('https://pawniac.fun/?testbot=1', { waitUntil: 'load', timeout: 60000 });
-    await p.waitForSelector('#authEmail', { timeout: 30000 });
+
+    // Wait for the app's auth code to load, not for a UI that Firebase must create.
+    try {
+      await p.waitForFunction(
+        () => typeof doLogin === 'function' && typeof renderAuthScreen === 'function',
+        { timeout: 30000 }
+      );
+    } catch (e) {
+      const diagnostic = await p.evaluate(() => ({
+        url: location.href,
+        readyState: document.readyState,
+        title: document.title,
+        firebaseLoaded: typeof firebase !== 'undefined',
+        authLoaded: typeof auth !== 'undefined',
+        doLogin: typeof doLogin,
+        renderAuthScreen: typeof renderAuthScreen,
+        authScreenDisplay: document.querySelector('#screen-auth')?.style.display,
+        scripts: Array.from(document.scripts).map(s => s.src).filter(Boolean).slice(-15),
+        bodyText: (document.body?.innerText || '').replace(/\\s+/g, ' ').slice(0, 700)
+      })).catch(err => ({ diagnosticError: err.message }));
+      throw new Error('Pawniac auth scripts did not become available. Browser state: ' + JSON.stringify(diagnostic));
+    }
+
+    // An existing session may already be signing in. Give it a moment before showing login.
+    await p.waitForTimeout(3000);
+    const signedIn = await p.evaluate(() => typeof ME !== 'undefined' && !!ME && !!ME.username);
+    if (!signedIn) {
+      // The production UI normally does this from onAuthStateChanged. Rendering it here
+      // makes the headless runner resilient if that callback has not rendered it yet.
+      await p.evaluate(() => renderAuthScreen());
+    }
+    await p.waitForSelector('#authEmail', { state: 'visible', timeout: 15000 });
 
     console.log('Submitting test-account login...');
     await p.fill('#authEmail', BOT_EMAIL);
