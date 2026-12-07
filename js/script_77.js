@@ -78,6 +78,20 @@
     click(uci.slice(0, 2)); click(uci.slice(2, 4));
     setTimeout(function(){ var p = document.querySelector('#screen-game [data-promo="' + (uci[4] || 'q') + '"]'); if(p) p.click(); }, 200);
   }
+  // ---- losing streaks: after 4 losses in a row to the same player, ignore that player for one hour ----
+  var streak = {}, banned = {}, recorded = {};
+  function isBanned(u){ var k = String(u).toLowerCase(); if(banned[k] && Date.now() < banned[k]) return true; delete banned[k]; return false; }
+  function recordResult(g){
+    var gid = (typeof currentGameId !== 'undefined') ? currentGameId : '';
+    if(!gid || recorded[gid] || g.mode === 'team' || !g.seats) return;
+    var r = myRole(g); if(!r || (g.winner !== 'w' && g.winner !== 'b' && g.winner !== 'draw')) return;
+    recorded[gid] = 1;
+    var opp = String(g.seats[r.side === 'w' ? 'black' : 'white'] || '').toLowerCase(); if(!opp) return;
+    if(g.winner === 'draw' || g.winner === r.side){ streak[opp] = 0; return; }
+    streak[opp] = (streak[opp] || 0) + 1;
+    if(streak[opp] >= 4){ banned[opp] = Date.now() + 3600000; streak[opp] = 0; status('Lost 4 in a row to ' + opp + ': ignoring them for 1 hour.'); }
+  }
+
   var VAL = {p:1, n:3, b:3, r:5, q:9, k:100};
   // Double Move has no check, so Stockfish does not fit. Take the king if possible, else the best capture, else any move.
   function doubleMove(g){
@@ -179,7 +193,7 @@
   // ---- challenges ----
   async function acceptable(from){
     try{
-      return true;
+      return !isBanned(from);
     }catch(e){ return true; }
   }
   async function sendOne(){
@@ -191,12 +205,12 @@
       if(tried.length >= 20) return;
       var on_ = (await db.ref('hb/live/online').once('value')).val() || {}, pl_ = (await db.ref('hb/live/playing').once('value')).val() || {};
       var pool = Object.keys(on_).filter(function(u){
-        return u.toLowerCase() !== String(ME.username).toLowerCase() && !pl_[u] && !tried.some(function(t){ return t.u === u; });
+        return u.toLowerCase() !== String(ME.username).toLowerCase() && !isBanned(u) && !pl_[u] && !tried.some(function(t){ return t.u === u; });
       });
       if(!pool.length) return;
       to = pool[Math.floor(Math.random() * pool.length)]; tried.push({u:to, at:now});
     }
-    if(to.toLowerCase() === String(ME.username).toLowerCase()) return;
+    if(to.toLowerCase() === String(ME.username).toLowerCase() || isBanned(to)) return;
     var data = {from:ME.username, to:to, variant:get(CHV, 'standard'), tc:get(CHT, '5+3'), color:'random', ts:firebase.database.ServerValue.TIMESTAMP, status:'pending'};
     var ref = db.ref('hb/challenges/' + to + '/' + ME.username);
     outTo = to; outAt = Date.now(); outRef = ref;
@@ -224,6 +238,12 @@
         busy = true; try{ await playTurn(g, r); } finally { busy = false; }
         return;
       }
+      if(g && g.status === 'finished' && sc && sc.style.display === 'block' && myRole(g)){
+        recordResult(g);
+        var ra = $('btnAcceptRematch'), rd = $('btnDeclineRematch');
+        var oppN = String(g.seats[myRole(g).side === 'w' ? 'black' : 'white'] || '');
+        if(ra && rd){ if(oppN && isBanned(oppN)){ rd.click(); status('Declined a rematch from ' + oppN + ' (ignored for now).'); } else { ra.click(); status('Accepting a rematch from ' + oppN); } return; }
+      }
       if(wasInGame){
         wasInGame = false; games++;
         if(games >= (parseInt(get(LIM, '10'), 10) || 1)){ stop('Test finished after ' + games + ' game(s). The bot has stopped.'); return; }
@@ -231,6 +251,7 @@
       var a = allowed(), btns = document.querySelectorAll('[data-iacc]:not([disabled])');
       for(var i = 0; i < btns.length; i++){
         var f = String(btns[i].dataset.iacc);
+        if(isBanned(f)){ var dc = document.querySelector('[data-idec="' + f + '"]'); if(dc) dc.click(); continue; }
         if((!a.length || a.indexOf(f.toLowerCase()) > -1) && await acceptable(f)){ status('Accepting a challenge from ' + f); btns[i].click(); return; }
       }
       if(outTo && Date.now() - outAt > 90000){ try{ outRef.off('value'); await outRef.remove(); }catch(e){} outTo = null; }
