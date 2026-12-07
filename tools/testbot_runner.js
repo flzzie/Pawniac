@@ -1,7 +1,8 @@
 // TEMPORARY: runs the test bot (js/script_77.js) in a headless browser on GitHub Actions. Delete with the workflow after the test.
 const { chromium } = require('playwright');
-const { BOT_EMAIL, BOT_PASSWORD, BOT_ALLOW, RUN_MINUTES } = process.env;
-if (!BOT_EMAIL || !BOT_PASSWORD || !BOT_ALLOW) { console.error('Missing secrets BOT_EMAIL, BOT_PASSWORD or BOT_ALLOW'); process.exit(1); }
+const { BOT_EMAIL, BOT_PASSWORD, RUN_MINUTES } = process.env;
+const BOT_ALLOW = process.env.BOT_ALLOW || ''; // optional: empty = accepts a challenge from anyone
+if (!BOT_EMAIL || !BOT_PASSWORD ) { console.error('Missing secrets BOT_EMAIL or BOT_PASSWORD'); process.exit(1); }
 const end = Date.now() + (parseInt(RUN_MINUTES, 10) || 330) * 60000;
 (async () => {
   const b = await chromium.launch();

@@ -1,5 +1,5 @@
 # TEMPORARY test bot, runs the website's test bot in a browser on GitHub. Delete this file, tools/testbot_runner.js and js/script_77.js after the test.
-# Needs repo secrets BOT_EMAIL, BOT_PASSWORD and BOT_ALLOW (comma separated usernames that may challenge it).
+# Needs repo secrets BOT_EMAIL, BOT_PASSWORD (BOT_ALLOW is optional: usernames that may challenge it, empty means anyone).
 name: Test bot
 on:
   workflow_dispatch:

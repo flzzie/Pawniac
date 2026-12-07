@@ -17,7 +17,7 @@
   box.id = 'tbPanel';
   box.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:6000;width:270px;background:#fffdf8;color:#2a2823;border:1.5px solid #cfc7b5;border-radius:12px;padding:12px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25)';
   box.innerHTML = '<b>Test bot (temporary)</b>' +
-    '<div style="margin:8px 0 4px">Usernames that may challenge it (comma separated):</div>' +
+    '<div style="margin:8px 0 4px">Only these usernames (comma separated, leave empty = anyone who challenges it):</div>' +
     '<input id="tbAllow" style="width:100%;box-sizing:border-box;padding:6px" placeholder="for example MyMainAccount">' +
     '<div style="margin:8px 0 4px">Games to play, then stop: <input id="tbLimit" type="number" min="1" max="20" style="width:52px;padding:4px"></div>' +
     '<button id="tbGo" style="padding:7px 14px;cursor:pointer">Start</button> <span id="tbStatus" style="display:block;margin-top:8px;opacity:.85">Stopped.</span>';
@@ -33,12 +33,11 @@
   }
   async function start(){
     var a = allowed();
-    if(!a.length){ status('Type at least one username first.'); return; }
     put(KEY, $('tbAllow').value); put(LIM, $('tbLimit').value); put('pawniac-testbot-run', '1');
     on = true; games = 0; wasInGame = false;
     $('tbGo').textContent = 'Stop';
     try{ if(navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); }catch(e){}
-    status('Waiting for a challenge from: ' + a.join(', '));
+    status('Waiting for a challenge' + (a.length ? ' from: ' + a.join(', ') : ' from anyone'));
     timer = setInterval(tick, 800);
   }
   function stop(msg){
@@ -92,9 +91,9 @@
       }
       var a = allowed(), btns = document.querySelectorAll('[data-iacc]:not([disabled])');
       for(var i = 0; i < btns.length; i++){
-        if(a.indexOf(String(btns[i].dataset.iacc).toLowerCase()) > -1){ status('Accepting a challenge from ' + btns[i].dataset.iacc); btns[i].click(); return; }
+        if(!a.length || a.indexOf(String(btns[i].dataset.iacc).toLowerCase()) > -1){ status('Accepting a challenge from ' + btns[i].dataset.iacc); btns[i].click(); return; }
       }
-      status('Waiting for a challenge from: ' + a.join(', '));
+      status('Waiting for a challenge' + (a.length ? ' from: ' + a.join(', ') : ' from anyone'));
     }catch(e){ busy = false; console.error(e); status('Error: ' + e.message); }
   }
 })();
