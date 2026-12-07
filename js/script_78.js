@@ -1,4 +1,4 @@
-// Referral links: pawniac.fun/?ref=name. The link is remembered in this browser for 30 days. When a brand new account
+// Referral links: pawniac.fun/?ref=name. The link is remembered in this browser until the person signs up (the first link they used wins). When a brand new account
 // (created in the last 2 days) signs in, it is recorded once under hb/referredBy/<username>. Only admins can read the list.
 (function(){
   var K = 'pawniac-ref', DAY = 864e5;
@@ -9,7 +9,7 @@
       var by = decodeURIComponent(m[1]).trim().toLowerCase();
       if(ok(by)){
         var cur = null; try{ cur = JSON.parse(localStorage.getItem(K) || 'null'); }catch(e){}
-        if(!cur || !ok(cur.by) || Date.now() - cur.ts > 30 * DAY) localStorage.setItem(K, JSON.stringify({by:by, ts:Date.now()}));
+        if(!cur || !ok(cur.by)) localStorage.setItem(K, JSON.stringify({by:by, ts:Date.now()}));
       }
     }
   }catch(e){}
