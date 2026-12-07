@@ -14,6 +14,21 @@
     }
   }catch(e){}
 
+  // Unique clicks: one count per browser per link, stored under hb/refClicks/<ref>/<visitor id>.
+  function countClick(by){
+    try{
+      var ck = 'pawniac-refclick-' + by;
+      if(localStorage.getItem(ck)) return;
+      var vid = localStorage.getItem('pawniac-vid');
+      if(!vid || !/^[a-z0-9]{10,24}$/.test(vid)){ vid = ''; for(var i = 0; i < 16; i++) vid += 'abcdefghijklmnopqrstuvwxyz0123456789'.charAt(Math.floor(Math.random() * 36)); localStorage.setItem('pawniac-vid', vid); }
+      db.ref('hb/refClicks/' + by + '/' + vid).set(firebase.database.ServerValue.TIMESTAMP).then(function(){ localStorage.setItem(ck, '1'); }).catch(function(){});
+    }catch(e){}
+  }
+  try{
+    var m2 = /[?&]ref=([^&#]*)/.exec(location.search);
+    if(m2){ var b2 = decodeURIComponent(m2[1]).trim().toLowerCase(); if(ok(b2)) countClick(b2); }
+  }catch(e){}
+
   async function record(){
     var raw = null, c = null;
     try{ raw = localStorage.getItem(K); c = raw ? JSON.parse(raw) : null; }catch(e){ return; }
