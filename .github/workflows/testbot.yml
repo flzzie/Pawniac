@@ -1,0 +1,27 @@
+# TEMPORARY test bot, runs the website's test bot in a browser on GitHub. Delete this file, tools/testbot_runner.js and js/script_77.js after the test.
+# Needs repo secrets BOT_EMAIL, BOT_PASSWORD and BOT_ALLOW (comma separated usernames that may challenge it).
+name: Test bot
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/30 * * * *"   # a new run only starts when none is running, so it carries on after each 5.5 hour run
+permissions:
+  contents: read
+concurrency:
+  group: testbot
+  cancel-in-progress: false
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    if: ${{ github.repository == 'flzzie/Pawniac' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i playwright@1.49.1 && npx playwright install --with-deps chromium
+      - run: node tools/testbot_runner.js
+        env:
+          BOT_EMAIL: ${{ secrets.BOT_EMAIL }}
+          BOT_PASSWORD: ${{ secrets.BOT_PASSWORD }}
+          BOT_ALLOW: ${{ secrets.BOT_ALLOW }}
