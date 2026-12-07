@@ -1,7 +1,7 @@
 // TEMPORARY test bot, for testing the cheat detection. Delete this file and its <script> tag in index.html after the test.
 // Open the site once with  ?testbot=1  while logged in as the test account. After that the panel comes back by itself in that browser.
 // It accepts challenges (from the listed usernames, or from anyone if the list is empty), and can also send challenges to the listed
-// usernames. It plays standard, Hand & Brain, Double Move (with the site's own Double Move search) and Piece Auction. Standard-style play is Stockfish limited to about 1600. It never joins the random queue.
+// usernames. It also joins anyone searching in the lobby (Find opponent), whatever the variant and time control. It plays standard, Hand & Brain, Double Move (with the site's own Double Move search) and Piece Auction. Standard-style play is Stockfish limited to about 1600. It never joins the random queue.
 (function(){
   var KEY = 'pawniac-testbot-allow', LIM = 'pawniac-testbot-limit', AUTO = 'pawniac-testbot-auto', RUN = 'pawniac-testbot-run',
       ELO = 'pawniac-testbot-elo', CH = 'pawniac-testbot-ch', CHV = 'pawniac-testbot-chv', CHT = 'pawniac-testbot-cht';
@@ -225,6 +225,28 @@
     });
   }
 
+  // ---- lobby: join anyone who is searching in "Find opponent", in any variant and time control ----
+  var lobbyAt = 0, lobbyTried = {};
+  async function lobbyScan(){
+    if(Date.now() - lobbyAt < 6000) return false;
+    var q = (await db.ref('hb/queue/random').once('value')).val() || {}, now = Date.now(), pick = null;
+    Object.keys(q).forEach(function(u){
+      var e = q[u]; if(pick || !e || e.gameId || !e.tc) return;
+      if(u.toLowerCase() === String(ME.username).toLowerCase() || isBanned(u)) return;
+      if(now - (e.joinedAt || 0) > 45000 || (lobbyTried[u] && now - lobbyTried[u] < 60000)) return;
+      pick = {u:u, tc:e.tc, v:e.variant || 'hb'};
+    });
+    if(!pick) return false;
+    if(!$('btnQuick')){ if(typeof renderLobby === 'function') renderLobby(); return true; }
+    lobbyAt = now; lobbyTried[pick.u] = now;
+    var vb = document.querySelector('#screen-lobby [data-variant="' + pick.v + '"]'); if(vb) vb.click();
+    selectedTC = pick.tc;
+    var qb = $('btnQuick'); if(!qb || qb.disabled) return false;
+    status('Lobby: joining ' + pick.u + ' (' + pick.v + ' ' + pick.tc + ')');
+    qb.click();
+    return true;
+  }
+
   async function tick(){
     if(!on || busy) return;
     try{
@@ -254,6 +276,9 @@
         if((!a.length || a.indexOf(f.toLowerCase()) > -1) && await acceptable(f)){ status('Accepting a challenge from ' + f); btns[i].click(); return; }
       }
       if(outTo && Date.now() - outAt > 90000){ try{ outRef.off('value'); await outRef.remove(); }catch(e){} outTo = null; }
+      var cq = $('btnCancelQuick');   // we ended up waiting in the queue instead of joining: leave it again
+      if(cq && Date.now() - lobbyAt > 8000){ cq.click(); return; }
+      if(!outTo && !cq && typeof inGameNow === 'function' && !inGameNow() && await lobbyScan()) return;
       if($('tbCh').checked && !outTo && typeof inGameNow === 'function' && !inGameNow() && Date.now() - outAt > 15000){ await sendOne(); return; }
       if(!outTo) status('Waiting' + (a.length ? ' (' + a.join(', ') + ')' : ' for a challenge from anyone'));
     }catch(e){ busy = false; console.error(e); status('Error: ' + e.message); }
