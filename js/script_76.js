@@ -118,6 +118,7 @@
     '#screen-apply .ap-qa{display:grid;gap:4px}#screen-apply .ap-qa small{color:var(--muted);font-size:12.5px;line-height:1.4}#screen-apply .ap-qa div{background:var(--soft);border-radius:10px;padding:9px 12px;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}' +
     '#screen-apply .ap-act{display:flex;justify-content:flex-end}#screen-apply .ap-del{border:1.5px solid #b3392f;color:#b3392f;background:transparent;border-radius:10px;padding:6px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}#screen-apply .ap-del:hover{background:#b3392f;color:#fff}' +
     '#screen-apply .bad-in{border-color:#b3392f !important;box-shadow:0 0 0 3px rgba(179,57,47,.15) !important}#screen-apply .ap-msg ul{margin:4px 0 0;padding-left:20px}' +
+    '#screen-apply .ap-later[hidden]{display:none !important}' +
     '@media(max-width:600px){#screen-apply .ap-info{grid-template-columns:1fr}#screen-apply .ap-roles,#screen-apply .ap-grid{grid-template-columns:1fr}#screen-apply .ap-step{padding:16px}#screen-apply .ap-hero h2{font-size:25px}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -149,16 +150,16 @@
     h += '<div class="ap-step"><h3><i>1</i>Choose a role</h3><div class="ap-roles">' + ROLES.map(function(r){
       return '<button type="button" class="ap-role' + (role === r[0] ? ' on' : '') + '" data-r="' + r[0] + '">' + ICON[r[0]] + '<span><b>' + esc(r[1]) + '</b><small>' + esc(r[2]) + '</small></span></button>';
     }).join('') + '</div></div>';
-    h += '<div class="ap-step"><h3><i>2</i>About you</h3><div class="ap-grid">' +
+    h += '<div class="ap-later ap-step"' + (role ? '' : ' hidden') + '><h3><i>2</i>About you</h3><div class="ap-grid">' +
       '<div><label>Discord username</label><input id="apDisc" maxlength="40" value="' + esc(v.discord) + '" placeholder="for example name or name#1234"></div>' +
       '<div><label>Your time zone</label><input id="apTz" maxlength="40" value="' + esc(v.tz) + '" placeholder="for example IST, UTC+5:30"></div>' +
       '<div id="apPlatBox"' + (role === 'smm' ? '' : ' hidden') + '><label>Platform you would manage</label><select id="apPlat">' + PLATS.map(function(p){ return '<option' + (v.platform === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' +
       '<div class="ap-wide"><label>How many hours a week can you give to this role? Please be honest. If you say more than you can give, I will remove you from the role.</label><select id="apHrs">' + HOURS.map(function(p){ return '<option' + (v.hours === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' +
       '</div></div>';
-    h += '<div class="ap-step"><h3><i>3</i>Questions for the role</h3><p class="ap-pick" id="apNone"' + (role ? ' hidden' : '') + '>Choose a role above to see its questions.</p><div class="ap-form">' +
+    h += '<div class="ap-later ap-step"' + (role ? '' : ' hidden') + '><h3><i>3</i>Questions for the role</h3><p class="ap-pick" id="apNone"' + (role ? ' hidden' : '') + '>Choose a role above to see its questions.</p><div class="ap-form">' +
       ROLES.map(function(r){ return '<div class="ap-sec ap-form" data-sec="' + r[0] + '"' + (role === r[0] ? '' : ' hidden') + '>' + QS[r[0]].map(function(q){ return qHtml(r[0], q, v); }).join('') + '</div>'; }).join('') +
       '<div><label>Why do you want this role?</label><textarea id="apWhy" maxlength="600">' + esc(v.why) + '</textarea></div></div></div>';
-    h += '<div class="ap-step ap-send"><button class="btn" id="apSend">' + (mine ? 'Update my application' : 'Send application') + '</button><div class="ap-msg" id="apMsg"></div></div></div>';
+    h += '<div class="ap-later ap-step ap-send"' + (role ? '' : ' hidden') + '><button class="btn" id="apSend">' + (mine ? 'Update my application' : 'Send application') + '</button><div class="ap-msg" id="apMsg"></div></div></div>';
     if(isStaff()){
       var all = {};
       try{ all = (await db.ref('hb/apply').once('value')).val() || {}; }catch(e){}
@@ -186,7 +187,7 @@
       };
     });
     root.querySelectorAll('.ap-role').forEach(function(b){
-      b.onclick = function(){ role = b.dataset.r; root.querySelectorAll('.ap-role').forEach(function(x){ x.classList.toggle('on', x === b); }); $('apPlatBox').hidden = role !== 'smm'; $('apNone').hidden = true; root.querySelectorAll('.ap-sec').forEach(function(x){ x.hidden = x.dataset.sec !== role; }); };
+      b.onclick = function(){ role = b.dataset.r; root.querySelectorAll('.ap-role').forEach(function(x){ x.classList.toggle('on', x === b); }); $('apPlatBox').hidden = role !== 'smm'; $('apNone').hidden = true; root.querySelectorAll('.ap-later').forEach(function(x){ x.hidden = false; }); root.querySelectorAll('.ap-sec').forEach(function(x){ x.hidden = x.dataset.sec !== role; }); };
     });
     $('apSend').onclick = async function(){
       var m = $('apMsg'); m.className = 'ap-msg';
