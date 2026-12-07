@@ -1,7 +1,7 @@
 // TEMPORARY test bot, for testing the cheat detection. Delete this file and its <script> tag in index.html after the test.
 // Open the site once with  ?testbot=1  while logged in as the test account. After that the panel comes back by itself in that browser.
 // It accepts challenges (from the listed usernames, or from anyone if the list is empty), and can also send challenges to the listed
-// usernames. It plays standard, Hand & Brain, Double Move and Piece Auction. Standard-style play is Stockfish limited to about 1600. It never joins the random queue.
+// usernames. It plays standard, Hand & Brain, Double Move (with the site's own Double Move search) and Piece Auction. Standard-style play is Stockfish limited to about 1600. It never joins the random queue.
 (function(){
   var KEY = 'pawniac-testbot-allow', LIM = 'pawniac-testbot-limit', AUTO = 'pawniac-testbot-auto', RUN = 'pawniac-testbot-run',
       ELO = 'pawniac-testbot-elo', CH = 'pawniac-testbot-ch', CHV = 'pawniac-testbot-chv', CHT = 'pawniac-testbot-cht';
@@ -94,23 +94,22 @@
 
   var VAL = {p:1, n:3, b:3, r:5, q:9, k:100};
   // Double Move has no check, so Stockfish does not fit. Take the king if possible, else the best capture, else any move.
-  function doubleMove(g){
-    var C = window.PawniacDouble && window.PawniacDouble.Chess; if(!C) return null;
-    var ms = new C(g.fen).moves({verbose:true}); if(!ms.length) return null;
-    var top = null, topV = -1e9;
-    ms.forEach(function(m){
-      var v = m.captured ? VAL[m.captured] || 1 : 0;
-      // do not leave the piece where it can be taken for nothing
-      try{
-        var c = new C(g.fen); c.move(m);
-        var hit = c.moves({verbose:true}).some(function(r){ return r.to === m.to && r.color !== m.color; });
-        if(hit) v -= (VAL[m.piece] || 1) * 0.8;
-        else if(m.piece === 'p') v += 0.2;
-      }catch(e){}
-      v += Math.random() * 0.6;
-      if(v > topV){ top = m; topV = v; }
-    });
-    return uciOf(top || ms[0]);
+  // Double Move: each side plays two moves per turn and capturing the king wins. The site has its own search for it
+  // (PawniacDoubleBot, the one behind "Play vs Bot"), so the bot uses that. Skill is chosen from the Elo box:
+  // about 1600 gives depth 3 (sees its own two moves and the opponent's first reply).
+  var lastDbl = '';
+  async function doubleMove(g){
+    var B = window.PawniacDoubleBot, PD = window.PawniacDouble; if(!B || !PD) return null;
+    var key = g.fen + '|' + (g.movesLeft || 1) + '|' + (g.moveLog || []).length;
+    if(key === lastDbl) return null;   // already sent a move for this position, wait for the database to catch up
+    var elo = parseInt(get(ELO, '1600'), 10) || 1600, skill = elo < 1300 ? 5 : elo < 1500 ? 10 : elo < 1900 ? 15 : 20;
+    var game = {
+      fen: function(){ return g.fen; }, turn: function(){ return g.turn; }, left: function(){ return g.movesLeft || 1; },
+      moves: function(o){ return new PD.Chess(g.fen).moves(o); }
+    };
+    var u = await B.pick(game, 800, skill);
+    if(u) lastDbl = key;
+    return u;
   }
 
   // ---- Piece Auction: bidding by clicking the real buttons, army placed with sensible squares ----
@@ -167,7 +166,7 @@
     if(g.status === 'auction'){ auctionTurn(g, r); return; }
     if(g.variant === 'double'){
       if(g.turn !== r.side){ status('In a game: waiting for the opponent.'); return; }
-      uci = doubleMove(g);
+      uci = await doubleMove(g);
     } else {
       var announced = g.announced;
       if(team && r.role === 'brain'){
