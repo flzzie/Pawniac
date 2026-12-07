@@ -64,6 +64,13 @@
     if(q[2] === 'checks') return Array.prototype.map.call(el.querySelectorAll('input:checked'), function(i){ return i.value; }).join(', ');
     return el.value.trim();
   }
+  var SHORT = {
+    mod:{exp:'Your moderation experience', active:'The hours you are online', s1:'Scenario 1', s2:'Scenario 2', s3:'Scenario 3', s4:'Scenario 4'},
+    writer:{topics:'Topics you can write about', rating:'Your chess rating', knight:'How a knight moves'},
+    editor:{ctype:'The kind of videos you edit', vids:'Videos you can edit a week', portfolio:'A link to videos you edited'},
+    growth:{idea:'Your growth idea', s1:'The scenario'},
+    smm:{known:'Platforms you know best', exp:'Your social media experience', s1:'Scenario 1', s2:'Scenario 2', s3:'Scenario 3'}
+  };
   var REQ = {mod:['exp', 'active', 's1', 's2', 's3', 's4'], writer:['topics', 'rating', 'knight', 's1'], editor:['ctype', 'vids', 'portfolio'], smm:['known', 'exp', 's1', 's2', 's3'], growth:['idea', 's1']};
   var ICON = {
     mod: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>',
@@ -103,7 +110,14 @@
     '#screen-apply [hidden]{display:none}#screen-apply .ap-pick{color:var(--muted);font-size:14px;margin:0}' +
     '#screen-apply .ap-send{display:flex;align-items:center;gap:14px;flex-wrap:wrap}#screen-apply .ap-send .btn{padding:12px 26px;font-size:16px}' +
     '#screen-apply .ap-msg{min-height:20px;font-size:14px;line-height:1.5}#screen-apply .ap-msg.ok{color:var(--accent);font-weight:600}#screen-apply .ap-msg.bad{color:#b3392f}' +
-    '#screen-apply .ap-list{max-width:760px}#screen-apply .ap-list .ap-it{border-top:1px solid var(--line);padding:12px 0;font-size:14px;line-height:1.55}#screen-apply .ap-it b{font-size:15px}#screen-apply .ap-it span{color:var(--muted)}' +
+    '#screen-apply .ap-list{max-width:760px}' +
+    '#screen-apply .ap-fl{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}#screen-apply .ap-fl button{border:1.5px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;border-radius:999px;padding:5px 13px;cursor:pointer}#screen-apply .ap-fl button.on{border-color:var(--accent);background:var(--soft)}' +
+    '#screen-apply .ap-card{border:1px solid var(--line);border-radius:14px;margin:0 0 12px;background:var(--card);overflow:hidden}#screen-apply .ap-card summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px}#screen-apply .ap-card summary::-webkit-details-marker{display:none}' +
+    '#screen-apply .ap-card summary b{font-size:16px}#screen-apply .ap-pill{background:var(--accent);color:#fff;border-radius:999px;padding:2px 11px;font-size:12px;font-weight:700}#screen-apply .ap-when{color:var(--muted);font-size:13px;margin-left:auto}' +
+    '#screen-apply .ap-body{border-top:1px solid var(--line);padding:14px 16px;display:grid;gap:12px}#screen-apply .ap-meta{display:flex;flex-wrap:wrap;gap:8px}#screen-apply .ap-meta span{background:var(--soft);border-radius:8px;padding:4px 10px;font-size:13px}#screen-apply .ap-meta em{font-style:normal;color:var(--muted)}' +
+    '#screen-apply .ap-qa{display:grid;gap:4px}#screen-apply .ap-qa small{color:var(--muted);font-size:12.5px;line-height:1.4}#screen-apply .ap-qa div{background:var(--soft);border-radius:10px;padding:9px 12px;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}' +
+    '#screen-apply .ap-act{display:flex;justify-content:flex-end}#screen-apply .ap-del{border:1.5px solid #b3392f;color:#b3392f;background:transparent;border-radius:10px;padding:6px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}#screen-apply .ap-del:hover{background:#b3392f;color:#fff}' +
+    '#screen-apply .bad-in{border-color:#b3392f !important;box-shadow:0 0 0 3px rgba(179,57,47,.15) !important}#screen-apply .ap-msg ul{margin:4px 0 0;padding-left:20px}' +
     '@media(max-width:600px){#screen-apply .ap-info{grid-template-columns:1fr}#screen-apply .ap-roles,#screen-apply .ap-grid{grid-template-columns:1fr}#screen-apply .ap-step{padding:16px}#screen-apply .ap-hero h2{font-size:25px}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -149,14 +163,28 @@
       var all = {};
       try{ all = (await db.ref('hb/apply').once('value')).val() || {}; }catch(e){}
       var ks = Object.keys(all).sort(function(a, b){ return (all[b].ts || 0) - (all[a].ts || 0); });
-      h += '<div class="ap-wrap ap-step ap-list"><h2>Applications (' + ks.length + ')</h2>' + (ks.length ? ks.map(function(k){
-        var a = all[k];
-        var qs = (QS[a.role] || []).filter(function(q){ return a[q[0]]; }).map(function(q){ return '<span>' + esc(q[1]) + '</span><br>' + esc(a[q[0]]) + '<br>'; }).join('');
-        return '<div class="ap-it"><b class="user-link" data-user="' + esc(k) + '">' + esc(k) + '</b> <span>' + esc(roleName(a.role)) + (a.role === 'smm' && a.platform ? ' (' + esc(a.platform) + ')' : '') + '</span><br>' +
-          '<span>Discord:</span> ' + esc(a.discord) + ' &middot; <span>Time zone:</span> ' + esc(a.tz) + ' &middot; ' + esc(a.hours) + '<br>' + qs + '<span>Why this role:</span> ' + esc(a.why) + '</div>';
-      }).join('') : '<p>No applications yet.</p>') + '</div>';
+      var cnt = {}; ks.forEach(function(k){ var r0 = all[k].role || '?'; cnt[r0] = (cnt[r0] || 0) + 1; });
+      h += '<div class="ap-wrap ap-step ap-list"><h3 style="margin-bottom:12px"><i>' + ks.length + '</i>Applications</h3>' +
+        '<div class="ap-fl"><button type="button" data-f="" class="on">All (' + ks.length + ')</button>' + ROLES.map(function(r){ return cnt[r[0]] ? '<button type="button" data-f="' + r[0] + '">' + esc(r[1]) + ' (' + cnt[r[0]] + ')</button>' : ''; }).join('') + '</div>' +
+        (ks.length ? ks.map(function(k){
+        var a = all[k], when = a.ts ? new Date(a.ts).toLocaleDateString(undefined, {day:'numeric', month:'short', year:'numeric'}) : '';
+        var qs = (QS[a.role] || []).filter(function(q){ return a[q[0]]; }).map(function(q){ return '<div class="ap-qa"><small>' + esc(q[1]) + '</small><div>' + esc(a[q[0]]) + '</div></div>'; }).join('');
+        return '<details class="ap-card" data-role="' + esc(a.role) + '"><summary><b class="user-link" data-user="' + esc(k) + '">' + esc(k) + '</b><span class="ap-pill">' + esc(roleName(a.role)) + (a.role === 'smm' && a.platform ? ' / ' + esc(a.platform) : '') + '</span><span class="ap-when">' + esc(when) + '</span></summary>' +
+          '<div class="ap-body"><div class="ap-meta"><span><em>Discord</em> ' + esc(a.discord) + '</span><span><em>Time zone</em> ' + esc(a.tz) + '</span><span><em>Time</em> ' + esc(a.hours) + '</span></div>' + qs +
+          '<div class="ap-qa"><small>Why they want this role</small><div>' + esc(a.why) + '</div></div>' +
+          '<div class="ap-act"><button type="button" class="ap-del" data-u="' + esc(k) + '">Delete application</button></div></div></details>';
+      }).join('') : '<p class="ap-pick">No applications yet.</p>') + '</div>';
     }
     root.innerHTML = h;
+    root.querySelectorAll('.ap-fl button').forEach(function(b){
+      b.onclick = function(){ root.querySelectorAll('.ap-fl button').forEach(function(x){ x.classList.toggle('on', x === b); }); root.querySelectorAll('.ap-card').forEach(function(c){ c.hidden = !!b.dataset.f && c.dataset.role !== b.dataset.f; }); };
+    });
+    root.querySelectorAll('.ap-del').forEach(function(b){
+      b.onclick = async function(){
+        if(!confirm('Delete the application from ' + b.dataset.u + '? This cannot be undone.')) return;
+        try{ await db.ref('hb/apply/' + b.dataset.u).remove(); render(); }catch(e){ alert('Could not delete. Check that the latest database rules are published.'); }
+      };
+    });
     root.querySelectorAll('.ap-role').forEach(function(b){
       b.onclick = function(){ role = b.dataset.r; root.querySelectorAll('.ap-role').forEach(function(x){ x.classList.toggle('on', x === b); }); $('apPlatBox').hidden = role !== 'smm'; $('apNone').hidden = true; root.querySelectorAll('.ap-sec').forEach(function(x){ x.hidden = x.dataset.sec !== role; }); };
     });
@@ -165,10 +193,24 @@
       var d = {role:role, discord:$('apDisc').value.trim(), tz:$('apTz').value.trim(), hours:$('apHrs').value, why:$('apWhy').value.trim()};
       if(role) QS[role].forEach(function(q){ var x = qRead(role, q); if(x) d[q[0]] = x; });
       if(role === 'smm') d.platform = $('apPlat').value;
-      if(!role){ m.textContent = 'Pick a role first.'; m.className = 'ap-msg bad'; return; }
-      if(!d.discord || !d.tz || d.why.length < 20){ m.textContent = 'Fill in your Discord name, time zone and a few words on why you want this role.'; m.className = 'ap-msg bad'; return; }
-      var miss = REQ[role].filter(function(k){ return !d[k]; });
-      if(miss.length){ m.textContent = 'Please answer all the questions for this role.'; m.className = 'ap-msg bad'; return; }
+      root.querySelectorAll('.bad-in').forEach(function(x){ x.classList.remove('bad-in'); });
+      var errs = [], firstEl = null;
+      function bad(msg, el){ errs.push(msg); if(el){ el.classList.add('bad-in'); if(!firstEl) firstEl = el; } }
+      if(!role){ m.textContent = 'Pick a role first (step 1).'; m.className = 'ap-msg bad'; return; }
+      if(!d.discord) bad('Your Discord username is missing.', $('apDisc'));
+      if(!d.tz) bad('Your time zone is missing (for example IST or UTC+5:30).', $('apTz'));
+      REQ[role].forEach(function(k){
+        if(d[k]) return;
+        var q = QS[role].filter(function(x){ return x[0] === k; })[0], el = $('apq_' + role + '_' + k);
+        bad((SHORT[role][k] || k) + ' is not answered.', q && q[2] === 'checks' ? el : el);
+      });
+      if(!d.why) bad('Tell me why you want this role.', $('apWhy'));
+      else if(d.why.length < 20) bad('Your reason is too short. Please write at least 20 characters (you have ' + d.why.length + ').', $('apWhy'));
+      if(errs.length){
+        m.className = 'ap-msg bad'; m.innerHTML = 'Please fix this before sending:<ul>' + errs.map(function(e){ return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
+        if(firstEl){ try{ firstEl.scrollIntoView({behavior:'smooth', block:'center'}); firstEl.focus && firstEl.focus(); }catch(e){} }
+        return;
+      }
       d.ts = firebase.database.ServerValue.TIMESTAMP;
       try{ await db.ref('hb/apply/' + ME.username).set(d); m.textContent = 'Sent. I will message you on Discord. You can come back here to change it.'; m.className = 'ap-msg ok'; $('apSend').textContent = 'Update my application'; }
       catch(e){ m.textContent = 'Could not send. Please try again.'; m.className = 'ap-msg bad'; }
