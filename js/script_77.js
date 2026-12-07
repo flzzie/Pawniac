@@ -3,8 +3,11 @@
 // challenge it, press Start. It then accepts a challenge from one of those usernames and plays that standard game with Stockfish.
 // It never joins the random queue and never challenges anyone. The tab has to stay open (the site shows the account as online while it is).
 (function(){
-  if(!/[?&]testbot=1(&|$)/.test(location.search)) return;
-  var KEY = 'pawniac-testbot-allow', LIM = 'pawniac-testbot-limit';
+  var KEY = 'pawniac-testbot-allow', LIM = 'pawniac-testbot-limit', AUTO = 'pawniac-testbot-auto';
+  // Open the site once with ?testbot=1 in the browser that stays open. After that the panel comes back by itself
+  // (and restarts the bot) every time this browser opens the site, no link needed. Stop turns it off again.
+  try{ if(/[?&]testbot=1(&|$)/.test(location.search)) localStorage.setItem(AUTO, '1'); }catch(e){}
+  try{ if(localStorage.getItem(AUTO) !== '1') return; }catch(e){ return; }
   var on = false, busy = false, wasInGame = false, games = 0, timer = null, lock = null;
   function $(id){ return document.getElementById(id); }
   function get(k, d){ try{ return localStorage.getItem(k) || d; }catch(e){ return d; } }
@@ -24,13 +27,14 @@
   function status(t){ var e = $('tbStatus'); if(e) e.textContent = t; }
   function allowed(){ return String($('tbAllow').value || '').split(',').map(function(s){ return s.trim().toLowerCase(); }).filter(Boolean); }
   function init(){
-    $('tbAllow').value = get(KEY, ''); $('tbLimit').value = get(LIM, '1');
+    $('tbAllow').value = get(KEY, ''); $('tbLimit').value = get(LIM, '10');
     $('tbGo').onclick = function(){ on ? stop('Stopped.') : start(); };
+    if(get(KEY, '') && get('pawniac-testbot-run', '') === '1') start();
   }
   async function start(){
     var a = allowed();
     if(!a.length){ status('Type at least one username first.'); return; }
-    put(KEY, $('tbAllow').value); put(LIM, $('tbLimit').value);
+    put(KEY, $('tbAllow').value); put(LIM, $('tbLimit').value); put('pawniac-testbot-run', '1');
     on = true; games = 0; wasInGame = false;
     $('tbGo').textContent = 'Stop';
     try{ if(navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); }catch(e){}
@@ -38,7 +42,7 @@
     timer = setInterval(tick, 800);
   }
   function stop(msg){
-    on = false; clearInterval(timer); try{ if(lock) lock.release(); }catch(e){}
+    put('pawniac-testbot-run', '0'); on = false; clearInterval(timer); try{ if(lock) lock.release(); }catch(e){}
     $('tbGo').textContent = 'Start'; status(msg);
   }
 
@@ -84,7 +88,7 @@
       }
       if(wasInGame){
         wasInGame = false; games++;
-        if(games >= (parseInt(get(LIM, '1'), 10) || 1)){ stop('Test finished after ' + games + ' game(s). The bot has stopped.'); return; }
+        if(games >= (parseInt(get(LIM, '10'), 10) || 1)){ stop('Test finished after ' + games + ' game(s). The bot has stopped.'); return; }
       }
       var a = allowed(), btns = document.querySelectorAll('[data-iacc]:not([disabled])');
       for(var i = 0; i < btns.length; i++){
