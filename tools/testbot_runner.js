@@ -16,7 +16,8 @@ const end = Date.now() + (parseInt(RUN_MINUTES, 10) || 330) * 60000;
     const ch = {
       on: process.env.BOT_CHALLENGE === '1' ? '1' : '0',
       v: process.env.BOT_VARIANT || 'standard',
-      tc: process.env.BOT_TC || '5+3'
+      tc: process.env.BOT_TC || '5+3',
+      elo: process.env.BOT_ELO || ''
     };
 
     await ctx.addInitScript(([allow, config]) => {
@@ -28,6 +29,7 @@ const end = Date.now() + (parseInt(RUN_MINUTES, 10) || 330) * 60000;
         localStorage.setItem('pawniac-testbot-ch', config.on);
         localStorage.setItem('pawniac-testbot-chv', config.v);
         localStorage.setItem('pawniac-testbot-cht', config.tc);
+        if (config.elo) localStorage.setItem('pawniac-testbot-elo', config.elo);
       } catch (e) {}
     }, [BOT_ALLOW, ch]);
 

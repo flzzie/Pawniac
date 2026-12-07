@@ -1,10 +1,10 @@
 // TEMPORARY test bot, for testing the cheat detection. Delete this file and its <script> tag in index.html after the test.
 // Open the site once with  ?testbot=1  while logged in as the test account. After that the panel comes back by itself in that browser.
 // It accepts challenges (from the listed usernames, or from anyone if the list is empty), and can also send challenges to the listed
-// usernames. It plays standard, Hand & Brain and Double Move. It does not play Piece Auction. It never joins the random queue.
+// usernames. It plays standard, Hand & Brain, Double Move and Piece Auction. Standard-style play is Stockfish limited to about 1600. It never joins the random queue.
 (function(){
   var KEY = 'pawniac-testbot-allow', LIM = 'pawniac-testbot-limit', AUTO = 'pawniac-testbot-auto', RUN = 'pawniac-testbot-run',
-      CH = 'pawniac-testbot-ch', CHV = 'pawniac-testbot-chv', CHT = 'pawniac-testbot-cht';
+      ELO = 'pawniac-testbot-elo', CH = 'pawniac-testbot-ch', CHV = 'pawniac-testbot-chv', CHT = 'pawniac-testbot-cht';
   try{ if(/[?&]testbot=1(&|$)/.test(location.search)) localStorage.setItem(AUTO, '1'); }catch(e){}
   try{ if(localStorage.getItem(AUTO) !== '1') return; }catch(e){ return; }
   var on = false, busy = false, wasInGame = false, games = 0, timer = null, lock = null, outTo = null, outAt = 0, outRef = null, chIdx = 0, tried = [];
@@ -20,8 +20,9 @@
     '<input id="tbAllow" style="width:100%;box-sizing:border-box;padding:6px" placeholder="dummy1,dummy2">' +
     '<div style="margin:8px 0 4px">Games to play, then stop: <input id="tbLimit" type="number" min="1" max="999" style="width:56px;padding:4px"></div>' +
     '<label style="display:block;margin:6px 0"><input id="tbCh" type="checkbox"> Send challenges (listed users, or online players if empty)</label>' +
-    '<select id="tbVar" style="padding:4px"><option value="standard">Standard</option><option value="hb">Hand &amp; Brain</option><option value="double">Double Move</option></select> ' +
+    '<select id="tbVar" style="padding:4px"><option value="standard">Standard</option><option value="hb">Hand &amp; Brain</option><option value="double">Double Move</option><option value="auction">Piece Auction</option></select> ' +
     '<input id="tbTc" style="width:64px;padding:4px" placeholder="5+3"> ' +
+    '<div style="margin-top:6px">Strength (Elo, 1320 to 3190): <input id="tbElo" type="number" min="1320" max="3190" style="width:70px;padding:4px"></div>' +
     '<div style="margin-top:8px"><button id="tbGo" style="padding:7px 14px;cursor:pointer">Start</button></div>' +
     '<span id="tbStatus" style="display:block;margin-top:8px;opacity:.85">Stopped.</span>';
   function mount(){ if(!document.body || $('tbPanel')) return; document.body.appendChild(box); init(); }
@@ -32,13 +33,13 @@
   function raw(){ return String($('tbAllow').value || '').split(',').map(function(s){ return s.trim(); }).filter(Boolean); }
   function init(){
     $('tbAllow').value = get(KEY, ''); $('tbLimit').value = get(LIM, '10');
-    $('tbCh').checked = get(CH, '0') === '1'; $('tbVar').value = get(CHV, 'standard'); $('tbTc').value = get(CHT, '5+3');
+    $('tbCh').checked = get(CH, '0') === '1'; $('tbVar').value = get(CHV, 'standard'); $('tbTc').value = get(CHT, '5+3'); $('tbElo').value = get(ELO, '1600');
     $('tbGo').onclick = function(){ on ? stop('Stopped.') : start(); };
     if(get(RUN, '') === '1') start();
   }
   async function start(){
     put(KEY, $('tbAllow').value); put(LIM, $('tbLimit').value); put(RUN, '1');
-    put(CH, $('tbCh').checked ? '1' : '0'); put(CHV, $('tbVar').value); put(CHT, $('tbTc').value || '5+3');
+    put(CH, $('tbCh').checked ? '1' : '0'); put(CHV, $('tbVar').value); put(CHT, $('tbTc').value || '5+3'); put(ELO, $('tbElo').value || '1600');
     on = true; games = 0; wasInGame = false; outTo = null;
     $('tbGo').textContent = 'Stop';
     try{ if(navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); }catch(e){}
@@ -59,10 +60,13 @@
       return new Promise(function(res){
         var h = function(e){
           var s = String(e.data);
-          if(s.indexOf('bestmove') === 0){ w.removeEventListener('message', h); res(s.split(' ')[1]); }
+          if(s.indexOf('bestmove') === 0){ w.removeEventListener('message', h); w.postMessage('setoption name UCI_LimitStrength value false'); res(s.split(' ')[1]); }
         };
         w.addEventListener('message', h);
+        var elo = Math.max(1320, Math.min(3190, parseInt(get(ELO, '1600'), 10) || 1600));
         w.postMessage('setoption name MultiPV value 1');
+        w.postMessage('setoption name UCI_LimitStrength value ' + (elo < 3190 ? 'true' : 'false'));
+        w.postMessage('setoption name UCI_Elo value ' + elo);
         w.postMessage('position fen ' + fen);
         w.postMessage('go movetime 500' + (only && only.length ? ' searchmoves ' + only.join(' ') : ''));
       });
@@ -79,18 +83,77 @@
   function doubleMove(g){
     var C = window.PawniacDouble && window.PawniacDouble.Chess; if(!C) return null;
     var ms = new C(g.fen).moves({verbose:true}); if(!ms.length) return null;
-    var top = null, topV = -1;
-    ms.forEach(function(m){ var v = m.captured ? VAL[m.captured] || 1 : 0; if(v > topV || (v === topV && Math.random() < .3)){ top = m; topV = v; } });
+    var top = null, topV = -1e9;
+    ms.forEach(function(m){
+      var v = m.captured ? VAL[m.captured] || 1 : 0;
+      // do not leave the piece where it can be taken for nothing
+      try{
+        var c = new C(g.fen); c.move(m);
+        var hit = c.moves({verbose:true}).some(function(r){ return r.to === m.to && r.color !== m.color; });
+        if(hit) v -= (VAL[m.piece] || 1) * 0.8;
+        else if(m.piece === 'p') v += 0.2;
+      }catch(e){}
+      v += Math.random() * 0.6;
+      if(v > topV){ top = m; topV = v; }
+    });
     return uciOf(top || ms[0]);
+  }
+
+  // ---- Piece Auction: bidding by clicking the real buttons, army placed with sensible squares ----
+  var AV = {p:1, n:3, b:3, r:5, q:9}, WANT = {q:1, r:2, b:2, n:2, p:8}, ORDER = ['q','r','b','n','p'];
+  function fair(au, t, over){ return Math.max(1, Math.round(AV[t] * au.budget / 39 * (over ? 0.6 : 1.1))); }
+  function roomFor(au, s, t){ var b = au.bought[s]; return t === 'p' ? b.p < 8 : (b.n + b.b + b.r + b.q) < 7; }
+  function placeArmy(au, s){
+    var b = au.bought[s], steps = [];
+    var back = {k:[6], r:[7,0,5,1,2,3,4], q:[3,4,2,5,1,0,7], b:[2,5,3,4,1,6,0,7], n:[1,4,3,2,5,6,0,7]};
+    var used = {}, pick = function(t){ var l = back[t]; for(var i = 0; i < l.length; i++) if(!used[l[i]]){ used[l[i]] = 1; return l[i]; } };
+    steps.push(['k', 'back', pick('k')]);
+    ['q','r','b','n'].forEach(function(t){ for(var i = 0; i < b[t]; i++) steps.push([t, 'back', pick(t)]); });
+    var files = [3,4,2,5,1,6,0,7]; for(var i = 0; i < b.p; i++) steps.push(['p', 'pawn', files[i]]);
+    var ok = true;
+    steps.forEach(function(st){
+      if(!ok) return;
+      var btn = document.querySelector('#screen-game [data-sel="' + st[0] + '"]'); if(!btn || btn.disabled){ ok = false; return; }
+      if(btn.classList.contains('secondary')) btn.click();   // a selected piece has no 'secondary' class; clicking it again would deselect
+      var sq = document.querySelector('#screen-game [data-' + st[1] + '="' + st[2] + '"]'); if(!sq){ ok = false; return; }
+      sq.click();
+    });
+    if(!ok){ var rb = $('auRand'); if(rb) rb.click(); }
+  }
+  function auctionTurn(g, r){
+    var au = g.auction, s = r.side;
+    if(au.phase === 'place'){
+      if(au.place && au.place[s]){ status('Auction: waiting for the opponent to place.'); return; }
+      var lk = $('auLock');
+      if(lk && !lk.disabled){ lk.click(); status('Auction: army locked in'); return; }
+      if(document.querySelector('#screen-game .au-slot .au-g')){ var cl = $('auClear'); if(cl) cl.click(); return; }
+      placeArmy(au, s); status('Auction: placing the army'); return;
+    }
+    if(au.turn !== s){ status('Auction: waiting for the opponent.'); return; }
+    var b = au.bought[s];
+    if(au.phase === 'nominate'){
+      var pick = null;
+      ORDER.forEach(function(t){ if(!pick && b[t] < WANT[t] && roomFor(au, s, t) && fair(au, t) <= au.coins[s] && !(document.querySelector('#screen-game [data-nom="' + t + '"]') || {disabled:true}).disabled) pick = t; });
+      if(!pick) ORDER.forEach(function(t){ if(!pick && roomFor(au, s, t) && fair(au, t, true) <= au.coins[s] && !(document.querySelector('#screen-game [data-nom="' + t + '"]') || {disabled:true}).disabled) pick = t; });
+      var btn = pick ? document.querySelector('#screen-game [data-nom="' + pick + '"]') : document.querySelector('#screen-game [data-stop]');
+      if(btn){ btn.click(); status('Auction: ' + (pick ? 'put up a ' + pick : 'stopped buying')); }
+      return;
+    }
+    if(au.phase === 'bid'){
+      var t = au.item, over = b[t] >= WANT[t], max = Math.min(fair(au, t, over), au.coins[s]);
+      var x = au.bidder ? au.bid + 1 : Math.max(1, Math.floor(max / 2));
+      var inp = $('auBid'), bb = $('auBidBtn'), ps = $('auPass');
+      if(x <= max && inp && bb && !bb.disabled){ inp.value = x; bb.click(); status('Auction: bid ' + x + ' for a ' + t); }
+      else if(ps && !ps.disabled){ ps.click(); status('Auction: passed on a ' + t); }
+    }
   }
 
   async function playTurn(g, r){
     var fen = g.fen, uci = null, team = g.mode === 'team';
+    if(g.status === 'auction'){ auctionTurn(g, r); return; }
     if(g.variant === 'double'){
       if(g.turn !== r.side){ status('In a game: waiting for the opponent.'); return; }
       uci = doubleMove(g);
-    } else if(g.variant === 'auction'){
-      status('Piece Auction is not supported by the test bot.'); return;
     } else {
       var announced = g.announced;
       if(team && r.role === 'brain'){
@@ -116,8 +179,7 @@
   // ---- challenges ----
   async function acceptable(from){
     try{
-      var s = await db.ref('hb/challenges/' + ME.username + '/' + from).once('value'), v = s.val();
-      return !(v && v.variant === 'auction');
+      return true;
     }catch(e){ return true; }
   }
   async function sendOne(){
@@ -155,7 +217,7 @@
     try{
       if(typeof ME === 'undefined' || !ME){ status('Log in as the test account first.'); return; }
       var g = (typeof gameState !== 'undefined') ? gameState : null, sc = $('screen-game');
-      var inGame = !!(g && g.status === 'active' && sc && sc.style.display === 'block' && myRole(g));
+      var inGame = !!(g && (g.status === 'active' || g.status === 'auction') && sc && sc.style.display === 'block' && myRole(g));
       if(inGame){
         wasInGame = true;
         var r = myRole(g);
