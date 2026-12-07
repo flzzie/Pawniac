@@ -278,8 +278,8 @@
       if(outTo && Date.now() - outAt > 90000){ try{ outRef.off('value'); await outRef.remove(); }catch(e){} outTo = null; }
       var cq = $('btnCancelQuick');   // we ended up waiting in the queue instead of joining: leave it again
       if(cq && Date.now() - lobbyAt > 8000){ cq.click(); return; }
-      if(!outTo && !cq && typeof inGameNow === 'function' && !inGameNow() && await lobbyScan()) return;
-      if($('tbCh').checked && !outTo && typeof inGameNow === 'function' && !inGameNow() && Date.now() - outAt > 15000){ await sendOne(); return; }
+      if(!outTo && !cq && !inGame && await lobbyScan()) return;
+      if($('tbCh').checked && !outTo && !inGame && Date.now() - outAt > 15000){ await sendOne(); return; }
       if(!outTo) status('Waiting' + (a.length ? ' (' + a.join(', ') + ')' : ' for a challenge from anyone'));
     }catch(e){ busy = false; console.error(e); status('Error: ' + e.message); }
   }
