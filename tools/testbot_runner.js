@@ -1,30 +1,82 @@
 // TEMPORARY: runs the test bot (js/script_77.js) in a headless browser on GitHub Actions. Delete with the workflow after the test.
 const { chromium } = require('playwright');
 const { BOT_EMAIL, BOT_PASSWORD, RUN_MINUTES } = process.env;
-const BOT_ALLOW = process.env.BOT_ALLOW || ''; // optional: empty = accepts a challenge from anyone
-if (!BOT_EMAIL || !BOT_PASSWORD ) { console.error('Missing secrets BOT_EMAIL or BOT_PASSWORD'); process.exit(1); }
+const BOT_ALLOW = process.env.BOT_ALLOW || '';
+if (!BOT_EMAIL || !BOT_PASSWORD) {
+  console.error('Missing secrets BOT_EMAIL or BOT_PASSWORD');
+  process.exit(1);
+}
+
 const end = Date.now() + (parseInt(RUN_MINUTES, 10) || 330) * 60000;
+
 (async () => {
   const b = await chromium.launch();
-  const ctx = await b.newContext();
-  const ch = { on: process.env.BOT_CHALLENGE === '1' ? '1' : '0', v: process.env.BOT_VARIANT || 'standard', tc: process.env.BOT_TC || '5+3' };
-  await ctx.addInitScript(([a, ch]) => {
-    try { localStorage.setItem('pawniac-testbot-auto', '1'); localStorage.setItem('pawniac-testbot-allow', a);
-      localStorage.setItem('pawniac-testbot-limit', '999'); localStorage.setItem('pawniac-testbot-run', '1');
-      localStorage.setItem('pawniac-testbot-ch', ch.on); localStorage.setItem('pawniac-testbot-chv', ch.v); localStorage.setItem('pawniac-testbot-cht', ch.tc); } catch (e) {}
-  }, [BOT_ALLOW, ch]);
-  const p = await ctx.newPage();
-  p.on('pageerror', e => console.log('page error:', e.message));
-  await p.goto('https://pawniac.fun/?testbot=1', { waitUntil: 'load' });
-  await p.waitForSelector('#authEmail', { timeout: 30000 }).catch(() => {});
-  if (await p.$('#authEmail')) {
-    await p.fill('#authEmail', BOT_EMAIL); await p.fill('#authPassword', BOT_PASSWORD);
+  try {
+    const ctx = await b.newContext();
+    const ch = {
+      on: process.env.BOT_CHALLENGE === '1' ? '1' : '0',
+      v: process.env.BOT_VARIANT || 'standard',
+      tc: process.env.BOT_TC || '5+3'
+    };
+
+    await ctx.addInitScript(([allow, config]) => {
+      try {
+        localStorage.setItem('pawniac-testbot-auto', '1');
+        localStorage.setItem('pawniac-testbot-allow', allow);
+        localStorage.setItem('pawniac-testbot-limit', '999');
+        localStorage.setItem('pawniac-testbot-run', '1');
+        localStorage.setItem('pawniac-testbot-ch', config.on);
+        localStorage.setItem('pawniac-testbot-chv', config.v);
+        localStorage.setItem('pawniac-testbot-cht', config.tc);
+      } catch (e) {}
+    }, [BOT_ALLOW, ch]);
+
+    const p = await ctx.newPage();
+    p.on('pageerror', e => console.log('[PAGE ERROR]', e.message));
+    p.on('console', msg => {
+      if (msg.type() === 'error') console.log('[BROWSER ERROR]', msg.text());
+    });
+    p.on('requestfailed', req => {
+      console.log('[REQUEST FAILED]', req.url(), req.failure()?.errorText || '');
+    });
+
+    console.log('Opening Pawniac...');
+    await p.goto('https://pawniac.fun/?testbot=1', { waitUntil: 'load', timeout: 60000 });
+    await p.waitForSelector('#authEmail', { timeout: 30000 });
+
+    console.log('Submitting test-account login...');
+    await p.fill('#authEmail', BOT_EMAIL);
+    await p.fill('#authPassword', BOT_PASSWORD);
     await p.evaluate(() => doLogin());
-    await p.waitForTimeout(8000);
+
+    try {
+      await p.waitForFunction(
+        () => typeof ME !== 'undefined' && !!ME && !!ME.username,
+        { timeout: 90000 }
+      );
+    } catch (e) {
+      const authText = await p.locator('#screen-auth').innerText().catch(() => '(auth screen unavailable)');
+      const panelText = await p.locator('#tbStatus').innerText().catch(() => '(test-bot panel unavailable)');
+      throw new Error(
+        'Pawniac did not confirm a signed-in username within 90 seconds. ' +
+        'Auth screen: ' + authText.replace(/\s+/g, ' ').slice(0, 500) +
+        ' | Bot status: ' + panelText
+      );
+    }
+
+    const username = await p.evaluate(() => ME.username);
+    console.log('Login confirmed for Pawniac username:', username);
+    await p.waitForSelector('#tbStatus', { timeout: 30000 });
+    console.log('Test bot status:', await p.textContent('#tbStatus'));
+
+    while (Date.now() < end) {
+      await p.waitForTimeout(60000);
+      console.log(new Date().toISOString(), await p.textContent('#tbStatus').catch(() => 'no panel'));
+    }
+  } finally {
+    await b.close();
   }
-  while (Date.now() < end) {
-    await p.waitForTimeout(60000);
-    console.log(new Date().toISOString(), await p.textContent('#tbStatus').catch(() => 'no panel'));
-  }
-  await b.close();
-})();
+})().catch(e => {
+  console.error('[TEST BOT FAILED]', e.stack || e.message || e);
+  process.exit(1);
+});
