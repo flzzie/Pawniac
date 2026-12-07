@@ -166,14 +166,16 @@
       var ks = Object.keys(all).sort(function(a, b){ return (all[b].ts || 0) - (all[a].ts || 0); });
       var refs = {}; try{ refs = (await db.ref('hb/referredBy').once('value')).val() || {}; }catch(e){}
       var byRef = {}; Object.keys(refs).forEach(function(u){ var b = refs[u] && refs[u].by; if(b){ (byRef[b] = byRef[b] || []).push({u:u, ts:refs[u].ts || 0}); } });
-      var rk = Object.keys(byRef).sort(function(a, b){ return byRef[b].length - byRef[a].length; });
+      var clk = {}; try{ var cv = (await db.ref('hb/refClicks').once('value')).val() || {}; Object.keys(cv).forEach(function(k){ clk[k] = Object.keys(cv[k] || {}).length; }); }catch(e){}
+      Object.keys(clk).forEach(function(k){ if(!byRef[k]) byRef[k] = []; });
+      var rk = Object.keys(byRef).sort(function(a, b){ return byRef[b].length - byRef[a].length || (clk[b] || 0) - (clk[a] || 0); });
       h += '<div class="ap-wrap ap-step ap-list"><h3><i>' + Object.keys(refs).length + '</i>Referrals</h3>' +
-        '<div class="ap-qa"><small>Make a link for someone. Only new accounts that sign up through it are counted.</small>' +
+        '<div class="ap-qa"><small>Make a link for someone. Clicks count each browser once. Sign-ups count only new accounts.</small>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;background:none;padding:0"><input id="rfName" maxlength="20" placeholder="their Pawniac username" style="flex:1;min-width:160px"><button type="button" class="btn" id="rfMake">Make link</button></div>' +
         '<div id="rfOut" style="margin-top:6px"></div></div>' +
         (rk.length ? rk.map(function(b){
           var l = byRef[b].sort(function(x, y){ return y.ts - x.ts; });
-          return '<details class="ap-card"><summary><b>' + esc(b) + '</b><span class="ap-pill">' + l.length + ' sign-up' + (l.length === 1 ? '' : 's') + '</span></summary><div class="ap-body">' +
+          return '<details class="ap-card"><summary><b>' + esc(b) + '</b><span class="ap-pill">' + l.length + ' sign-up' + (l.length === 1 ? '' : 's') + '</span><span class="ap-when" style="margin-left:0">' + (clk[b] || 0) + ' unique click' + ((clk[b] || 0) === 1 ? '' : 's') + (clk[b] ? ' &middot; ' + Math.round(l.length * 100 / clk[b]) + '% signed up' : '') + '</span></summary><div class="ap-body">' +
             l.map(function(x){ return '<div class="ap-qa"><div><b class="user-link" data-user="' + esc(x.u) + '">' + esc(x.u) + '</b> <small>' + esc(x.ts ? new Date(x.ts).toLocaleDateString(undefined, {day:'numeric', month:'short', year:'numeric'}) : '') + '</small></div></div>'; }).join('') + '</div></details>';
         }).join('') : '<p class="ap-pick">No referred sign-ups yet.</p>') + '</div>';
       var cnt = {}; ks.forEach(function(k){ var r0 = all[k].role || '?'; cnt[r0] = (cnt[r0] || 0) + 1; });
