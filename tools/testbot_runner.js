@@ -71,7 +71,11 @@ const end = Date.now() + (parseInt(RUN_MINUTES, 10) || 330) * 60000;
     if (!signedIn) {
       // The production UI normally does this from onAuthStateChanged. Rendering it here
       // makes the headless runner resilient if that callback has not rendered it yet.
-      await p.evaluate(() => renderAuthScreen());
+      // Logged-out visitors now see a landing page; the login box is a popup opened from it.
+      await p.evaluate(() => {
+        if (window.PawniacHome && window.PawniacHome.openAuth) window.PawniacHome.openAuth('login');
+        else renderAuthScreen();
+      });
     }
     await p.waitForSelector('#authEmail', { state: 'visible', timeout: 15000 });
 
