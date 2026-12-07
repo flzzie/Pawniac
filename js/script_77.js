@@ -7,7 +7,7 @@
       CH = 'pawniac-testbot-ch', CHV = 'pawniac-testbot-chv', CHT = 'pawniac-testbot-cht';
   try{ if(/[?&]testbot=1(&|$)/.test(location.search)) localStorage.setItem(AUTO, '1'); }catch(e){}
   try{ if(localStorage.getItem(AUTO) !== '1') return; }catch(e){ return; }
-  var on = false, busy = false, wasInGame = false, games = 0, timer = null, lock = null, outTo = null, outAt = 0, outRef = null, chIdx = 0;
+  var on = false, busy = false, wasInGame = false, games = 0, timer = null, lock = null, outTo = null, outAt = 0, outRef = null, chIdx = 0, tried = [];
   function $(id){ return document.getElementById(id); }
   function get(k, d){ try{ return localStorage.getItem(k) || d; }catch(e){ return d; } }
   function put(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
@@ -16,10 +16,10 @@
   box.id = 'tbPanel';
   box.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:6000;width:290px;background:#fffdf8;color:#2a2823;border:1.5px solid #cfc7b5;border-radius:12px;padding:12px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25)';
   box.innerHTML = '<b>Test bot (temporary)</b>' +
-    '<div style="margin:8px 0 4px">Usernames (comma separated). Empty = accepts anyone, sends no challenges:</div>' +
+    '<div style="margin:8px 0 4px">Usernames (comma separated). Empty = accepts anyone, and challenges players who are online:</div>' +
     '<input id="tbAllow" style="width:100%;box-sizing:border-box;padding:6px" placeholder="dummy1,dummy2">' +
     '<div style="margin:8px 0 4px">Games to play, then stop: <input id="tbLimit" type="number" min="1" max="999" style="width:56px;padding:4px"></div>' +
-    '<label style="display:block;margin:6px 0"><input id="tbCh" type="checkbox"> Send challenges to the listed usernames</label>' +
+    '<label style="display:block;margin:6px 0"><input id="tbCh" type="checkbox"> Send challenges (listed users, or online players if empty)</label>' +
     '<select id="tbVar" style="padding:4px"><option value="standard">Standard</option><option value="hb">Hand &amp; Brain</option><option value="double">Double Move</option></select> ' +
     '<input id="tbTc" style="width:64px;padding:4px" placeholder="5+3"> ' +
     '<div style="margin-top:8px"><button id="tbGo" style="padding:7px 14px;cursor:pointer">Start</button></div>' +
@@ -121,8 +121,19 @@
     }catch(e){ return true; }
   }
   async function sendOne(){
-    var list = raw(); if(!list.length) return;
-    var to = list[chIdx++ % list.length];
+    var list = raw(), to;
+    if(list.length) to = list[chIdx++ % list.length];
+    else {
+      // empty list: challenge people who are online right now, not in a game, and not challenged in the last hour. Max 20 per hour.
+      var now = Date.now(); tried = tried.filter(function(t){ return now - t.at < 3600000; });
+      if(tried.length >= 20) return;
+      var on_ = (await db.ref('hb/live/online').once('value')).val() || {}, pl_ = (await db.ref('hb/live/playing').once('value')).val() || {};
+      var pool = Object.keys(on_).filter(function(u){
+        return u.toLowerCase() !== String(ME.username).toLowerCase() && !pl_[u] && !tried.some(function(t){ return t.u === u; });
+      });
+      if(!pool.length) return;
+      to = pool[Math.floor(Math.random() * pool.length)]; tried.push({u:to, at:now});
+    }
     if(to.toLowerCase() === String(ME.username).toLowerCase()) return;
     var data = {from:ME.username, to:to, variant:get(CHV, 'standard'), tc:get(CHT, '5+3'), color:'random', ts:firebase.database.ServerValue.TIMESTAMP, status:'pending'};
     var ref = db.ref('hb/challenges/' + to + '/' + ME.username);
@@ -161,7 +172,7 @@
         if((!a.length || a.indexOf(f.toLowerCase()) > -1) && await acceptable(f)){ status('Accepting a challenge from ' + f); btns[i].click(); return; }
       }
       if(outTo && Date.now() - outAt > 90000){ try{ outRef.off('value'); await outRef.remove(); }catch(e){} outTo = null; }
-      if($('tbCh').checked && a.length && !outTo && typeof inGameNow === 'function' && !inGameNow() && Date.now() - outAt > 15000){ await sendOne(); return; }
+      if($('tbCh').checked && !outTo && typeof inGameNow === 'function' && !inGameNow() && Date.now() - outAt > 15000){ await sendOne(); return; }
       if(!outTo) status('Waiting' + (a.length ? ' (' + a.join(', ') + ')' : ' for a challenge from anyone'));
     }catch(e){ busy = false; console.error(e); status('Error: ' + e.message); }
   }
