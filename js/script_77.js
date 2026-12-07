@@ -58,19 +58,40 @@
     var w = await SF.get();
     return SF.queue(function(){
       return new Promise(function(res){
+        var sc = {};
         var h = function(e){
-          var s = String(e.data);
-          if(s.indexOf('bestmove') === 0){ w.removeEventListener('message', h); w.postMessage('setoption name UCI_LimitStrength value false'); res(s.split(' ')[1]); }
+          var s = String(e.data), m = /multipv (\d+) .*?score (cp|mate) (-?\d+)/.exec(s);
+          if(m && s.indexOf(' pv ') > -1) sc[m[1]] = m[2] === 'mate' ? (m[3] > 0 ? 10000 - +m[3] : -10000 - +m[3]) : +m[3];
+          if(s.indexOf('bestmove') === 0){
+            w.removeEventListener('message', h); w.postMessage('setoption name UCI_LimitStrength value false');
+            var v = Object.keys(sc).map(function(k){ return sc[k]; }).sort(function(a, b){ return b - a; });
+            lastInfo = {n: v.length, gap: v.length > 1 ? v[0] - v[1] : 9999, close: v.filter(function(x){ return v[0] - x <= 40; }).length};
+            res(s.split(' ')[1]);
+          }
         };
         w.addEventListener('message', h);
         var elo = Math.max(1320, Math.min(3190, parseInt(get(ELO, '1600'), 10) || 1600));
-        w.postMessage('setoption name MultiPV value 1');
+        w.postMessage('setoption name MultiPV value 3');
         w.postMessage('setoption name UCI_LimitStrength value ' + (elo < 3190 ? 'true' : 'false'));
         w.postMessage('setoption name UCI_Elo value ' + elo);
         w.postMessage('position fen ' + fen);
         w.postMessage('go movetime 500' + (only && only.length ? ' searchmoves ' + only.join(' ') : ''));
       });
     });
+  }
+  var lastInfo = null;
+  // Thinking time like a person: obvious captures and forced moves are quick, clear positions take a few seconds, and from about
+  // move 15 a position with 2 or 3 close options takes 5 to 6 seconds. The engine search itself already took about 0.5 s of it.
+  function thinkMs(fen, uci, ply){
+    var r = function(a, b){ return a + Math.random() * (b - a); };
+    var ch = null; try{ ch = new Chess(fen); }catch(e){}
+    var cap = !!(ch && uci && ch.get(uci.slice(2, 4)));
+    var legal = ch ? ch.moves().length : 20, i = lastInfo || {n:1, gap:9999, close:1};
+    if(legal === 1 || i.gap >= 300) return r(900, 1600);
+    if(cap && i.gap >= 120) return r(1000, 2000);
+    if(ply >= 30 && i.close >= 2) return r(5000, 6200);
+    if(i.close >= 2) return r(3000, 4500);
+    return r(1800, 3000);
   }
   function uciOf(m){ return m.from + m.to + (m.promotion || ''); }
   function click(sq){ var c = document.querySelector('#screen-game .sq[data-sq="' + sq + '"]'); if(c) c.click(); }
@@ -185,7 +206,9 @@
       if(only && !only.length) return;
       uci = await best(fen, only);
     }
-    await new Promise(function(res){ setTimeout(res, 300 + Math.random() * 700); });
+    var wait = (g.variant === 'double' || !lastInfo) ? 300 + Math.random() * 700 : Math.max(200, thinkMs(fen, uci, (g.moveLog || []).length) - 500);
+    lastInfo = null;
+    await new Promise(function(res){ setTimeout(res, wait); });
     if(on && uci && uci !== '(none)' && gameState && gameState.fen === fen){ play(uci); status('In a game: played ' + uci); }
   }
 
@@ -226,10 +249,11 @@
   }
 
   // ---- lobby: join anyone who is searching in "Find opponent", in any variant and time control ----
-  var lobbyAt = 0, lobbyTried = {};
+  var lobbyAt = 0, lobbyTried = {}, lobbySeen = 0;
   async function lobbyScan(){
     if(Date.now() - lobbyAt < 6000) return false;
     var q = (await db.ref('hb/queue/random').once('value')).val() || {}, now = Date.now(), pick = null;
+    lobbySeen = Object.keys(q).length;
     Object.keys(q).forEach(function(u){
       var e = q[u]; if(pick || !e || e.gameId || !e.tc) return;
       if(u.toLowerCase() === String(ME.username).toLowerCase() || isBanned(u)) return;
@@ -289,7 +313,7 @@
       if(cq && Date.now() - lobbyAt > 8000){ cq.click(); return; }
       if(!outTo && !cq && !inGame && await lobbyScan()) return;
       if($('tbCh').checked && !outTo && !inGame && Date.now() - outAt > 15000){ await sendOne(); return; }
-      if(!outTo) status('Waiting' + (a.length ? ' (' + a.join(', ') + ')' : ' for a challenge from anyone'));
+      if(!outTo) status('Lobby: ' + lobbySeen + ' searching. Waiting' + (a.length ? ' (' + a.join(', ') + ')' : ' for a challenge from anyone'));
     }catch(e){ busy = false; console.error(e); status('Error: ' + e.message); }
   }
 })();
