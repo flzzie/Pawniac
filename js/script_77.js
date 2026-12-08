@@ -1,7 +1,7 @@
 // TEMPORARY test bot, for testing the cheat detection. Delete this file and its <script> tag in index.html after the test.
 // Open the site once with  ?testbot=1  while logged in as the test account. After that the panel comes back by itself in that browser.
 // It accepts challenges (from the listed usernames, or from anyone if the list is empty), and can also send challenges to the listed
-// usernames. It also joins anyone searching in the lobby (Find opponent), whatever the variant and time control. It plays standard, Hand & Brain, Double Move (with the site's own Double Move search) and Piece Auction. Standard-style play is Stockfish limited to about 1600. It never joins the random queue.
+// usernames. It also joins anyone searching in the lobby (Find opponent), whatever the variant and time control. It plays standard, Hand & Brain, Double Move (with the site's own Double Move search) and Piece Auction. Standard-style play is Stockfish limited to about 1740. It never joins the random queue.
 (function(){
   var KEY = 'pawniac-testbot-allow', LIM = 'pawniac-testbot-limit', AUTO = 'pawniac-testbot-auto', RUN = 'pawniac-testbot-run',
       ELO = 'pawniac-testbot-elo', CH = 'pawniac-testbot-ch', CHV = 'pawniac-testbot-chv', CHT = 'pawniac-testbot-cht';
@@ -33,18 +33,18 @@
   function raw(){ return String($('tbAllow').value || '').split(',').map(function(s){ return s.trim(); }).filter(Boolean); }
   function init(){
     $('tbAllow').value = get(KEY, ''); $('tbLimit').value = get(LIM, '10');
-    $('tbCh').checked = get(CH, '0') === '1'; $('tbVar').value = get(CHV, 'standard'); $('tbTc').value = get(CHT, '5+3'); $('tbElo').value = get(ELO, '1600');
+    $('tbCh').checked = get(CH, '0') === '1'; $('tbVar').value = get(CHV, 'standard'); $('tbTc').value = get(CHT, '5+3'); $('tbElo').value = get(ELO, '1740');
     $('tbGo').onclick = function(){ on ? stop('Stopped.') : start(); };
     if(get(RUN, '') === '1') start();
   }
   async function start(){
     put(KEY, $('tbAllow').value); put(LIM, $('tbLimit').value); put(RUN, '1');
-    put(CH, $('tbCh').checked ? '1' : '0'); put(CHV, $('tbVar').value); put(CHT, $('tbTc').value || '5+3'); put(ELO, $('tbElo').value || '1600');
+    put(CH, $('tbCh').checked ? '1' : '0'); put(CHV, $('tbVar').value); put(CHT, $('tbTc').value || '5+3'); put(ELO, $('tbElo').value || '1740');
     on = true; games = 0; wasInGame = false; outTo = null;
     $('tbGo').textContent = 'Stop';
     try{ if(navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); }catch(e){}
     status('Running.');
-    timer = setInterval(tick, 800);
+    timer = setInterval(tick, 300);
   }
   function stop(msg){
     put(RUN, '0'); on = false; clearInterval(timer); try{ if(lock) lock.release(); }catch(e){}
@@ -53,7 +53,7 @@
   }
 
   // ---- engine: best move from the site's Stockfish, optionally only among some moves ----
-  async function best(fen, only){
+  async function best(fen, only, mt){
     var SF = window.PawniacSF; if(!SF) return null;
     var w = await SF.get();
     return SF.queue(function(){
@@ -73,12 +73,12 @@
           }
         };
         w.addEventListener('message', h);
-        var elo = Math.max(1320, Math.min(3190, parseInt(get(ELO, '1600'), 10) || 1600));
+        var elo = Math.max(1320, Math.min(3190, parseInt(get(ELO, '1740'), 10) || 1600));
         w.postMessage('setoption name MultiPV value 3');
         w.postMessage('setoption name UCI_LimitStrength value ' + (elo < 3190 ? 'true' : 'false'));
         w.postMessage('setoption name UCI_Elo value ' + elo);
         w.postMessage('position fen ' + fen);
-        w.postMessage('go movetime 500' + (only && only.length ? ' searchmoves ' + only.join(' ') : ''));
+        w.postMessage('go movetime ' + (mt || 500) + (only && only.length ? ' searchmoves ' + only.join(' ') : ''));
       });
     });
   }
@@ -96,16 +96,29 @@
   }
   // Thinking time like a person: obvious captures and forced moves are quick, clear positions take a few seconds, and from about
   // move 15 a position with 2 or 3 close options takes 5 to 6 seconds. The engine search itself already took about 0.5 s of it.
-  function thinkMs(fen, uci, ply){
+  function thinkMs(fen, uci, ply, g, side){
     var r = function(a, b){ return a + Math.random() * (b - a); };
     var ch = null; try{ ch = new Chess(fen); }catch(e){}
     var cap = !!(ch && uci && ch.get(uci.slice(2, 4)));
     var legal = ch ? ch.moves().length : 20, i = lastInfo || {n:1, gap:9999, close:1};
-    if(legal === 1 || i.gap >= 300) return r(900, 1600);
-    if(cap && i.gap >= 120) return r(1000, 2000);
-    if(ply >= 30 && i.close >= 2) return r(5000, 6200);
-    if(i.close >= 2) return r(3000, 4500);
-    return r(1800, 3000);
+    // shorter games get shorter thinking: 5 minutes is the full scale, 1 minute is a fifth, and a low clock goes faster still
+    var k = 1, c = g && g.clock;
+    if(c && c.initialSec) k = c.initialSec <= 120 ? 0.12 : Math.min(1, Math.max(0.2, c.initialSec / 300));
+    var left = c && (side === 'w' ? c.whiteMs : c.blackMs); if(left && left < 15000) k *= 0.3;
+    var t;
+    if(legal === 1 || i.gap >= 300) t = r(600, 1100);
+    else if(cap && i.gap >= 120) t = r(900, 1600);
+    else if(ply >= 30 && i.close >= 2) t = r(3500, 5000);
+    else if(i.close >= 2) t = r(2000, 3200);
+    else t = r(1200, 2200);
+    return t * k;
+  }
+  // search time and pace: under 15 s on the clock it moves almost instantly, bullet (2 minutes or less) is quick all game
+  function pace(g, side){
+    var c = g.clock || {}, left = side === 'w' ? c.whiteMs : c.blackMs;
+    if(left && left < 15000) return {mt:100, panic:true};
+    if(c.initialSec && c.initialSec <= 120) return {mt:250};
+    return {mt:500};
   }
   function uciOf(m){ return m.from + m.to + (m.promotion || ''); }
   function click(sq){ var c = document.querySelector('#screen-game .sq[data-sq="' + sq + '"]'); if(c) c.click(); }
@@ -137,7 +150,7 @@
     var B = window.PawniacDoubleBot, PD = window.PawniacDouble; if(!B || !PD) return null;
     var key = g.fen + '|' + (g.movesLeft || 1) + '|' + (g.moveLog || []).length;
     if(key === lastDbl) return null;   // already sent a move for this position, wait for the database to catch up
-    var elo = parseInt(get(ELO, '1600'), 10) || 1600, skill = elo < 1300 ? 5 : elo < 1500 ? 10 : elo < 1900 ? 15 : 20;
+    var elo = parseInt(get(ELO, '1740'), 10) || 1600, skill = elo < 1300 ? 5 : elo < 1500 ? 10 : elo < 1900 ? 15 : 20;
     var game = {
       fen: function(){ return g.fen; }, turn: function(){ return g.turn; }, left: function(){ return g.movesLeft || 1; },
       moves: function(o){ return new PD.Chess(g.fen).moves(o); }
@@ -197,7 +210,7 @@
   }
 
   async function playTurn(g, r){
-    var fen = g.fen, uci = null, team = g.mode === 'team';
+    var fen = g.fen, uci = null, team = g.mode === 'team', pc2 = {mt:500};
     if(g.status === 'auction'){ auctionTurn(g, r); return; }
     if(g.variant === 'double'){
       if(g.turn !== r.side){ status('In a game: waiting for the opponent.'); return; }
@@ -218,12 +231,13 @@
       var legal = new Chess(fen).moves({verbose:true});
       var only = announced === 'std' ? null : legal.filter(function(m){ return m.piece === announced; }).map(uciOf);
       if(only && !only.length) return;
-      uci = await best(fen, only);
+      pc2 = pace(g, r.side);
+      uci = await best(fen, only, pc2.mt);
       var okMove = false;
       try{ okMove = !!uci && uci !== '(none)' && new Chess(fen).moves({verbose:true}).some(function(m){ return uciOf(m) === uci; }); }catch(e){}
       if(!okMove){ uci = fallbackMove(fen, only); if(uci) status('In a game: the engine gave no usable move, playing a backup move.'); else { status('In a game: no legal move found (' + fen + ')'); return; } }
     }
-    var wait = (g.variant === 'double' || !lastInfo) ? 300 + Math.random() * 700 : Math.max(200, thinkMs(fen, uci, (g.moveLog || []).length) - 500);
+    var wait = (g.variant === 'double' || !lastInfo) ? 300 + Math.random() * 700 : (pc2.panic ? 60 + Math.random() * 240 : Math.max(60, thinkMs(fen, uci, (g.moveLog || []).length, g, r.side) - pc2.mt));
     lastInfo = null;
     await new Promise(function(res){ setTimeout(res, wait); });
     if(on && uci && uci !== '(none)' && gameState && gameState.fen === fen){ play(uci); status('In a game: played ' + uci); }
