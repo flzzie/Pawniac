@@ -1,0 +1,23 @@
+const fs = require('fs'), L = require('./logic');
+const P = L.parsePlayers(fs.readFileSync(__dirname + '/data/guess_players.txt', 'utf8'));
+const m = L.buildMatcher(P);
+let bad = 0;
+function ok(c, msg){ if(!c){ bad++; console.log('FAIL', msg); } }
+ok(P.length === 130, 'players ' + P.length);
+P.forEach(function(p){ if(!L.COUNTRY[p.fed]) ok(false, 'no country name for ' + p.fed); });
+const by = n => P.find(p => p.raw.indexOf(n) === 0);
+const c = by('Carlsen');
+['Magnus Carlsen', 'carlsen', 'Carlsen, Magnus', 'magnus', 'MAGNUS'].forEach(g => ok(m(c, g), 'carlsen ' + g));
+ok(!m(c, 'caruana'), 'carlsen != caruana');
+ok(m(by('Nepomniachtchi'), 'nepo'), 'nepo');
+ok(m(by('Praggnanandhaa'), 'pragg'), 'pragg'); ok(m(by('Praggnanandhaa'), 'Rameshbabu Praggnanandhaa'), 'pragg full');
+ok(m(by('Vachier'), 'MVL'), 'mvl'); ok(m(by('Gukesh'), 'gukesh'), 'gukesh'); ok(m(by('Hou'), 'hou yifan'), 'hou yifan');
+ok(m(by('Anand'), 'Vishy Anand'), 'vishy');
+ok(!m(by('Wei, Yi'), 'yi'), 'too short token');
+ok(!m(by('Muzychuk, Anna'), 'muzychuk'), 'two muzychuks, surname alone must not match');
+ok(m(by('Muzychuk, Anna'), 'anna muzychuk'), 'anna muzychuk');
+console.log(L.makeClues(c).join('\n')); console.log(L.makeClues(by('Gukesh')).join('\n')); console.log(L.makeClues(by('Goryachkina')).join('\n'));
+ok(L.pointsFor(1) === 6 && L.pointsFor(6) === 1, 'points');
+ok(L.istHM(Date.UTC(2026, 11, 8, 14, 30)) === 20 * 60, 'ist 14:30 UTC = 20:00');
+console.log(bad ? bad + ' FAILED' : 'all ok');
+process.exit(bad ? 1 : 0);

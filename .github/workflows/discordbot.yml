@@ -1,0 +1,38 @@
+# Runs the Pawniac Discord bot on GitHub Actions. A run lasts about 5.5 hours. The next run waits (concurrency) and starts when this one stops,
+# and the 30 minute schedule restarts the chain if it ever breaks. Expect a gap of about a minute at each restart.
+# Needs the repo secret DISCORD_TOKEN. Repo variables (Settings > Secrets and variables > Actions > Variables):
+#   DISCORD_GUILD_ID, WELCOME_CHANNEL_ID, GUESS_CHANNEL_ID, CHAT_CHANNEL_ID  (optional: GUESS_AT_IST like 20:00, QUIET_HOURS, MAX_REVIVES_PER_DAY)
+name: Discord bot
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/30 * * * *"
+permissions:
+  contents: read
+concurrency:
+  group: discordbot
+  cancel-in-progress: false
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    if: ${{ github.repository == 'flzzie/Pawniac' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: tools/discord-bot/package.json }
+      - run: npm install --no-audit --no-fund
+        working-directory: tools/discord-bot
+      - run: node test.js
+        working-directory: tools/discord-bot
+      - run: node bot.js
+        working-directory: tools/discord-bot
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          DISCORD_GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
+          WELCOME_CHANNEL_ID: ${{ vars.WELCOME_CHANNEL_ID }}
+          GUESS_CHANNEL_ID: ${{ vars.GUESS_CHANNEL_ID }}
+          CHAT_CHANNEL_ID: ${{ vars.CHAT_CHANNEL_ID }}
+          GUESS_AT_IST: ${{ vars.GUESS_AT_IST }}
+          QUIET_HOURS: ${{ vars.QUIET_HOURS }}
+          MAX_REVIVES_PER_DAY: ${{ vars.MAX_REVIVES_PER_DAY }}

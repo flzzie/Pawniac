@@ -1,0 +1,9 @@
+{
+  "name": "pawniac-discord-bot",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pawniac Discord bot: welcome ping, /profile, Guess the player and a dead-chat reviver. Runs on GitHub Actions.",
+  "main": "bot.js",
+  "scripts": { "test": "node test.js", "start": "node bot.js" },
+  "dependencies": { "discord.js": "14.16.3" }
+}

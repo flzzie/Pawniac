@@ -1,0 +1,130 @@
+Carlsen, Magnus | NOR | GM | 2804 | 1990 | M
+Caruana, Fabiano | USA | GM | 2792 | 1992 | M
+Nakamura, Hikaru | USA | GM | 2792 | 1987 | M
+Sindarov, Javokhir | UZB | GM | 2782 | 2005 | M
+Wei, Yi | CHN | GM | 2758 | 1999 | M
+So, Wesley | USA | GM | 2757 | 1993 | M
+Firouzja, Alireza | FRA | GM | 2756 | 2003 | M
+Giri, Anish | NED | GM | 2756 | 1994 | M
+Abdusattorov, Nodirbek | UZB | GM | 2751 | 2004 | M
+Praggnanandhaa R | IND | GM | 2751 | 2005 | M
+Keymer, Vincent | GER | GM | 2750 | 2004 | M
+Duda, Jan-Krzysztof | POL | GM | 2740 | 1998 | M
+Anand, Viswanathan | IND | GM | 2739 | 1969 | M
+Dominguez Perez, Leinier | USA | GM | 2732 | 1983 | M
+Le, Quang Liem | VIE | GM | 2731 | 1991 | M
+Nepomniachtchi, Ian | RUS | GM | 2725 | 1990 | M
+Erigaisi Arjun | IND | GM | 2724 | 2003 | M
+Van Foreest, Jorden | NED | GM | 2722 | 1999 | M
+Aronian, Levon | USA | GM | 2720 | 1982 | M
+Tabatabaei, M. Amin | IRI | GM | 2720 | 2001 | M
+Ding, Liren | CHN | GM | 2719 | 1992 | M
+Erdogmus, Yagiz Kaan | TUR | GM | 2719 | 2011 | M
+Rapport, Richard | HUN | GM | 2715 | 1996 | M
+Andreikin, Dmitry | FID | GM | 2714 | 1990 | M
+Niemann, Hans Moke | USA | GM | 2712 | 2003 | M
+Vachier-Lagrave, Maxime | FRA | GM | 2712 | 1990 | M
+Nihal Sarin | IND | GM | 2711 | 2004 | M
+Gukesh D | IND | GM | 2710 | 2006 | M
+Mamedyarov, Shakhriyar | AZE | GM | 2707 | 1985 | M
+Maghsoodloo, Parham | IRI | GM | 2705 | 2000 | M
+Yu, Yangyi | CHN | GM | 2702 | 1994 | M
+Yakubboev, Nodirbek | UZB | GM | 2698 | 2002 | M
+Martirosyan, Haik M. | ARM | GM | 2695 | 2000 | M
+Topalov, Veselin | BUL | GM | 2695 | 1975 | M
+Vidit, Santosh Gujrathi | IND | GM | 2693 | 1994 | M
+Suleymanli, Aydin | AZE | GM | 2692 | 2005 | M
+Fedoseev, Vladimir | SLO | GM | 2691 | 1995 | M
+Radjabov, Teimour | AZE | GM | 2689 | 1987 | M
+Wang, Hao | CHN | GM | 2687 | 1989 | M
+Liang, Awonder | USA | GM | 2685 | 2003 | M
+Esipenko, Andrey | RUS | GM | 2684 | 2002 | M
+Sarana, Alexey | SRB | GM | 2684 | 2000 | M
+Sevian, Samuel | USA | GM | 2684 | 2000 | M
+Pranesh M | IND | GM | 2680 | 2006 | M
+Aravindh, Chithambaram VR. | IND | GM | 2677 | 1999 | M
+Xiong, Jeffery | USA | GM | 2671 | 2000 | M
+Pranav, V | IND | GM | 2666 | 2006 | M
+Howell, David W L | ENG | GM | 2665 | 1990 | M
+Bluebaum, Matthias | GER | GM | 2664 | 1997 | M
+Murzin, Volodar | FID | GM | 2664 | 2006 | M
+Artemiev, Vladislav | RUS | GM | 2663 | 1998 | M
+Leko, Peter | HUN | GM | 2663 | 1979 | M
+Vitiugov, Nikita | ENG | GM | 2663 | 1987 | M
+Eljanov, Pavel | UKR | GM | 2662 | 1983 | M
+Anton Guijarro, David | ESP | GM | 2661 | 1995 | M
+Deac, Bogdan-Daniel | ROU | GM | 2661 | 2001 | M
+Dubov, Daniil | RUS | GM | 2661 | 1996 | M
+Harikrishna, Pentala | IND | GM | 2657 | 1986 | M
+Svane, Frederik | GER | GM | 2657 | 2004 | M
+Oparin, Grigoriy | USA | GM | 2656 | 1997 | M
+Karthikeyan, Murali | IND | GM | 2655 | 1999 | M
+Wojtaszek, Radoslaw | POL | GM | 2655 | 1987 | M
+Martinez Alcantara, Jose Eduardo | MEX | GM | 2654 | 1999 | M
+Morozevich, Alexander | RUS | GM | 2654 | 1977 | M
+Sargsyan, Shant | ARM | GM | 2653 | 2002 | M
+Tari, Aryan | NOR | GM | 2650 | 1999 | M
+Gurel, Ediz | TUR | GM | 2649 | 2008 | M
+Kasimdzhanov, Rustam | UZB | GM | 2648 | 1979 | M
+Kovalenko, Igor | UKR | GM | 2648 | 1988 | M
+Lazavik, Denis | BLR | GM | 2648 | 2006 | M
+Shankland, Sam | USA | GM | 2648 | 1991 | M
+Aryan Chopra | IND | GM | 2646 | 2001 | M
+Bu, Xiangzhi | CHN | GM | 2646 | 1985 | M
+Maurizzi, MarcAndria | FRA | GM | 2646 | 2007 | M
+Muradli, Mahammad | AZE | GM | 2645 | 2003 | M
+Robson, Ray | USA | GM | 2645 | 1994 | M
+Sadhwani, Raunak | IND | GM | 2645 | 2005 | M
+Hovhannisyan, Robert | ARM | GM | 2641 | 1991 | M
+Mishra, Abhimanyu | USA | GM | 2641 | 2009 | M
+Saric, Ivan | CRO | GM | 2641 | 1990 | M
+Gelfand, Boris | ISR | GM | 2640 | 1968 | M
+Onischuk, Alexander | USA | GM | 2639 | 1975 | M
+Theodorou, Nikolas | GRE | GM | 2639 | 2000 | M
+Maroroa Jones, Gawain C B | ENG | GM | 2637 | 1987 | M
+Woodward, Andy | USA | GM | 2635 | 2010 | M
+Christiansen, Johan-Sebastian | NOR | GM | 2634 | 1998 | M
+Hakobyan, Aram | ARM | GM | 2634 | 2001 | M
+Ivanchuk, Vasyl | UKR | GM | 2634 | 1969 | M
+Antipov, Mikhail Al. | USA | GM | 2633 | 1997 | M
+Lu, Shanglei | CHN | GM | 2632 | 1995 | M
+Mamedov, Rauf | AZE | GM | 2632 | 1988 | M
+Jacobson, Brandon | USA | GM | 2631 | 2003 | M
+Alekseenko, Kirill | AUT | GM | 2630 | 1997 | M
+Bjerre, Jonas Buhl | DEN | GM | 2630 | 2004 | M
+Grischuk, Alexander | RUS | GM | 2628 | 1983 | M
+Kollars, Dmitrij | GER | GM | 2628 | 1999 | M
+Xu, Xiangyu | CHN | GM | 2628 | 1999 | M
+Vokhidov, Shamsiddin | UZB | GM | 2627 | 2002 | M
+Dardha, Daniel | BEL | GM | 2626 | 2005 | M
+Korobov, Anton | UKR | GM | 2626 | 1985 | M
+Hou, Yifan | CHN | GM | 2596 | 1994 | F
+Zhu, Jiner | CHN | GM | 2559 | 2002 | F
+Ju, Wenjun | CHN | GM | 2553 | 1991 | F
+Goryachkina, Aleksandra | FID | GM | 2540 | 1998 | F
+Lei, Tingjie | CHN | GM | 2540 | 1997 | F
+Assaubayeva, Bibisara | KAZ | GM | 2537 | 2004 | F
+Tan, Zhongyi | CHN | GM | 2531 | 1991 | F
+Shuvalova, Polina | FID | WGM | 2527 | 2001 | F
+Muzychuk, Anna | UKR | GM | 2524 | 1990 | F
+Koneru, Humpy | IND | GM | 2520 | 1987 | F
+Lagno, Kateryna | RUS | GM | 2499 | 1989 | F
+Divya Deshmukh | IND | GM | 2488 | 2005 | F
+Kosteniuk, Alexandra | SUI | GM | 2478 | 1984 | F
+Kashlinskaya, Alina | POL | WGM | 2474 | 1993 | F
+Lee, Alice | USA | WGM | 2473 | 2009 | F
+Song, Yuxin | CHN | WGM | 2468 | 2005 | F
+Dzagnidze, Nana | GEO | GM | 2467 | 1987 | F
+Batsiashvili, Nino | GEO | GM | 2463 | 1987 | F
+Muzychuk, Mariya | UKR | GM | 2463 | 1992 | F
+Vaishali, Rameshbabu | IND | GM | 2456 | 2001 | F
+Yip, Carissa | USA | WGM | 2453 | 2003 | F
+Tsolakidou, Stavroula | GRE | WGM | 2452 | 2000 | F
+Khamdamova, Afruza | UZB | WGM | 2445 | 2009 | F
+Dronavalli, Harika | IND | GM | 2444 | 1991 | F
+Nurman, Alua | KAZ | WGM | 2440 | 2007 | F
+Khotenashvili, Bella | GEO | GM | 2436 | 1988 | F
+Salimova, Nurgyul | BUL | WGM | 2435 | 2003 | F
+Garifullina, Leya | FID | WGM | 2431 | 2004 | F
+Shukhman, Anna | FID | WGM | 2423 | 2009 | F
+Zhao, Xue | CHN | GM | 2422 | 1985 | F
