@@ -1,7 +1,7 @@
 // TEMPORARY test bot, for testing the cheat detection. Delete this file and its <script> tag in index.html after the test.
 // Open the site once with  ?testbot=1  while logged in as the test account. After that the panel comes back by itself in that browser.
 // It accepts challenges (from the listed usernames, or from anyone if the list is empty), and can also send challenges to the listed
-// usernames. It also joins anyone searching in the lobby (Find opponent), whatever the variant and time control. It plays standard, Hand & Brain, Double Move (with the site's own Double Move search) and Piece Auction. Standard-style play is Stockfish limited to about 1600. It never joins the random queue.
+// usernames. It also joins anyone searching in the lobby (Find opponent), whatever the variant and time control. It plays standard, Hand & Brain, Double Move (with the site's own Double Move search) and Piece Auction. Standard-style play is Stockfish limited to about 2200. It never joins the random queue.
 (function(){
   var KEY = 'pawniac-testbot-allow', LIM = 'pawniac-testbot-limit', AUTO = 'pawniac-testbot-auto', RUN = 'pawniac-testbot-run',
       ELO = 'pawniac-testbot-elo', CH = 'pawniac-testbot-ch', CHV = 'pawniac-testbot-chv', CHT = 'pawniac-testbot-cht';
@@ -33,13 +33,13 @@
   function raw(){ return String($('tbAllow').value || '').split(',').map(function(s){ return s.trim(); }).filter(Boolean); }
   function init(){
     $('tbAllow').value = get(KEY, ''); $('tbLimit').value = get(LIM, '10');
-    $('tbCh').checked = get(CH, '0') === '1'; $('tbVar').value = get(CHV, 'standard'); $('tbTc').value = get(CHT, '5+3'); $('tbElo').value = get(ELO, '1600');
+    $('tbCh').checked = get(CH, '0') === '1'; $('tbVar').value = get(CHV, 'standard'); $('tbTc').value = get(CHT, '5+3'); $('tbElo').value = get(ELO, '2200');
     $('tbGo').onclick = function(){ on ? stop('Stopped.') : start(); };
     if(get(RUN, '') === '1') start();
   }
   async function start(){
     put(KEY, $('tbAllow').value); put(LIM, $('tbLimit').value); put(RUN, '1');
-    put(CH, $('tbCh').checked ? '1' : '0'); put(CHV, $('tbVar').value); put(CHT, $('tbTc').value || '5+3'); put(ELO, $('tbElo').value || '1600');
+    put(CH, $('tbCh').checked ? '1' : '0'); put(CHV, $('tbVar').value); put(CHT, $('tbTc').value || '5+3'); put(ELO, $('tbElo').value || '2200');
     on = true; games = 0; wasInGame = false; outTo = null;
     $('tbGo').textContent = 'Stop';
     try{ if(navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); }catch(e){}
@@ -73,7 +73,7 @@
           }
         };
         w.addEventListener('message', h);
-        var elo = Math.max(1320, Math.min(3190, parseInt(get(ELO, '1600'), 10) || 1600));
+        var elo = Math.max(1320, Math.min(3190, parseInt(get(ELO, '2200'), 10) || 1600));
         w.postMessage('setoption name MultiPV value 3');
         w.postMessage('setoption name UCI_LimitStrength value ' + (elo < 3190 ? 'true' : 'false'));
         w.postMessage('setoption name UCI_Elo value ' + elo);
@@ -137,7 +137,7 @@
     var B = window.PawniacDoubleBot, PD = window.PawniacDouble; if(!B || !PD) return null;
     var key = g.fen + '|' + (g.movesLeft || 1) + '|' + (g.moveLog || []).length;
     if(key === lastDbl) return null;   // already sent a move for this position, wait for the database to catch up
-    var elo = parseInt(get(ELO, '1600'), 10) || 1600, skill = elo < 1300 ? 5 : elo < 1500 ? 10 : elo < 1900 ? 15 : 20;
+    var elo = parseInt(get(ELO, '2200'), 10) || 1600, skill = elo < 1300 ? 5 : elo < 1500 ? 10 : elo < 1900 ? 15 : 20;
     var game = {
       fen: function(){ return g.fen; }, turn: function(){ return g.turn; }, left: function(){ return g.movesLeft || 1; },
       moves: function(o){ return new PD.Chess(g.fen).moves(o); }
