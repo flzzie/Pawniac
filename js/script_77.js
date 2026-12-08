@@ -58,11 +58,14 @@
     var w = await SF.get();
     return SF.queue(function(){
       return new Promise(function(res){
-        var sc = {};
+        var sc = {}, done = false;
+        // if the engine never answers (odd custom positions), give up after 4 s so the queue is not blocked for good
+        var to = setTimeout(function(){ if(done) return; done = true; w.removeEventListener('message', h); try{ w.postMessage('stop'); }catch(e){} res(null); }, 4000);
         var h = function(e){
           var s = String(e.data), m = /multipv (\d+) .*?score (cp|mate) (-?\d+)/.exec(s);
           if(m && s.indexOf(' pv ') > -1) sc[m[1]] = m[2] === 'mate' ? (m[3] > 0 ? 10000 - +m[3] : -10000 - +m[3]) : +m[3];
           if(s.indexOf('bestmove') === 0){
+            if(done) return; done = true; clearTimeout(to);
             w.removeEventListener('message', h); w.postMessage('setoption name UCI_LimitStrength value false');
             var v = Object.keys(sc).map(function(k){ return sc[k]; }).sort(function(a, b){ return b - a; });
             lastInfo = {n: v.length, gap: v.length > 1 ? v[0] - v[1] : 9999, close: v.filter(function(x){ return v[0] - x <= 40; }).length};
@@ -80,6 +83,17 @@
     });
   }
   var lastInfo = null;
+  // Backup when the engine gives nothing or an illegal move: take the biggest capture, else a random legal move.
+  function fallbackMove(fen, only){
+    try{
+      var ms = new Chess(fen).moves({verbose:true});
+      if(only && only.length) ms = ms.filter(function(m){ return only.indexOf(uciOf(m)) > -1; });
+      if(!ms.length) return null;
+      var top = null, tv = -1;
+      ms.forEach(function(m){ var v = (m.captured ? VAL[m.captured] || 1 : 0) + Math.random(); if(v > tv){ top = m; tv = v; } });
+      return uciOf(top);
+    }catch(e){ return null; }
+  }
   // Thinking time like a person: obvious captures and forced moves are quick, clear positions take a few seconds, and from about
   // move 15 a position with 2 or 3 close options takes 5 to 6 seconds. The engine search itself already took about 0.5 s of it.
   function thinkMs(fen, uci, ply){
@@ -205,6 +219,9 @@
       var only = announced === 'std' ? null : legal.filter(function(m){ return m.piece === announced; }).map(uciOf);
       if(only && !only.length) return;
       uci = await best(fen, only);
+      var okMove = false;
+      try{ okMove = !!uci && uci !== '(none)' && new Chess(fen).moves({verbose:true}).some(function(m){ return uciOf(m) === uci; }); }catch(e){}
+      if(!okMove){ uci = fallbackMove(fen, only); if(uci) status('In a game: the engine gave no usable move, playing a backup move.'); else { status('In a game: no legal move found (' + fen + ')'); return; } }
     }
     var wait = (g.variant === 'double' || !lastInfo) ? 300 + Math.random() * 700 : Math.max(200, thinkMs(fen, uci, (g.moveLog || []).length) - 500);
     lastInfo = null;
