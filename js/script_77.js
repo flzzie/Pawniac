@@ -189,7 +189,7 @@
       if(g.turn !== r.side){ status('In a game: waiting for the opponent.'); return; }
       uci = await doubleMove(g);
     } else {
-      var announced = g.announced;
+      var announced = g.variant === 'auction' ? 'std' : g.announced;   // Piece Auction is normal chess once the armies are placed: nothing to announce
       if(team && r.role === 'brain'){
         if(g.turn !== r.side || announced){ status('In a game: waiting for the Hand.'); return; }
         var b0 = await best(fen, null); if(!b0 || b0 === '(none)') return;
