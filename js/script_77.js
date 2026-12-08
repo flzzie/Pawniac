@@ -44,7 +44,7 @@
     $('tbGo').textContent = 'Stop';
     try{ if(navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); }catch(e){}
     status('Running.');
-    timer = setInterval(tick, 800);
+    timer = setInterval(tick, 300);
   }
   function stop(msg){
     put(RUN, '0'); on = false; clearInterval(timer); try{ if(lock) lock.release(); }catch(e){}
@@ -53,7 +53,7 @@
   }
 
   // ---- engine: best move from the site's Stockfish, optionally only among some moves ----
-  async function best(fen, only){
+  async function best(fen, only, mt){
     var SF = window.PawniacSF; if(!SF) return null;
     var w = await SF.get();
     return SF.queue(function(){
@@ -78,7 +78,7 @@
         w.postMessage('setoption name UCI_LimitStrength value ' + (elo < 3190 ? 'true' : 'false'));
         w.postMessage('setoption name UCI_Elo value ' + elo);
         w.postMessage('position fen ' + fen);
-        w.postMessage('go movetime 500' + (only && only.length ? ' searchmoves ' + only.join(' ') : ''));
+        w.postMessage('go movetime ' + (mt || 500) + (only && only.length ? ' searchmoves ' + only.join(' ') : ''));
       });
     });
   }
@@ -103,7 +103,7 @@
     var legal = ch ? ch.moves().length : 20, i = lastInfo || {n:1, gap:9999, close:1};
     // shorter games get shorter thinking: 5 minutes is the full scale, 1 minute is a fifth, and a low clock goes faster still
     var k = 1, c = g && g.clock;
-    if(c && c.initialSec) k = Math.min(1, Math.max(0.2, c.initialSec / 300));
+    if(c && c.initialSec) k = c.initialSec <= 120 ? 0.12 : Math.min(1, Math.max(0.2, c.initialSec / 300));
     var left = c && (side === 'w' ? c.whiteMs : c.blackMs); if(left && left < 15000) k *= 0.3;
     var t;
     if(legal === 1 || i.gap >= 300) t = r(600, 1100);
@@ -112,6 +112,13 @@
     else if(i.close >= 2) t = r(2000, 3200);
     else t = r(1200, 2200);
     return t * k;
+  }
+  // search time and pace: under 15 s on the clock it moves almost instantly, bullet (2 minutes or less) is quick all game
+  function pace(g, side){
+    var c = g.clock || {}, left = side === 'w' ? c.whiteMs : c.blackMs;
+    if(left && left < 15000) return {mt:100, panic:true};
+    if(c.initialSec && c.initialSec <= 120) return {mt:250};
+    return {mt:500};
   }
   function uciOf(m){ return m.from + m.to + (m.promotion || ''); }
   function click(sq){ var c = document.querySelector('#screen-game .sq[data-sq="' + sq + '"]'); if(c) c.click(); }
@@ -203,7 +210,7 @@
   }
 
   async function playTurn(g, r){
-    var fen = g.fen, uci = null, team = g.mode === 'team';
+    var fen = g.fen, uci = null, team = g.mode === 'team', pc2 = {mt:500};
     if(g.status === 'auction'){ auctionTurn(g, r); return; }
     if(g.variant === 'double'){
       if(g.turn !== r.side){ status('In a game: waiting for the opponent.'); return; }
@@ -224,12 +231,13 @@
       var legal = new Chess(fen).moves({verbose:true});
       var only = announced === 'std' ? null : legal.filter(function(m){ return m.piece === announced; }).map(uciOf);
       if(only && !only.length) return;
-      uci = await best(fen, only);
+      pc2 = pace(g, r.side);
+      uci = await best(fen, only, pc2.mt);
       var okMove = false;
       try{ okMove = !!uci && uci !== '(none)' && new Chess(fen).moves({verbose:true}).some(function(m){ return uciOf(m) === uci; }); }catch(e){}
       if(!okMove){ uci = fallbackMove(fen, only); if(uci) status('In a game: the engine gave no usable move, playing a backup move.'); else { status('In a game: no legal move found (' + fen + ')'); return; } }
     }
-    var wait = (g.variant === 'double' || !lastInfo) ? 300 + Math.random() * 700 : Math.max(100, thinkMs(fen, uci, (g.moveLog || []).length, g, r.side) - 500);
+    var wait = (g.variant === 'double' || !lastInfo) ? 300 + Math.random() * 700 : (pc2.panic ? 60 + Math.random() * 240 : Math.max(60, thinkMs(fen, uci, (g.moveLog || []).length, g, r.side) - pc2.mt));
     lastInfo = null;
     await new Promise(function(res){ setTimeout(res, wait); });
     if(on && uci && uci !== '(none)' && gameState && gameState.fen === fen){ play(uci); status('In a game: played ' + uci); }
