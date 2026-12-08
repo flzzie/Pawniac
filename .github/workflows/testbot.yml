@@ -28,4 +28,4 @@ jobs:
           BOT_CHALLENGE: ${{ vars.BOT_CHALLENGE }}   # 1 = also send challenges to the BOT_ALLOW usernames
           BOT_VARIANT: ${{ vars.BOT_VARIANT }}       # standard, hb, double or auction
           BOT_TC: ${{ vars.BOT_TC }}                 # for example 5+3
-          BOT_ELO: ${{ vars.BOT_ELO }}               # strength, default 2200
+          BOT_ELO: ${{ vars.BOT_ELO }}               # strength, default 1740
