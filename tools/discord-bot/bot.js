@@ -8,7 +8,8 @@ const env = process.env;
 const TOKEN = env.DISCORD_TOKEN, GUILD = env.DISCORD_GUILD_ID;
 const WELCOME = env.WELCOME_CHANNEL_ID, GUESS = env.GUESS_CHANNEL_ID, CHAT = env.CHAT_CHANNEL_ID;
 const GUESS_AT = (env.GUESS_AT_IST || '20:00').split(':'), GUESS_MIN = (+GUESS_AT[0] || 20) * 60 + (+GUESS_AT[1] || 0);
-const QUIET_H = +env.QUIET_HOURS || 3, MAX_REVIVES = +env.MAX_REVIVES_PER_DAY || 2, FROM_H = +env.REVIVE_FROM_HOUR || 10, TO_H = +env.REVIVE_TO_HOUR || 22, MIN_GAP_H = 4;
+const num = (v, d) => (v === undefined || v === '' || isNaN(+v)) ? d : +v;
+const QUIET_H = num(env.QUIET_HOURS, 3), MAX_REVIVES = num(env.MAX_REVIVES_PER_DAY, 8), FROM_H = num(env.REVIVE_FROM_HOUR, 0), TO_H = num(env.REVIVE_TO_HOUR, 24), MIN_GAP_H = num(env.QUIET_HOURS, 3);   // any hour, 3 quiet hours, at most 1 every 3 hours
 const RUN_MIN = +env.RUN_MINUTES || 330, CLUE_MS = (+env.CLUE_SECONDS || 30) * 1000;
 const DB = 'https://anythingchess-46f24-default-rtdb.firebaseio.com/hb';
 if(!TOKEN){ console.error('DISCORD_TOKEN is not set'); process.exit(1); }
@@ -135,7 +136,7 @@ async function reviveTick(){
     const mine = msgs.filter(m => m.author.id === client.user.id && HOT_RE.test(m.content));
     if(mine.filter(m => m.createdTimestamp >= L.istMidnight(now)).length >= MAX_REVIVES) return;
     if(mine[0] && now - mine[0].createdTimestamp < MIN_GAP_H * 3600000) return;
-    const lastType = mine[0] ? HOT_RE.exec(mine[0].content)[1] : 'Question';
+    const lastType = mine[0] ? HOT_RE.exec(mine[0].content)[1] : 'Hot take';   // so the first post is a question
     const type = lastType === 'Hot take' ? 'Question' : 'Hot take';
     const bank = prompts[type === 'Hot take' ? 'hot' : 'question'];
     const used = mine.map(m => m.content);

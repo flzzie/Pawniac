@@ -16,5 +16,5 @@ It runs on GitHub Actions (`.github/workflows/discordbot.yml`): about 5.5 hours 
 
 ## Notes
 - Hot takes and questions are in `data/prompts.json`. The players for Guess the player are in `data/guess_players.txt`.
-- The reviver only posts between 10:00 and 22:00 India time, after 3 quiet hours, at most 2 a day, and never twice in a row.
+- The reviver posts at any hour, after 3 quiet hours, at most one every 3 hours, and never twice in a row. It starts with a question, then alternates with a hot take. To limit the hours or the number a day, set the variables `REVIVE_FROM_HOUR`, `REVIVE_TO_HOUR` (India time) and `MAX_REVIVES_PER_DAY`.
 - `node test.js` checks the clue and name-matching logic.
