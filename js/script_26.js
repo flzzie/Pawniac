@@ -164,6 +164,8 @@
         askUsername(user, 'That name is not allowed - try another.', name);
         return;
       }
+      // count the new player for the home page (this screen does not go through claimUsername, so it was never counted)
+      try{ db.ref('hb/counters/players/total').transaction(function(c){ return (c || 0) + 1; }).catch(function(){}); }catch(e){}
       var profile = {rating:1200, games:0};
       await kset('hb:leaderboard:' + name, profile, true);
       ME = {username:name};
