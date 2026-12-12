@@ -1903,14 +1903,46 @@
 
 
   // ---- your analyzed games (kept on this device only, nothing is uploaded) and Reanalyze ----
-  var HIST_KEY = 'pawniac-an-hist', HIST_MAX = 20;
+  var HIST_KEY = 'pawniac-an-hist', HIST_MAX = 50;
   var DEPTH_NAME = {300: 'Fast', 800: 'Balanced', 2000: 'Deep'};
-  function readHist(){ try{ var a = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); return Array.isArray(a) ? a : []; }catch(e){ return []; } }
-  function saveHist(a){
+  function localHist(){ try{ var a = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); return Array.isArray(a) ? a : []; }catch(e){ return []; } }
+  function histRef(){ try{ var u = (typeof ME !== 'undefined' && ME && ME.username) || ''; return (u && typeof db !== 'undefined') ? db.ref('hb/analysisHist/' + u) : null; }catch(e){ return null; } }
+  function histEntry(a){
+    var e = {t: Date.now(), pgn: a.srcText, side: a.me, ms: a.ms || 800, w: String((a.hdr && a.hdr.White) || 'White').slice(0, 60), b: String((a.hdr && a.hdr.Black) || 'Black').slice(0, 60), r: String((a.hdr && a.hdr.Result) || '').slice(0, 10), nm: a.notMine ? 1 : 0};
+    if(a.tc && typeof a.tc.min === 'number' && a.tc.min > 0) e.tc = {min: a.tc.min, inc: +a.tc.inc || 0};
+    return e;
+  }
+  function saveLocal(e){
+    var list = localHist().filter(function(h){ return h.pgn !== e.pgn || h.side !== e.side; });
+    list.unshift(e);
+    try{ localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, HIST_MAX))); }catch(x){}
+  }
+  // the list lives in Firebase (hb/analysisHist/<you>) so it follows you to any device; without a login it stays in this browser
+  async function saveHist(a){
     if(!a || !a.srcText || a.srcText.length > 20000) return;
-    var list = readHist().filter(function(h){ return h.pgn !== a.srcText || h.side !== a.me; });
-    list.unshift({t: Date.now(), pgn: a.srcText, side: a.me, ms: a.ms || 800, w: (a.hdr && a.hdr.White) || 'White', b: (a.hdr && a.hdr.Black) || 'Black', r: (a.hdr && a.hdr.Result) || '', nm: a.notMine ? 1 : 0, tc: a.tc || null});
-    try{ localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, HIST_MAX))); }catch(e){}
+    var e = histEntry(a), ref = histRef();
+    if(!ref){ saveLocal(e); return; }
+    try{
+      var snap = await ref.orderByKey().limitToLast(HIST_MAX + 1).once('value'), cur = snap.val() || {}, up = {};
+      Object.keys(cur).forEach(function(k){ if(cur[k] && cur[k].pgn === e.pgn && cur[k].side === e.side) up[k] = null; });   // same game again: replace it
+      up['a' + e.t + '_' + Math.random().toString(36).slice(2, 6)] = e;    // time first, so keys sort oldest to newest
+      var keep = Object.keys(cur).filter(function(k){ return up[k] !== null; }).sort();
+      for(var i = 0; keep.length + 1 - i > HIST_MAX; i++) up[keep[i]] = null;                                              // keep the newest HIST_MAX
+      await ref.update(up);
+    }catch(err){ saveLocal(e); }
+  }
+  async function loadHist(){
+    var ref = histRef(), local = localHist();
+    if(!ref) return local;
+    try{
+      if(local.length){                                   // earlier analyses saved in this browser move to your account once
+        var up = {}; local.slice(0, HIST_MAX).forEach(function(h){ if(h && h.pgn && h.pgn.length <= 20000) up['a' + (+h.t || Date.now()) + '_' + Math.random().toString(36).slice(2, 6)] = h; });
+        await ref.update(up);
+        try{ localStorage.removeItem(HIST_KEY); }catch(x){}
+      }
+      var snap = await ref.orderByKey().limitToLast(HIST_MAX).once('value'), v = snap.val() || {};
+      return Object.keys(v).sort().reverse().map(function(k){ return v[k]; });
+    }catch(err){ return local; }
   }
   function openSaved(h, side, ms){
     stopPoll(); A = null; PR = null; activeTab = 'board'; AN_MODE = 'game'; formNotMine = !!h.nm;
@@ -1921,18 +1953,25 @@
     refreshForm();
     start(h.pgn, true, ms);
   }
-  function renderHist(){
+  async function renderHist(){
     var el = document.getElementById('anHist'); if(!el) return;
-    var list = readHist();
+    var list = await loadHist();
+    el = document.getElementById('anHist'); if(!el) return;          // the page may have changed while it loaded
     if(!list.length){ el.innerHTML = ''; return; }
-    el.innerHTML = '<div class="card"><h2>Your recent analyses</h2><p class="desc">Saved on this device only. Opening one runs the analysis again.</p>' +
+    var cloud = !!histRef();
+    el.innerHTML = '<div class="card"><h2>Your recent analyses</h2><p class="desc">' + (cloud ? 'Saved to your account.' : 'Saved in this browser. Log in to keep them on every device.') + ' Opening one runs the analysis again.</p>' +
       list.map(function(h, i){
         var d = new Date(h.t), ds = d.toLocaleDateString(undefined, {day: 'numeric', month: 'short'});
         return '<div class="an-row" style="justify-content:space-between;margin:6px 0;"><span><b>' + esc(h.w) + ' vs ' + esc(h.b) + '</b> <span class="hint">' + esc(h.r) + ' · as ' + (h.side === 'w' ? 'White' : 'Black') + ' · ' + (DEPTH_NAME[h.ms] || 'Balanced') + ' · ' + ds + '</span></span>' +
           '<button class="secondary" data-hi="' + i + '">Open</button></div>';
       }).join('') + '<button class="secondary" id="anHistClear" style="margin-top:6px;">Clear list</button></div>';
     el.querySelectorAll('[data-hi]').forEach(function(b){ b.onclick = function(){ var h = list[+b.dataset.hi]; if(h) openSaved(h, h.side, h.ms); }; });
-    document.getElementById('anHistClear').onclick = function(){ try{ localStorage.removeItem(HIST_KEY); }catch(e){} renderHist(); };
+    document.getElementById('anHistClear').onclick = async function(){
+      if(!window.confirm('Remove all your saved analyses?')) return;
+      try{ localStorage.removeItem(HIST_KEY); }catch(e){}
+      var r = histRef(); if(r){ try{ await r.remove(); }catch(e){} }
+      renderHist();
+    };
   }
   function reanalyzeDialog(){
     if(!A || !A.srcText) return;
