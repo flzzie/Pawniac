@@ -1898,7 +1898,102 @@
     screen.style.display = (n === 'analyze') ? 'block' : 'none';
     if(n === 'analyze') nav.querySelectorAll('[data-nav]').forEach(function(a){ a.classList.toggle('active', a.dataset.nav === 'analyze'); });
   };
-  function speedMs(){ var v = 800; try{ v = parseInt(localStorage.getItem('pawniac-analyze-ms'), 10) || 800; }catch(e){} return v; }
+  var ANOVR = 0;      // depth chosen for one run only (Reanalyze); 0 = use the saved setting
+  function speedMs(){ if(ANOVR) return ANOVR; var v = 800; try{ v = parseInt(localStorage.getItem('pawniac-analyze-ms'), 10) || 800; }catch(e){} return v; }
+
+
+  // ---- your analyzed games (kept on this device only, nothing is uploaded) and Reanalyze ----
+  var HIST_KEY = 'pawniac-an-hist', HIST_MAX = 50;
+  var DEPTH_NAME = {300: 'Fast', 800: 'Balanced', 2000: 'Deep'};
+  function localHist(){ try{ var a = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); return Array.isArray(a) ? a : []; }catch(e){ return []; } }
+  function histRef(){ try{ var u = (typeof ME !== 'undefined' && ME && ME.username) || ''; return (u && typeof db !== 'undefined') ? db.ref('hb/analysisHist/' + u) : null; }catch(e){ return null; } }
+  function histEntry(a){
+    var e = {t: Date.now(), pgn: a.srcText, side: a.me, ms: a.ms || 800, w: String((a.hdr && a.hdr.White) || 'White').slice(0, 60), b: String((a.hdr && a.hdr.Black) || 'Black').slice(0, 60), r: String((a.hdr && a.hdr.Result) || '').slice(0, 10), nm: a.notMine ? 1 : 0};
+    if(a.tc && typeof a.tc.min === 'number' && a.tc.min > 0) e.tc = {min: a.tc.min, inc: +a.tc.inc || 0};
+    return e;
+  }
+  function saveLocal(e){
+    var list = localHist().filter(function(h){ return h.pgn !== e.pgn || h.side !== e.side; });
+    list.unshift(e);
+    try{ localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, HIST_MAX))); }catch(x){}
+  }
+  // the list lives in Firebase (hb/analysisHist/<you>) so it follows you to any device; without a login it stays in this browser
+  async function saveHist(a){
+    if(!a || !a.srcText || a.srcText.length > 20000) return;
+    var e = histEntry(a), ref = histRef();
+    if(!ref){ saveLocal(e); return; }
+    try{
+      var snap = await ref.orderByKey().limitToLast(HIST_MAX + 1).once('value'), cur = snap.val() || {}, up = {};
+      Object.keys(cur).forEach(function(k){ if(cur[k] && cur[k].pgn === e.pgn && cur[k].side === e.side) up[k] = null; });   // same game again: replace it
+      up['a' + e.t + '_' + Math.random().toString(36).slice(2, 6)] = e;    // time first, so keys sort oldest to newest
+      var keep = Object.keys(cur).filter(function(k){ return up[k] !== null; }).sort();
+      for(var i = 0; keep.length + 1 - i > HIST_MAX; i++) up[keep[i]] = null;                                              // keep the newest HIST_MAX
+      await ref.update(up);
+    }catch(err){ saveLocal(e); }
+  }
+  async function loadHist(){
+    var ref = histRef(), local = localHist();
+    if(!ref) return local;
+    try{
+      if(local.length){                                   // earlier analyses saved in this browser move to your account once
+        var up = {}; local.slice(0, HIST_MAX).forEach(function(h){ if(h && h.pgn && h.pgn.length <= 20000) up['a' + (+h.t || Date.now()) + '_' + Math.random().toString(36).slice(2, 6)] = h; });
+        await ref.update(up);
+        try{ localStorage.removeItem(HIST_KEY); }catch(x){}
+      }
+      var snap = await ref.orderByKey().limitToLast(HIST_MAX).once('value'), v = snap.val() || {};
+      return Object.keys(v).sort().reverse().map(function(k){ return v[k]; });
+    }catch(err){ return local; }
+  }
+  function openSaved(h, side, ms){
+    stopPoll(); A = null; PR = null; activeTab = 'board'; AN_MODE = 'game'; formNotMine = !!h.nm;
+    formSide = side; sideManual = true;
+    if(h.tc && h.tc.min > 0){ formMin = h.tc.min; formInc = h.tc.inc || 0; tcFilled = true; tcManual = true; }
+    renderAnalyze();
+    document.getElementById('anPgn').value = h.pgn;
+    refreshForm();
+    start(h.pgn, true, ms);
+  }
+  async function renderHist(){
+    var el = document.getElementById('anHist'); if(!el) return;
+    var list = await loadHist();
+    el = document.getElementById('anHist'); if(!el) return;          // the page may have changed while it loaded
+    if(!list.length){ el.innerHTML = ''; return; }
+    var cloud = !!histRef();
+    el.innerHTML = '<div class="card"><h2>Your recent analyses</h2><p class="desc">' + (cloud ? 'Saved to your account.' : 'Saved in this browser. Log in to keep them on every device.') + ' Opening one runs the analysis again.</p>' +
+      list.map(function(h, i){
+        var d = new Date(h.t), ds = d.toLocaleDateString(undefined, {day: 'numeric', month: 'short'});
+        return '<div class="an-row" style="justify-content:space-between;margin:6px 0;"><span><b>' + esc(h.w) + ' vs ' + esc(h.b) + '</b> <span class="hint">' + esc(h.r) + ' · as ' + (h.side === 'w' ? 'White' : 'Black') + ' · ' + (DEPTH_NAME[h.ms] || 'Balanced') + ' · ' + ds + '</span></span>' +
+          '<button class="secondary" data-hi="' + i + '">Open</button></div>';
+      }).join('') + '<button class="secondary" id="anHistClear" style="margin-top:6px;">Clear list</button></div>';
+    el.querySelectorAll('[data-hi]').forEach(function(b){ b.onclick = function(){ var h = list[+b.dataset.hi]; if(h) openSaved(h, h.side, h.ms); }; });
+    document.getElementById('anHistClear').onclick = async function(){
+      if(!window.confirm('Remove all your saved analyses?')) return;
+      try{ localStorage.removeItem(HIST_KEY); }catch(e){}
+      var r = histRef(); if(r){ try{ await r.remove(); }catch(e){} }
+      renderHist();
+    };
+  }
+  function reanalyzeDialog(){
+    if(!A || !A.srcText) return;
+    var cur = A.me, curMs = A.ms || 800, h = {pgn: A.srcText, nm: A.notMine ? 1 : 0, tc: A.tc};
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2100;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px;';
+    function opt(v, label, on){ return '<option value="' + v + '"' + (on ? ' selected' : '') + '>' + label + '</option>'; }
+    var deeper = curMs < 800 ? 800 : 2000;
+    ov.innerHTML = '<div class="card" role="dialog" aria-label="Reanalyze" style="max-width:420px;width:100%;margin:0;"><h2>Reanalyze this game</h2>' +
+      '<p class="desc">Run the same game again with different settings.</p>' +
+      '<div class="an-row"><span class="hint" style="min-width:92px;">Depth:</span><select id="raMs">' + opt(300, 'Fast (0.35 s per move)', deeper === 300) + opt(800, 'Balanced (0.5 s per move)', deeper === 800) + opt(2000, 'Deep (2 s per move)', deeper === 2000) + '</select></div>' +
+      '<div class="an-row"><span class="hint" style="min-width:92px;">Analyze as:</span><select id="raSide">' + opt('w', 'White', cur === 'w') + opt('b', 'Black', cur === 'b') + '</select></div>' +
+      '<div class="an-row" style="margin-top:10px;"><button id="raGo">Analyze again</button><button class="secondary" id="raNo">Cancel</button></div></div>';
+    document.body.appendChild(ov);
+    function close(){ if(ov.parentNode) ov.parentNode.removeChild(ov); }
+    ov.onclick = function(e){ if(e.target === ov) close(); };
+    ov.querySelector('#raNo').onclick = close;
+    ov.querySelector('#raGo').onclick = function(){
+      var ms = parseInt(ov.querySelector('#raMs').value, 10) || 800, side = ov.querySelector('#raSide').value;
+      close(); openSaved(h, side, ms);
+    };
+  }
 
   function renderAnalyze(){
     showScreen('analyze');
@@ -1928,8 +2023,9 @@
     if(!wrap) return;
     if(A){
       var title = (A.hdr.White || 'White') + ' vs ' + (A.hdr.Black || 'Black') + (A.hdr.Result ? ' \u00b7 ' + A.hdr.Result : '');
-      wrap.innerHTML = '<div class="card an-compact"><span>Analyzing as ' + (A.me === 'w' ? 'White' : 'Black') + ': <b>' + esc(title) + '</b></span><button class="secondary" id="anNewBtn">New analysis</button></div>';
+      wrap.innerHTML = '<div class="card an-compact"><span>Analyzing as ' + (A.me === 'w' ? 'White' : 'Black') + ': <b>' + esc(title) + '</b></span><span><button class="secondary" id="anReBtn">Reanalyze</button> <button class="secondary" id="anNewBtn">New analysis</button></span></div>';
       document.getElementById('anNewBtn').onclick = function(){ A = null; PR = null; activeTab = 'board'; renderInputBox(); document.getElementById('anRes').innerHTML = ''; };
+      document.getElementById('anReBtn').onclick = function(){ reanalyzeDialog(); };
       return;
     }
     var ms = speedMs();
@@ -1945,8 +2041,9 @@
           '<button id="anGo">Analyze</button><button class="secondary" id="anFileBtn">Upload .pgn</button>' +
           '<input type="file" id="anFile" accept=".pgn,.txt,text/plain" style="display:none;">' +
           '<select id="anSpeed" aria-label="Analysis depth"><option value="300"' + (ms === 300 ? ' selected' : '') + '>Fast (0.35 s per move)</option><option value="800"' + (ms === 800 ? ' selected' : '') + '>Balanced (0.5 s per move)</option><option value="2000"' + (ms === 2000 ? ' selected' : '') + '>Deep (2 s per move)</option></select>' +
-        '</div><div id="anProg"></div></div>';
+        '</div><div id="anProg"></div></div><div id="anHist"></div>';
     refreshForm();
+    try{ renderHist(); }catch(e){}
     document.getElementById('anSideW').onclick = function(){ formSide = 'w'; sideManual = true; refreshForm(); };
     document.getElementById('anSideB').onclick = function(){ formSide = 'b'; sideManual = true; refreshForm(); };
     document.getElementById('anTcMin').oninput = function(){ formMin = Math.max(0, parseFloat(this.value) || 0); tcManual = true; tcFilled = false; refreshForm(); };
@@ -1989,8 +2086,17 @@
     el.innerHTML = html ? '<div class="an-bar"><div style="width:' + (pct || 0) + '%"></div></div><div class="hint">' + html + '</div>' : '';
   }
 
-  async function start(text){
-    if(running){ cancelFlag = true; if(curAbort) curAbort(); var gc = document.getElementById('anGo'); if(gc) gc.textContent = 'Cancelling...'; return; }
+  async function start(text, replace, ms0){
+    if(running){
+      cancelFlag = true; if(curAbort) curAbort();
+      var gc = document.getElementById('anGo'); if(gc) gc.textContent = 'Cancelling...';
+      if(!replace) return;
+      // a new game was opened while another analysis was still running: let the old one stop, then start the new one
+      for(var w = 0; running && w < 100; w++) await new Promise(function(r){ setTimeout(r, 50); });
+      if(running){ setProg('', 0); var pe = document.getElementById('anProg'); if(pe) pe.innerHTML = '<div class="an-err">The earlier analysis is still stopping. Press Analyze again in a moment.</div>'; return; }
+      setProg('', 0);
+    }
+    ANOVR = ms0 || 0;
     sfFail = 0;
     try{
       if(!formSide) throw new Error('Pick which side you played ("White" or "Black") first.');
@@ -2088,7 +2194,8 @@
       setProg('Writing your report...', 99);
       try{ if(window.__anPlus && window.__anPlus.ready) await window.__anPlus.ready; }catch(e){}
       A = build(parsed, ev, side, tc, thr, capv);
-      A.notMine = formNotMine;
+      A.notMine = formNotMine; A.srcText = text; A.ms = ms;
+      try{ saveHist(A); }catch(e){}
       A.engineKind = eng.kind; A.partialEngine = sfFail > 0; A.sel = 0; activeTab = 'board'; PR = null;
       setProg('', 0);
       renderInputBox(); renderResults();
@@ -2098,7 +2205,7 @@
       var p2 = document.getElementById('anProg');
       if(p2) p2.innerHTML = '<div class="an-err">' + esc(e.message || e) + '</div>';
     }finally{
-      running = false;
+      running = false; ANOVR = 0;
       var g2 = document.getElementById('anGo'); if(g2) g2.textContent = 'Analyze';
       try{
         if((screen.style.display === 'none' || document.hidden || AN_MODE !== 'game') && A && !cancelFlag && !document.querySelector('#anProg .an-err')){
@@ -2584,7 +2691,7 @@
               renderAnalyze();
               document.getElementById('anPgn').value = pgn;
               refreshForm();
-              if(formSide) start(pgn);
+              if(formSide) start(pgn, true);
             };
             back.parentNode.insertBefore(bt, back);
           }
@@ -2602,7 +2709,7 @@
     renderAnalyze();
     document.getElementById('anPgn').value = pgn;
     refreshForm();
-    if(formSide) start(pgn);
+    if(formSide) start(pgn, true);
   };
   // a link like  pawniac.fun/analyze/?g=...  : read it once while the address is still intact
   var SHARED = null;

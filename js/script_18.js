@@ -73,6 +73,16 @@
     box.value = pgn;
     go.click();
   }
+  // which side you played, from the seats (null when you only watched)
+  function mySide(g){
+    try{
+      var u = (typeof ME !== 'undefined' && ME && ME.username) || '', s = g.seats || {};
+      if(!u) return null;
+      if(s.white === u || s.whiteBrain === u || s.whiteHand === u) return 'w';
+      if(s.black === u || s.blackBrain === u || s.blackHand === u) return 'b';
+    }catch(e){}
+    return null;
+  }
   var prevDraw = window.drawGame;
   window.drawGame = function(){
     try{ prevDraw(); }
@@ -84,7 +94,12 @@
           bt.onclick = function(){
             var g = gameState;
             if(!g || g.status !== 'finished') return;
-            openAnalysis(gamePgn(g));
+            var pgn = gamePgn(g);
+            if(typeof window.PawniacAnalyzePgn === 'function'){
+              // the analyzer sets the side and the time control itself, and replaces an analysis that is still running
+              var c = g.clock && g.clock.initialSec > 0 ? g.clock : null;
+              window.PawniacAnalyzePgn(pgn, mySide(g), c ? c.initialSec / 60 : 0, c ? (c.incrementSec || 0) : 0);
+            } else openAnalysis(pgn);
           };
         }
       }catch(e){ console.error('analyze button (step 17) failed', e); }

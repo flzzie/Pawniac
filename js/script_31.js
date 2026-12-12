@@ -279,6 +279,11 @@
       '"]\n[Result "' + res + '"]\n[TimeControl "' + tc + '"]\n\n' + mt + res;
   }
   function openAnalysis(g, n){
+    if(typeof window.PawniacAnalyzePgn === 'function'){
+      var rl = myRole(g), cc = g.clock && g.clock.initialSec > 0 ? g.clock : null;
+      window.PawniacAnalyzePgn(gamePgn(g, n), rl ? rl.side : null, cc ? cc.initialSec / 60 : 0, cc ? (cc.incrementSec || 0) : 0);
+      return;
+    }
     var nav = document.querySelector('#navbar [data-nav="analyze"]');
     if(!nav) return;
     nav.click();
