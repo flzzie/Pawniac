@@ -479,6 +479,68 @@
     scr.appendChild(card);
     loadHist(name, null);
   }
+  // =====================================================================
+  //  4. "My games" tab inside the Analyze page: pick one of your own games, no PGN to copy
+  // =====================================================================
+  function mineRow(it){
+    var v = it.v, n = String(it.n);
+    var r = v.res === 'w' ? ['Win', 'gr-w'] : v.res === 'l' ? ['Loss', 'gr-l'] : ['Draw', 'gr-d'];
+    var opp = String(v.opp || '').split(' & ').filter(Boolean);
+    var meta = [VNAME[v.v] || 'Game', tcText(v.sec, v.inc), dateText(v.ts)].filter(Boolean).join(' · ');
+    var act = v.v === 'double' ? '<span class="hint">Not available for Double Move</span>' : '<button class="secondary" data-mgan="' + esc(n) + '">Analyze</button>';
+    return '<div class="seat" style="gap:10px;"><span class="who"><span class="gh-n">#' + esc(n) + '</span> <span class="gr ' + r[1] + '">' + r[0] + '</span> vs ' + (opp.length ? esc(opp.join(' & ')) : '-') +
+      '<br><span class="taken" style="font-weight:500;font-size:12.5px;">' + esc(meta) + '</span></span>' + act + '</div>';
+  }
+  async function mineLoad(box, before){
+    var rowsEl = box.querySelector('#mgRows'), moreEl = box.querySelector('#mgMore');
+    if(!rowsEl || !moreEl) return;
+    var list = [];
+    try{
+      var q = db.ref('hb/history/' + ME.username).orderByChild('ts');
+      q = (before === null) ? q.limitToLast(PAGE) : q.endAt(before - 1).limitToLast(PAGE);
+      var snap = await q.once('value');
+      snap.forEach(function(c){ var v = c.val(); if(v && typeof v.ts === 'number') list.push({n:c.key, v:v}); });
+    }catch(e){
+      console.error(e);
+      if(before === null) rowsEl.innerHTML = '<p class="desc" style="margin:0;">Could not load your games. Try again in a moment.</p>';
+      return;
+    }
+    list.sort(function(a, b){ return b.v.ts - a.v.ts; });
+    if(before === null) rowsEl.innerHTML = '';
+    if(!list.length && before === null){ rowsEl.innerHTML = '<p class="desc" style="margin:0;">No games yet. Play one and it will show up here.</p>'; moreEl.innerHTML = ''; return; }
+    rowsEl.insertAdjacentHTML('beforeend', list.map(mineRow).join(''));
+    if(list.length >= PAGE){
+      moreEl.innerHTML = '<button class="secondary" id="mgMoreBtn" style="margin-top:12px;">Show more</button>';
+      box.querySelector('#mgMoreBtn').onclick = function(){ this.disabled = true; mineLoad(box, list[list.length - 1].v.ts); };
+    } else moreEl.innerHTML = '';
+  }
+  async function analyzeNumber(n, btn){
+    var old = btn ? btn.textContent : '';
+    if(btn){ btn.disabled = true; btn.textContent = 'Loading...'; }
+    var msg = '';
+    try{
+      var code = (await db.ref('hb/gameByNum/' + n).once('value')).val();
+      var g = code ? (await db.ref('hb/game/' + code).once('value')).val() : null;
+      if(!g) msg = 'This game could not be found.';
+      else if(!worthy(g)) msg = 'This game is too short or has no saved moves, so it cannot be analyzed.';
+      else openAnalysis(g, n);
+    }catch(e){ console.error(e); msg = 'Could not load this game. Try again.'; }
+    if(btn){ btn.disabled = false; btn.textContent = old; }
+    if(msg){ var bx = document.getElementById('mgNote'); if(bx) bx.textContent = msg; }
+  }
+  window.PawniacMyGames = {
+    mount: function(box){
+      if(!box) return;
+      if(!ME){ box.innerHTML = '<div class="card"><h2>My games</h2><p class="desc" style="margin:0;">Log in to see your games here.</p></div>'; return; }
+      box.innerHTML = '<div class="card"><h2>My games</h2><p class="desc">Your games on Pawniac. Pick one and press Analyze, no PGN to copy.</p><p class="hint" id="mgNote" style="color:#d64545;min-height:0;"></p><div id="mgRows"><p class="desc" style="margin:0;">Loading...</p></div><div id="mgMore"></div></div>';
+      box.onclick = function(e){
+        var b = e.target && e.target.closest ? e.target.closest('[data-mgan]') : null;
+        if(b) analyzeNumber(b.dataset.mgan, b);
+      };
+      mineLoad(box, null);
+    }
+  };
+
   var prevOpen = window.openProfile;
   window.openProfile = async function(name){
     var r = await prevOpen.apply(this, arguments);

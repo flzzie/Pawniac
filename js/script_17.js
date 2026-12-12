@@ -2707,6 +2707,7 @@
     formSide = (side === 'w' || side === 'b') ? side : null;
     if(min > 0){ formMin = min; formInc = inc || 0; tcFilled = true; } else { formMin = 0; formInc = 0; tcFilled = false; }
     renderAnalyze();
+    try{ applyMode(); }catch(e){}
     document.getElementById('anPgn').value = pgn;
     refreshForm();
     if(formSide) start(pgn, true);
@@ -2745,6 +2746,7 @@
     iw.style.display = rs.style.display = (AN_MODE === 'game') ? '' : 'none';
     pw.style.display = (AN_MODE === 'pos') ? '' : 'none';
     var ow2 = document.getElementById('anOpnWrap'); if(ow2) ow2.style.display = (AN_MODE === 'opn') ? '' : 'none';
+    var mw2 = document.getElementById('anMineWrap'); if(mw2) mw2.style.display = (AN_MODE === 'mine') ? '' : 'none';
     document.querySelectorAll('#anModeBar .an-modebtn').forEach(function(b){ b.classList.toggle('active', b.dataset.mode === AN_MODE); });
   }
   function mountModeBar(){
@@ -2752,7 +2754,7 @@
     if(!scr) return;
     if(!document.getElementById('anModeBar')){
       var bar = document.createElement('div'); bar.id = 'anModeBar'; bar.className = 'an-modebar';
-      bar.innerHTML = '<button class="an-modebtn" data-mode="game">Analyze a game</button><button class="an-modebtn" data-mode="pos">Understand a position</button><button class="an-modebtn" data-mode="puz">Puzzles from my games</button><button class="an-modebtn" data-mode="opn">Find my opening</button>';
+      bar.innerHTML = '<button class="an-modebtn" data-mode="game">Analyze a game</button><button class="an-modebtn" data-mode="mine">My games</button><button class="an-modebtn" data-mode="pos">Understand a position</button><button class="an-modebtn" data-mode="puz">Puzzles from my games</button><button class="an-modebtn" data-mode="opn">Find my opening</button>';
       scr.insertBefore(bar, scr.firstChild);
       var pw = document.createElement('div'); pw.id = 'anPosWrap'; pw.style.display = 'none';
       scr.insertBefore(pw, document.getElementById('anInputWrap'));
@@ -2760,11 +2762,14 @@
       scr.insertBefore(zw, document.getElementById('anInputWrap'));
       var ow = document.createElement('div'); ow.id = 'anOpnWrap'; ow.style.display = 'none';
       scr.insertBefore(ow, document.getElementById('anInputWrap'));
+      var mw = document.createElement('div'); mw.id = 'anMineWrap'; mw.style.display = 'none';
+      scr.insertBefore(mw, document.getElementById('anInputWrap'));
       bar.querySelectorAll('.an-modebtn').forEach(function(b){ b.onclick = function(){
         AN_MODE = b.dataset.mode;
         if(AN_MODE === 'pos' && window.PawniacPosition) window.PawniacPosition.mount(document.getElementById('anPosWrap'), {});
         if(AN_MODE === 'puz' && window.PawniacPuzzles) window.PawniacPuzzles.mount(document.getElementById('anPuzWrap'));
         if(AN_MODE === 'opn' && window.PawniacOpenings) window.PawniacOpenings.mount(document.getElementById('anOpnWrap'));
+        if(AN_MODE === 'mine' && window.PawniacMyGames) window.PawniacMyGames.mount(document.getElementById('anMineWrap'));
         applyMode();
       }; });
     }
