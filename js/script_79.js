@@ -4,7 +4,7 @@
   //   hb/botHist/<username>/<id>   a small row for the profile list
   // The newest KEEP games are kept per player; older ones are removed.
   var KEEP = 100;
-  window.PawniacBotEnd = function(d){
+  window.PawniacBotEnd = function(d, onSaved){
     try{
       if(!ME || !ME.username || !d || !d.mv || d.mv.length < 2) return;
       if(['std','hb','double','auction'].indexOf(d.v) < 0 || ['w','l','d'].indexOf(d.res) < 0) return;
@@ -20,7 +20,7 @@
       var up = {};
       up['botGame/' + id] = rec;
       up['botHist/' + u + '/' + id] = idx;
-      db.ref('hb').update(up).then(function(){ return prune(u); }).catch(function(e){ console.error('bot game not saved', e); });
+      db.ref('hb').update(up).then(function(){ try{ if(onSaved) onSaved(id); }catch(e){} return prune(u); }).catch(function(e){ console.error('bot game not saved', e); });
     }catch(e){ console.error(e); }
   };
   async function prune(u){
