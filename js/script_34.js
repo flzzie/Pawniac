@@ -255,7 +255,8 @@
     try{      // keep the game in the player's history (script_79; logged-in players only)
       if(!GUEST && !G.saved && window.PawniacBotEnd){
         G.saved = true;
-        window.PawniacBotEnd({v:G.variant, me:G.me, sk:G.skill, res:r, mv:G.log.slice(), sd:G.sides || '', fen:G.startFen || '', tc:G.tci || null, note:String(text || '')});
+        var gg = G;
+        window.PawniacBotEnd({v:G.variant, me:G.me, sk:G.skill, res:r, mv:G.log.slice(), sd:G.sides || '', fen:G.startFen || '', tc:G.tci || null, note:String(text || '')}, function(id){ gg.savedId = id; });
       }
     }catch(e){ console.error('bot history', e); }
     draw();
@@ -649,7 +650,7 @@
       try{ var ti = g.tci || [0, 0]; window.PawniacAnalyzePgn(botPgn(g), g.me, ti[0] / 60, ti[1]); }catch(e){ console.error('analyze failed', e); }
     };
     if(q('bShare')) q('bShare').onclick = async function(){
-      var link = botShareLink(g), btn = q('bShare');
+      var link = g.savedId ? PW.url('#/botgame/' + g.savedId) : botShareLink(g), btn = q('bShare');     // short replay link once the game is saved
       try{ await navigator.clipboard.writeText(link); btn.textContent = 'Link copied!'; setTimeout(function(){ btn.textContent = 'Copy share link'; }, 1800); }
       catch(e){ prompt('Copy this link:', link); }
     };
