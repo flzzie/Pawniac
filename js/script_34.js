@@ -256,7 +256,7 @@
       if(!GUEST && !G.saved && window.PawniacBotEnd){
         G.saved = true;
         var gg = G;
-        window.PawniacBotEnd({v:G.variant, me:G.me, sk:G.skill, res:r, mv:G.log.slice(), sd:G.sides || '', fen:G.startFen || '', tc:G.tci || null, note:String(text || '')}, function(id){ gg.savedId = id; });
+        gg.savePromise = window.PawniacBotEnd({v:G.variant, me:G.me, sk:G.skill, res:r, mv:G.log.slice(), sd:G.sides || '', fen:G.startFen || '', tc:G.tci || null, note:String(text || '')}, function(id){ gg.savedId = id; });
       }
     }catch(e){ console.error('bot history', e); }
     draw();
@@ -650,7 +650,14 @@
       try{ var ti = g.tci || [0, 0]; window.PawniacAnalyzePgn(botPgn(g), g.me, ti[0] / 60, ti[1]); }catch(e){ console.error('analyze failed', e); }
     };
     if(q('bShare')) q('bShare').onclick = async function(){
-      var link = g.savedId ? PW.url('#/botgame/' + g.savedId) : botShareLink(g), btn = q('bShare');     // short replay link once the game is saved
+      var btn = q('bShare'), id = g.savedId;
+      if(!id && g.savePromise){ btn.textContent = 'Saving...'; try{ id = await g.savePromise; }catch(e){ id = null; } }
+      if(!id){      // not saved (not logged in, or the database refused it): no long link, say so
+        btn.textContent = 'Could not save this game';
+        setTimeout(function(){ btn.textContent = 'Copy share link'; }, 2500);
+        return;
+      }
+      var link = PW.url('#/botgame/' + id);
       try{ await navigator.clipboard.writeText(link); btn.textContent = 'Link copied!'; setTimeout(function(){ btn.textContent = 'Copy share link'; }, 1800); }
       catch(e){ prompt('Copy this link:', link); }
     };
