@@ -6,9 +6,9 @@
   var KEEP = 100;
   window.PawniacBotEnd = function(d, onSaved){
     try{
-      if(!ME || !ME.username || !d || !d.mv || d.mv.length < 2) return;
-      if(['std','hb','double','auction'].indexOf(d.v) < 0 || ['w','l','d'].indexOf(d.res) < 0) return;
-      var u = ME.username, ts = serverNow(), id = db.ref('hb/botGame').push().key;
+      if(!ME || !ME.username || !d || !d.mv || d.mv.length < 2) return Promise.resolve(null);
+      if(['std','hb','double','auction'].indexOf(d.v) < 0 || ['w','l','d'].indexOf(d.res) < 0) return Promise.resolve(null);
+      var u = ME.username, ts = serverNow();
       var rec = {u:u, ts:ts, v:d.v, me:d.me === 'b' ? 'b' : 'w', sk:Math.max(0, Math.min(20, +d.sk || 0)), res:d.res,
                  mv:d.mv.slice(0, 400).join(' ')};
       if(d.v === 'double' && d.sd) rec.sd = String(d.sd).slice(0, 400);
@@ -17,11 +17,15 @@
       if(d.note) rec.note = String(d.note).slice(0, 80);
       var idx = {ts:ts, v:rec.v, me:rec.me, sk:rec.sk, res:rec.res};
       if(rec.tc) idx.tc = rec.tc;
-      var up = {};
-      up['botGame/' + id] = rec;
-      up['botHist/' + u + '/' + id] = idx;
-      db.ref('hb').update(up).then(function(){ try{ if(onSaved) onSaved(id); }catch(e){} return prune(u); }).catch(function(e){ console.error('bot game not saved', e); });
-    }catch(e){ console.error(e); }
+      // the game gets the next number (1, 2, 3 ...), used in its link: /botgame/57/
+      return db.ref('hb/botCount').transaction(function(c){ return (c || 0) + 1; }).then(function(tx){
+        if(!tx.committed) throw new Error('no number');
+        var id = String(tx.snapshot.val()), up = {};
+        up['botGame/' + id] = rec;
+        up['botHist/' + u + '/' + id] = idx;
+        return db.ref('hb').update(up).then(function(){ try{ if(onSaved) onSaved(id); }catch(e){} prune(u).catch(function(){}); return id; });
+      }).catch(function(e){ console.error('bot game not saved', e); return null; });   // resolves to the game number, or null if it could not be saved
+    }catch(e){ console.error(e); return Promise.resolve(null); }
   };
   async function prune(u){
     var snap = await db.ref('hb/botHist/' + u).orderByChild('ts').once('value'), all = [];
