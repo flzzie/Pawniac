@@ -7,7 +7,7 @@
   var G = null, token = 0, okOnce = false;
   // a link like  .../#/game/12  that somebody opened before logging in
   var pendingN = (/^#\/game\/(\d+)\/?$/.exec(PW.hash()) || [])[1] || null;
-  var pendingB = (/^#\/botgame\/([-A-Za-z0-9_]{6,40})\/?$/.exec(PW.hash()) || [])[1] || null;
+  var pendingB = (/^#\/botgame\/([-A-Za-z0-9_]{1,40})\/?$/.exec(PW.hash()) || [])[1] || null;
 
   function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
@@ -422,7 +422,7 @@
     if(my !== token) return;
     if(!b || !b.mv){ screen.innerHTML = msgCard('Bot game not found', 'This game does not exist or was removed.'); return; }
     var g = botToGame(b);
-    renderGame(g, {n:'bot', title:'Bot game', hash:'#/botgame/' + id});
+    renderGame(g, {n:'bot', title:/^\d+$/.test(id) ? 'Bot game #' + id : 'Bot game', hash:'#/botgame/' + id});
   }
   window.openBotGame = openBotGame;
 
@@ -431,7 +431,7 @@
     var a = e.target.closest ? e.target.closest('[data-gn]') : null;
     if(a && /^\d+$/.test(a.dataset.gn)){ e.preventDefault(); goToGame(+a.dataset.gn); return; }
     var bg = e.target.closest ? e.target.closest('[data-bg]') : null;
-    if(bg && /^[-A-Za-z0-9_]{6,40}$/.test(bg.dataset.bg)){ e.preventDefault(); goToBot(bg.dataset.bg); return; }
+    if(bg && /^[-A-Za-z0-9_]{1,40}$/.test(bg.dataset.bg)){ e.preventDefault(); goToBot(bg.dataset.bg); return; }
     var p = e.target.closest ? e.target.closest('#ghMoves [data-ply]') : null;
     if(p) step(+p.dataset.ply);
   });
@@ -447,7 +447,7 @@
 
   // address bar: #/game/NUMBER (also the back / forward buttons)
   window.addEventListener('hashchange', function(e){
-    var m = /^#\/game\/(\d+)\/?$/.exec(PW.hash()), mb = /^#\/botgame\/([-A-Za-z0-9_]{6,40})\/?$/.exec(PW.hash());
+    var m = /^#\/game\/(\d+)\/?$/.exec(PW.hash()), mb = /^#\/botgame\/([-A-Za-z0-9_]{1,40})\/?$/.exec(PW.hash());
     if(!(m || mb) || !ME) return;
     if(okOnce) okOnce = false;
     else if(!guardOk()){
@@ -501,7 +501,7 @@
     var v = it.v, r = v.res === 'w' ? ['Win', 'gr-w'] : v.res === 'l' ? ['Loss', 'gr-l'] : ['Draw', 'gr-d'];
     var tcs = (v.tc && v.tc[0] > 0) ? tcText(v.tc[0], v.tc[1]) : 'No clock';
     var meta = [VNAME[v.v] || 'Game', tcs, dateText(v.ts)].filter(Boolean).join(' · ');
-    return '<div class="seat"><span class="who"><span class="gh-n" data-bg="' + esc(it.n) + '">Bot</span> <span class="gr ' + r[1] + '">' + r[0] + '</span> vs Bot (' + botLevel(v.sk) + ')</span>' +
+    return '<div class="seat"><span class="who"><span class="gh-n" data-bg="' + esc(it.n) + '">' + (/^\d+$/.test(it.n) ? '#' + esc(it.n) : 'Bot') + '</span> <span class="gr ' + r[1] + '">' + r[0] + '</span> vs Bot (' + botLevel(v.sk) + ')</span>' +
       '<span class="taken" style="font-weight:500;font-size:12.5px;">' + esc(meta) + '</span></div>';
   }
 
