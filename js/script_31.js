@@ -7,6 +7,7 @@
   var G = null, token = 0, okOnce = false;
   // a link like  .../#/game/12  that somebody opened before logging in
   var pendingN = (/^#\/game\/(\d+)\/?$/.exec(PW.hash()) || [])[1] || null;
+  var pendingB = (/^#\/botgame\/([-A-Za-z0-9_]{6,40})\/?$/.exec(PW.hash()) || [])[1] || null;
 
   function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
@@ -32,6 +33,7 @@
     return o + (e ? e : '');
   }
   function startFen(g){
+    if(g && g._fen) return g._fen;                    // a bot game saved its own starting position
     if(!g || g.variant !== 'auction') return null;
     try{
       var pl = g.auction && g.auction.place;
@@ -177,6 +179,14 @@
     PW.push(h);           // the hashchange handler below opens it (so the back button works)
   }
 
+  function goToBot(id){
+    if(!guardOk()) return;
+    var h = '#/botgame/' + id;
+    if(PW.hash() === h){ openBotGame(id); return; }
+    okOnce = true;
+    PW.push(h);
+  }
+
   function boardHtml(fen, last, flip){
     var b = new (window.PawniacChessFor ? window.PawniacChessFor(G && G.g && G.g.variant) : Chess)(fen).board(), idx = [0,1,2,3,4,5,6,7];
     var rows = flip ? idx.slice().reverse() : idx, cols = flip ? idx.slice().reverse() : idx;
@@ -275,7 +285,7 @@
       mt += (side === 'w' ? num + '. ' : (i === 0 ? num + '... ' : '')) + san + tags + ' ';
     });
     var tc = c ? (c.initialSec + '+' + (c.incrementSec || 0)) : '-';
-    return '[Event "Pawniac game #' + n + '"]\n' + (sf ? '[SetUp "1"]\n[FEN "' + sf + '"]\n' : '') + '[White "' + String(w || 'White').replace(/"/g, '') + '"]\n[Black "' + String(b || 'Black').replace(/"/g, '') +
+    return '[Event "' + (g._bot ? 'Pawniac bot game' : 'Pawniac game #' + n) + '"]\n' + (sf ? '[SetUp "1"]\n[FEN "' + sf + '"]\n' : '') + '[White "' + String(w || 'White').replace(/"/g, '') + '"]\n[Black "' + String(b || 'Black').replace(/"/g, '') +
       '"]\n[Result "' + res + '"]\n[TimeControl "' + tc + '"]\n\n' + mt + res;
   }
   function openAnalysis(g, n){
@@ -323,6 +333,12 @@
       screen.innerHTML = msgCard('Game #' + n + ' not found', "There is no game with that number. Games played before numbering was added do not have one.");
       return;
     }
+    renderGame(g, {n:n, code:code, title:'Game #' + n, hash:'#/game/' + n});
+  }
+
+  // draws the viewer for a game object (a live game, or a saved bot game turned into the same shape)
+  function renderGame(g, o){
+    var n = o.n, code = o.code || null;
     var sf = startFen(g), isDbl = g.variant === 'double', sides = [];
     var c = isDbl ? new (window.PawniacChessFor('double'))() : (sf ? new Chess(sf) : new Chess()), fens = [c.fen()], moves = [];
     (g.moveLog || []).forEach(function(san, i){
@@ -339,7 +355,7 @@
       if(mv){ moves.push(mv); fens.push(c.fen()); }
     });
     var me = myRole(g);
-    G = {n:n, code:code, g:g, fens:fens, moves:moves, sides:sides, sel:moves.length, flip:!!(me && me.side === 'b'), blackFirst:!!(sf && sf.split(' ')[1] === 'b')};
+    G = {n:n, code:code, g:g, fens:fens, moves:moves, sides:sides, sel:moves.length, flip:!!((me && me.side === 'b') || (!me && g._meSide === 'b')), blackFirst:!!(sf && sf.split(' ')[1] === 'b')};
 
     var res = g.winner === 'w' ? 'White wins' : g.winner === 'b' ? 'Black wins' : g.winner === 'draw' ? 'Draw' : 'No result';
     var note = g.statusNote || (moves.length && /#$/.test(moves[moves.length - 1].san) ? 'checkmate' : '');
@@ -347,7 +363,7 @@
     var canAn = worthy(g) && g.variant !== 'double' && moves.length >= 2;   // the analysis engine only understands one move per turn
     screen.innerHTML =
       '<div class="card">' +
-        '<div class="gh-head"><div><div class="gh-title">Game #' + n + '</div><div class="hint" style="margin-top:4px;">' + esc(meta) + '</div></div>' +
+        '<div class="gh-head"><div><div class="gh-title">' + esc(o.title) + '</div><div class="hint" style="margin-top:4px;">' + esc(meta) + '</div></div>' +
         '<div class="gh-ctl" style="margin:0;"><button class="secondary" id="ghCopy">Copy link</button>' + (canAn ? '<button id="ghAn">Analyze this game</button>' : '') + '</div></div>' +
         '<div class="board-wrap">' +
           '<div><div id="ghBoard"></div>' +
@@ -367,7 +383,7 @@
     document.getElementById('ghFlip').onclick = function(){ G.flip = !G.flip; paint(); };
     var cp = document.getElementById('ghCopy');
     cp.onclick = async function(){
-      var link = PW.url('#/game/' + n);
+      var link = PW.url(o.hash);
       try{ await navigator.clipboard.writeText(link); cp.textContent = 'Copied!'; setTimeout(function(){ cp.textContent = 'Copy link'; }, 1500); }
       catch(e){ prompt('Copy this link:', link); }
     };
@@ -377,10 +393,45 @@
   }
   window.openGameNumber = openGame;
 
+  // ---------- bot games (hb/botGame/<id>, saved by script_79) ----------
+  function botLevel(sk){ return sk >= 20 ? 'Expert' : sk >= 15 ? 'Hard' : sk >= 10 ? 'Medium' : sk >= 5 ? 'Easy' : 'Beginner'; }
+  var BV = {std:'standard', hb:'hb', double:'double', auction:'auction'};
+  function botToGame(b){
+    var u = b.u || 'Player', bot = 'Bot (' + botLevel(b.sk) + ')';
+    var white = b.me === 'w' ? u : bot, black = b.me === 'w' ? bot : u;
+    var g = {variant:BV[b.v] || 'standard', mode:'solo', status:'finished', seats:{white:white, black:black},
+      moveLog:String(b.mv || '').split(' ').filter(Boolean), mvSides:b.sd || '', winner:b.res === 'd' ? 'draw' : (b.res === 'w' ? b.me : (b.me === 'w' ? 'b' : 'w')),
+      statusNote:b.note || '', moveAt:b.ts, _bot:true, _meSide:b.me};
+    if(b.tc) g.clock = {initialSec:b.tc[0], incrementSec:b.tc[1]};
+    if(b.fen) g._fen = b.fen;
+    return g;
+  }
+  async function openBotGame(id){
+    if(!ME) return;
+    var my = ++token;
+    stopPoll();
+    showScreen('gamepage');
+    screen.innerHTML = msgCard('Bot game', 'Loading...');
+    var b = null;
+    try{ b = (await db.ref('hb/botGame/' + id).once('value')).val(); }
+    catch(e){
+      console.error(e);
+      if(my === token) screen.innerHTML = msgCard('Bot game', 'Could not load this game.');
+      return;
+    }
+    if(my !== token) return;
+    if(!b || !b.mv){ screen.innerHTML = msgCard('Bot game not found', 'This game does not exist or was removed.'); return; }
+    var g = botToGame(b);
+    renderGame(g, {n:'bot', title:'Bot game', hash:'#/botgame/' + id});
+  }
+  window.openBotGame = openBotGame;
+
   // clicks: "#12" links and moves in the list
   document.addEventListener('click', function(e){
     var a = e.target.closest ? e.target.closest('[data-gn]') : null;
     if(a && /^\d+$/.test(a.dataset.gn)){ e.preventDefault(); goToGame(+a.dataset.gn); return; }
+    var bg = e.target.closest ? e.target.closest('[data-bg]') : null;
+    if(bg && /^[-A-Za-z0-9_]{6,40}$/.test(bg.dataset.bg)){ e.preventDefault(); goToBot(bg.dataset.bg); return; }
     var p = e.target.closest ? e.target.closest('#ghMoves [data-ply]') : null;
     if(p) step(+p.dataset.ply);
   });
@@ -396,8 +447,8 @@
 
   // address bar: #/game/NUMBER (also the back / forward buttons)
   window.addEventListener('hashchange', function(e){
-    var m = /^#\/game\/(\d+)\/?$/.exec(PW.hash());
-    if(!m || !ME) return;
+    var m = /^#\/game\/(\d+)\/?$/.exec(PW.hash()), mb = /^#\/botgame\/([-A-Za-z0-9_]{6,40})\/?$/.exec(PW.hash());
+    if(!(m || mb) || !ME) return;
     if(okOnce) okOnce = false;
     else if(!guardOk()){
       try{
@@ -406,13 +457,22 @@
       }catch(x){}
       return;
     }
-    openGame(+m[1]);
+    if(mb) openBotGame(mb[1]); else openGame(+m[1]);
   });
 
   // a link opened before logging in: go there once login is done
   var prevAfter = window.afterAuth;
   window.afterAuth = async function(){
     var r = await prevAfter.apply(this, arguments);
+    if(pendingB){
+      var bid = pendingB;
+      pendingB = null;
+      var sb = document.getElementById('screen-game');
+      if(!(sb && sb.style.display === 'block')){
+        try{ PW.replace('#/botgame/' + bid); }catch(e){}
+        openBotGame(bid);
+      }
+    }
     if(pendingN){
       var n = pendingN;
       pendingN = null;
@@ -437,31 +497,52 @@
       (opp.length ? namesHtml(opp) : '-') + '</span><span class="taken" style="font-weight:500;font-size:12.5px;">' + esc(meta) + '</span></div>';
   }
 
+  function botRowHtml(it){
+    var v = it.v, r = v.res === 'w' ? ['Win', 'gr-w'] : v.res === 'l' ? ['Loss', 'gr-l'] : ['Draw', 'gr-d'];
+    var tcs = (v.tc && v.tc[0] > 0) ? tcText(v.tc[0], v.tc[1]) : 'No clock';
+    var meta = [VNAME[v.v] || 'Game', tcs, dateText(v.ts)].filter(Boolean).join(' · ');
+    return '<div class="seat"><span class="who"><span class="gh-n" data-bg="' + esc(it.n) + '">Bot</span> <span class="gr ' + r[1] + '">' + r[0] + '</span> vs Bot (' + botLevel(v.sk) + ')</span>' +
+      '<span class="taken" style="font-weight:500;font-size:12.5px;">' + esc(meta) + '</span></div>';
+  }
+
+  // one page of a list: the newest PAGE rows older than "before" (null = newest)
+  async function pageOf(path, before){
+    var q = db.ref(path).orderByChild('ts');
+    q = (before === null) ? q.limitToLast(PAGE) : q.endAt(before - 1).limitToLast(PAGE);
+    var snap = await q.once('value'), out = [];
+    snap.forEach(function(c){ var v = c.val(); if(v && typeof v.ts === 'number') out.push({n:c.key, v:v}); });
+    return out;
+  }
+
   async function loadHist(name, before){
     var card = document.getElementById('pfHist');
     var rowsEl = document.getElementById('pfHistRows'), moreEl = document.getElementById('pfHistMore');
     if(!card || !rowsEl || !moreEl) return;
-    var list = [];
+    var flt = card.dataset.f || 'all', list = [], full = false;
     try{
-      var q = db.ref('hb/history/' + name).orderByChild('ts');
-      q = (before === null) ? q.limitToLast(PAGE) : q.endAt(before - 1).limitToLast(PAGE);
-      var snap = await q.once('value');
-      snap.forEach(function(c){ var v = c.val(); if(v && typeof v.ts === 'number') list.push({n:c.key, v:v}); });
+      var hum = [], bot = [];
+      if(flt !== 'bot') hum = await pageOf('hb/history/' + name, before);
+      if(flt !== 'players'){
+        try{ bot = (await pageOf('hb/botHist/' + name, before)).map(function(x){ x.bot = true; return x; }); }
+        catch(e){ console.error(e); if(flt === 'bot') throw e; }   // bot rules not published yet: still show player games
+      }
+      list = hum.concat(bot).sort(function(a, b){ return b.v.ts - a.v.ts; });
+      full = list.length >= PAGE;
+      list = list.slice(0, PAGE);
     }catch(e){
       console.error(e);
       if(before === null && document.getElementById('pfHist') === card) rowsEl.innerHTML = '<p class="desc" style="margin:0;">Could not load games (publish the new Firebase rules).</p>';
       return;
     }
-    if(document.getElementById('pfHist') !== card) return;      // moved to another profile meanwhile
-    list.sort(function(a, b){ return b.v.ts - a.v.ts; });
+    if(document.getElementById('pfHist') !== card || (card.dataset.f || 'all') !== flt) return;      // another profile or filter meanwhile
     if(before === null) rowsEl.innerHTML = '';
     if(!list.length && before === null){
       rowsEl.innerHTML = '<p class="desc" style="margin:0;">No games yet.</p>';
       moreEl.innerHTML = '';
       return;
     }
-    rowsEl.insertAdjacentHTML('beforeend', list.map(rowHtml).join(''));
-    if(list.length >= PAGE){
+    rowsEl.insertAdjacentHTML('beforeend', list.map(function(it){ return it.bot ? botRowHtml(it) : rowHtml(it); }).join(''));
+    if(full){
       moreEl.innerHTML = '<button class="secondary" id="pfHistBtn" style="margin-top:12px;">Show more</button>';
       document.getElementById('pfHistBtn').onclick = function(){ this.disabled = true; loadHist(name, list[list.length - 1].v.ts); };
     } else moreEl.innerHTML = '';
@@ -475,8 +556,20 @@
     var card = document.createElement('div');
     card.className = 'card';
     card.id = 'pfHist';
-    card.innerHTML = '<h2>Recent games</h2><div id="pfHistRows"><p class="desc" style="margin:0;">Loading...</p></div><div id="pfHistMore"></div>';
+    card.dataset.f = 'all';
+    card.innerHTML = '<h2>Recent games</h2><div class="tc-row" id="pfHistF" style="margin-bottom:10px;">' +
+      [['all', 'All'], ['players', 'Players'], ['bot', 'Bot']].map(function(x){ return '<div class="tcbtn' + (x[0] === 'all' ? ' active' : '') + '" data-hf="' + x[0] + '">' + x[1] + '</div>'; }).join('') +
+      '</div><div id="pfHistRows"><p class="desc" style="margin:0;">Loading...</p></div><div id="pfHistMore"></div>';
     scr.appendChild(card);
+    card.querySelectorAll('[data-hf]').forEach(function(b){
+      b.onclick = function(){
+        card.dataset.f = b.dataset.hf;
+        card.querySelectorAll('[data-hf]').forEach(function(x){ x.classList.toggle('active', x === b); });
+        document.getElementById('pfHistRows').innerHTML = '<p class="desc" style="margin:0;">Loading...</p>';
+        document.getElementById('pfHistMore').innerHTML = '';
+        loadHist(name, null);
+      };
+    });
     loadHist(name, null);
   }
   var prevOpen = window.openProfile;

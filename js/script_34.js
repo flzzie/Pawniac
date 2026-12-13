@@ -213,7 +213,7 @@
     if(eng.state !== 'ready' && S.variant !== 'double'){ boot(); return; }
     var me = S.color === 'random' ? (Math.random() < .5 ? 'w' : 'b') : S.color;
     G = {variant:S.variant, hbMode:S.hbMode, me:me, bot:opp(me), phase:'play', chess:null, ann:null, sel:null, last:null,
-         log:[], said:'', msg:'', busy:false, over:null, au:null, layout:null, sel2:null, clock:null};
+         log:[], said:'', msg:'', busy:false, over:null, au:null, layout:null, sel2:null, clock:null, skill:S.skill};
     if(eng.w) try{ eng.w.postMessage('ucinewgame'); }catch(e){}
     if(G.variant === 'auction'){ initAuction(); }
     else { G.chess = G.variant === 'double' ? new window.PawniacDoubleBot.Game() : new Chess(); G.sides = ''; G.clock = mkClock(); nextTurn(); }
@@ -252,6 +252,12 @@
   function finish(text, r){
     G.over = text; G.busy = false;
     snd(r === 'w' ? 'playWinSound' : (r === 'l' ? 'playLossSound' : 'playDrawSound'));
+    try{      // keep the game in the player's history (script_79; logged-in players only)
+      if(!GUEST && !G.saved && window.PawniacBotEnd){
+        G.saved = true;
+        window.PawniacBotEnd({v:G.variant, me:G.me, sk:G.skill, res:r, mv:G.log.slice(), sd:G.sides || '', fen:G.startFen || '', tc:G.tci || null, note:String(text || '')});
+      }
+    }catch(e){ console.error('bot history', e); }
     draw();
   }
   function checkEnd(){
@@ -440,7 +446,7 @@
     }catch(e){}
     var c = new Chess();
     if(!c.load(fen)) c = new Chess();
-    G.chess = c; G.phase = 'play'; G.layout = null; G.sel2 = null;
+    G.chess = c; G.phase = 'play'; G.layout = null; G.sel2 = null; G.startFen = fen;
     G.clock = mkClock();                      // the clock starts when the game starts
     nextTurn();
   }
