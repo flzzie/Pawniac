@@ -97,15 +97,18 @@
     screen.innerHTML = '<div class="card"><p class="desc">Loading profile...</p></div>';
 
     var own = (name === ME.username);
-    var acc = await get('hb/account/' + name);
+    // everything is asked at once (one round trip instead of two); the account check only decides what to show
+    var accP = get('hb/account/' + name);
+    var restP = Promise.all([
+      get('hb/profile/' + name), get('hb/leaderboard/' + name), get('hb/leaderboardStd/' + name),
+      get('hb/stats/' + name), get('hb/ktLeaderboard/' + name)
+    ]);
+    var acc = await accP;
     if(!acc){
       screen.innerHTML = '<div class="card"><h2>Player not found</h2><p class="desc">There is no player called ' + esc(name) + '.</p></div>';
       return;
     }
-    var r = await Promise.all([
-      get('hb/profile/' + name), get('hb/leaderboard/' + name), get('hb/leaderboardStd/' + name),
-      get('hb/stats/' + name), get('hb/ktLeaderboard/' + name)
-    ]);
+    var r = await restP;
     if(viewing !== name) return;   // user clicked somewhere else while loading
     var prof = r[0], stats = r[3] || {}, kt = r[4];
 
