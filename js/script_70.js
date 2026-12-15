@@ -28,6 +28,17 @@
     '.hb .tg{display:flex;gap:6px;flex-wrap:wrap}.hb .tg button{padding:3px 10px;font-size:12px;border-radius:999px;background:transparent;border:1px solid var(--line);color:var(--ink)}.hb .tg button.on{background:var(--accent);color:#fff;border-color:var(--accent)}' +
     '.hb .grp{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:8px 0 4px}.hb .ok{color:var(--accent);font-weight:600}.hb .bad{color:#b3261e}' +
     '.hb .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.hb .kpi div{border:1px solid var(--line);border-radius:10px;padding:10px}.hb .kpi b{display:block;font-size:22px}';
+  CSS += '.hb-body{padding:28px}.hb .frm{max-width:660px;margin:0 auto;display:flex;flex-direction:column;gap:20px}' +
+    '.hb .frm h3{margin:0;font-size:24px;letter-spacing:-.01em}.hb .frm .lead{margin:6px 0 0;color:var(--muted);line-height:1.6}' +
+    '.hb .fld{display:flex;flex-direction:column;gap:6px}.hb .fld label{font-weight:600;font-size:15px}.hb .fld .sub{color:var(--muted);font-size:13px;line-height:1.5}' +
+    '.hb .fld textarea,.hb .fld input[type=text],.hb .fld input[type=number]{width:100%;box-sizing:border-box;font:inherit;font-size:15px;line-height:1.5;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:12px;padding:13px 15px;transition:border-color .15s,box-shadow .15s}' +
+    '.hb .fld textarea{min-height:150px;resize:vertical}.hb .fld input[type=number]{max-width:200px}' +
+    '.hb .fld textarea:focus,.hb .fld input:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}' +
+    '.hb .fld .cnt{align-self:flex-end;font-size:12px;color:var(--muted)}.hb .fld .cnt.ok{color:var(--accent)}' +
+    '.hb .frow{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding-top:4px}' +
+    '.hb .frow button{padding:12px 26px;border-radius:12px;font-size:15px;font-weight:700}' +
+    '.hb .cost{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;color:var(--muted)}.hb .cost b{color:var(--ink)}' +
+    '.hb .note{border:1px solid var(--line);border-radius:14px;padding:18px 20px;line-height:1.6;max-width:660px;margin:0 auto}';
   var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
   var S = {tab:'record', role:null, bal:null, msg:''};
@@ -70,13 +81,15 @@
     var u = me(), mine = (await get('hb/lab/mine/' + u)) || {}, ids = Object.keys(mine), open = 0;
     var ts = await Promise.all(ids.map(function(id){ return get('hb/lab/tickets/' + id); }));
     ts.forEach(function(t){ if(t && t.status !== 'answered') open++; });
-    if(open >= MAX_OPEN){ body.innerHTML = '<p class="hint">You already have ' + open + ' open reviews. Wait for an answer first (most you can have open is ' + MAX_OPEN + ').</p>'; return; }
-    if(S.bal < COST){ body.innerHTML = '<p class="hint">A review costs ' + COST + ' credits and you have ' + S.bal + '. Train a few days to earn more.</p>'; return; }
-    body.innerHTML = '<p>A stronger player will answer in writing. The more you say about your own thinking, the more useful the answer. Costs ' + COST + ' credits.</p>' +
-      '<label>The game or position (paste PGN or a FEN)</label><textarea id="tkGame" maxlength="3000"></textarea>' +
-      '<label>Which moment? (for example: move 14)</label><input type="text" id="tkMoment" maxlength="200">' +
-      '<label>What were you thinking? (at least 20 words)</label><textarea id="tkThink" maxlength="1200"></textarea>' +
-      '<div id="tkMsg" class="hint" role="status"></div><div><button id="tkGo">Send for ' + COST + ' credits</button></div>';
+    if(open >= MAX_OPEN){ body.innerHTML = '<div class="note">You already have ' + open + ' open reviews. Wait for an answer first (most you can have open is ' + MAX_OPEN + ').</div>'; return; }
+    if(S.bal < COST){ body.innerHTML = '<div class="note">A review costs ' + COST + ' credits and you have ' + S.bal + '. Train a few days to earn more.</div>'; return; }
+    body.innerHTML = '<div class="frm"><div><h3>Ask for a review</h3><p class="lead">A stronger player will answer in writing. The more you say about your own thinking, the more useful the answer.</p></div>' +
+      '<div class="fld"><label for="tkGame">The game or position</label><div class="sub">Paste the PGN or a FEN.</div><textarea id="tkGame" maxlength="3000"></textarea></div>' +
+      '<div class="fld"><label for="tkMoment">Which moment?</label><div class="sub">For example: move 14.</div><input type="text" id="tkMoment" maxlength="200"></div>' +
+      '<div class="fld"><label for="tkThink">What were you thinking?</label><div class="sub">At least 20 words.</div><textarea id="tkThink" maxlength="1200"></textarea><span class="cnt" id="tkCnt">0 of 20 words</span></div>' +
+      '<div id="tkMsg" class="hint" role="status"></div>' +
+      '<div class="frow"><span class="cost">Costs <b>' + COST + '</b> credits</span><button id="tkGo">Send for review</button></div></div>';
+    body.querySelector('#tkThink').oninput = function(){ var n = words(this.value), c = body.querySelector('#tkCnt'); c.textContent = n + ' of 20 words'; c.className = 'cnt' + (n >= 20 ? ' ok' : ''); };
     body.querySelector('#tkGo').onclick = async function(){
       var g = body.querySelector('#tkGame').value.trim(), m = body.querySelector('#tkMoment').value.trim(), t = body.querySelector('#tkThink').value.trim(), msg = body.querySelector('#tkMsg');
       if(g.length < 10 || !m || words(t) < 20){ msg.className = 'hint bad'; msg.textContent = 'Add the game, the moment, and at least 20 words about what you were thinking (now ' + words(t) + ').'; return; }
@@ -113,13 +126,13 @@
   // ---- volunteer / reviewer -------------------------------------------------------------------
   async function tVol(body, root){
     var u = me();
-    if(S.rev){ body.innerHTML = '<p><b>You are a Reviewer.</b> Answers sent: ' + num(S.rev.n) + '. Open the Queue tab to take a ticket.</p>'; return; }
+    if(S.rev){ body.innerHTML = '<div class="note"><b>You are a Reviewer.</b><br>Answers sent: ' + num(S.rev.n) + '. Open the Queue tab to take a ticket.</div>'; return; }
     var v = await get('hb/lab/volunteers/' + u);
-    if(v){ body.innerHTML = '<p class="ok">Thanks, you are on the list.</p><p class="hint">Status: ' + esc(v.status || 'pending') + '. You will be approved by hand.</p>'; return; }
-    body.innerHTML = '<p>Stronger players are what makes this work. The ask is small: about 10 minutes per answer, whenever you like, no meetings, and you can stop any time.</p>' +
-      '<label>Your rating (about, on any site)</label><input type="number" id="vRate" min="1000" max="3000">' +
-      '<label>What you are best at, in one line (optional)</label><input type="text" id="vNote" maxlength="300">' +
-      '<div id="vMsg" class="hint"></div><div><button id="vGo">I want to help</button></div>';
+    if(v){ body.innerHTML = '<div class="note"><b class="ok">Thanks, you are on the list.</b><br><span class="hint">Status: ' + esc(v.status || 'pending') + '. You will be approved by hand.</span></div>'; return; }
+    body.innerHTML = '<div class="frm"><div><h3>Become a reviewer</h3><p class="lead">Stronger players are what makes this work. The ask is small: about 10 minutes per answer, whenever you like, no meetings, and you can stop any time.</p></div>' +
+      '<div class="fld"><label for="vRate">Your rating</label><div class="sub">About, on any site. Between 1000 and 3000.</div><input type="number" id="vRate" min="1000" max="3000"></div>' +
+      '<div class="fld"><label for="vNote">What you are best at</label><div class="sub">One line, optional.</div><input type="text" id="vNote" maxlength="300"></div>' +
+      '<div id="vMsg" class="hint"></div><div class="frow"><span></span><button id="vGo">I want to help</button></div></div>';
     body.querySelector('#vGo').onclick = async function(){
       var r = Math.round(num(body.querySelector('#vRate').value)), msg = body.querySelector('#vMsg');
       if(r < 1000 || r > 3000){ msg.className = 'hint bad'; msg.textContent = 'Enter a rating between 1000 and 3000.'; return; }
