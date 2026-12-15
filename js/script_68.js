@@ -295,7 +295,7 @@
       bindInvites();
     }else if(invited && !asVisitor){
       scr.innerHTML = playerHtml();
-      var lab2 = $('impLab'); if(lab2 && window.ImproveHub) window.ImproveHub.mount(lab2);
+      var lab2 = $('impLab'); if(lab2 && window.ImproveHub) window.ImproveHub.mount(lab2, {checkupFirst:true});
     }else{
       scr.innerHTML = visitorHtml(admin() ? '<button class="secondary" id="impBack" style="align-self:flex-start">Back to staff view</button>' : '');
       var bb = $('impBack'); if(bb) bb.onclick = function(){ asVisitor = false; draw(); };
