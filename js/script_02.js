@@ -1135,6 +1135,7 @@ function drawGame(){
     if(g.mode==='random'){
       const rc = myRatingChangeCache[currentGameId];
       if(rc) extra += `<div class="rc">You: ${rc.change>=0?'+':''}${rc.change} (now ${rc.newRating})</div>`;
+      else if(g.practice) extra += '<div class="rc">Practice game: casual, no rating change</div>';
       else if(myRole(g)) extra += '<div class="rc">Updating rating...</div>';
     }
     panelHtml += `<div class="result-banner">${resultText}${extra}</div>`;
@@ -1441,7 +1442,8 @@ async function acceptRematch(){
     moveLog:[], winner:null, drawOffer:"", seats,
     clock:{initialSec:c.initialSec, incrementSec:c.incrementSec, whiteMs:c.initialSec*1000, blackMs:c.initialSec*1000, turnStartedAt:0}
   };
-  if(g.mode==='random'){
+  if(g.practice && g.startFen){ game.fen = g.startFen; game.turn = g.startFen.split(' ')[1] === 'b' ? 'b' : 'w'; game.startFen = g.startFen; game.practice = true; game.area = g.area || ''; game.variant = 'standard'; game.announced = 'std'; }
+  else if(g.mode==='random'){
     const snap = g.ratingSnapshot;
     let wR, bR;
     if(snap && g.winner){

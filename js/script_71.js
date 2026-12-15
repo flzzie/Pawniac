@@ -89,6 +89,7 @@
       if(ac){
         ac.disabled = true; var am = el.querySelector('#ptAccMsg'), r = await window.ImprovePlay.accept(invs[+ac.getAttribute('data-acc')]);
         if(r === 'ok') return;
+        if(r === 'offline'){ ac.disabled = false; if(am) am.textContent = 'They are not online right now. This invitation stays open for 7 days, so try again when they are back.'; return; }
         if(am) am.textContent = 'That game is no longer open. Ask for a new invitation.';
         return mount(el);
       }
@@ -111,7 +112,7 @@
     box.innerHTML = '<h3 style="margin:18px 0 8px">Session with ' + esc(name) + '</h3><div class="plan">' + card('A', 'Position A', pa, 'You', wa) + card('B', 'Position B', pb, esc(name), wb) +
       '<div class="pl"><b>Debrief</b><div class="hint" style="margin:0">Two sentences each: what you each learned, and one thing to try next. Takes five minutes.</div></div></div>' +
       '<div id="ptInvMsg" class="hint" role="status"></div>' +
-      '<p class="hint">An invitation opens a game room and shows up in ' + esc(name) + '\'s Partners tab for 30 minutes. These games are not rated.</p>';
+      '<p class="hint">An invitation opens a game room and shows up in ' + esc(name) + '\'s Partners tab and as a popup for 7 days. You both need to be online to start. These games are not rated.</p>';
     box.onclick = async function(e){
       var b = e.target.closest('[data-inv]'); if(!b) return;
       var pos = box._pos[b.getAttribute('data-inv')], m = box.querySelector('#ptInvMsg');
