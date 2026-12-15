@@ -72,8 +72,9 @@
       if(likes[k] === undefined) cands.push({ id:k, p:all[k], s:score(my, all[k]) });
     });
     cands.sort(function(a, b){ return b.s - a.s; });
-    var cur = cands[0];
+    var cur = cands[0], invs = window.ImprovePlay ? await window.ImprovePlay.inbox() : [];
     el.innerHTML = '<div class="pt">' +
+      (invs.length ? '<div class="card3" style="margin-bottom:14px"><b>Invitations (' + invs.length + ')</b>' + invs.map(function(x, i){ return '<div class="acts" style="align-items:center"><span>' + esc(x.from) + ' invited you to play ' + (/^[AEIOU]/.test(x.area || '') ? 'an ' : 'a ') + esc(x.area || 'practice') + ' position. You play ' + (x.col === 'w' ? 'Black' : 'White') + '.</span><button data-acc="' + i + '">Play now</button><button class="secondary" data-dec="' + i + '">Not now</button></div>'; }).join('') + '<div id="ptAccMsg" class="hint" role="status"></div></div>' : '') +
       (matches.length ? '<div class="card3" style="margin-bottom:14px"><b>Your matches (' + matches.length + ')</b>' + matches.map(function(k){ return '<div class="acts" style="align-items:center"><span class="av" style="width:34px;height:34px;font-size:15px">' + esc(k[0].toUpperCase()) + '</span><b>' + esc(k) + '</b><button class="secondary" data-plan="' + esc(k) + '">Session plan</button></div>'; }).join('') + '</div>' : '') +
       (cur ? '<div class="card3"><div class="acts" style="align-items:center"><span class="av">' + esc(cur.id[0].toUpperCase()) + '</span><div><b style="font-size:18px">' + esc(cur.id) + '</b><div class="hint" style="margin:0">' + esc(cur.p.tz || '') + ' · free ' + esc(cur.p.free || '') + '</div></div></div>' +
         '<div class="chips">' + (cur.p.strong || []).map(function(x){ return '<i class="g">Strong: ' + esc(x) + '</i>'; }).join('') + (cur.p.weak || []).map(function(x){ return '<i class="w">Working on: ' + esc(x) + '</i>'; }).join('') + '</div>' +
@@ -83,18 +84,42 @@
     el.onclick = async function(e){
       var y = e.target.closest('[data-yes]'), n = e.target.closest('[data-pass]'), pl = e.target.closest('[data-plan]');
       if(y || n){ var k = (y || n).getAttribute(y ? 'data-yes' : 'data-pass'); try{ await db.ref('hb/lab/likes/' + u + '/' + k).set(!!y); }catch(er){ console.error(er); } return mount(el); }
+      var ac = e.target.closest('[data-acc]'), dc = e.target.closest('[data-dec]');
+      if(dc){ await window.ImprovePlay.decline(invs[+dc.getAttribute('data-dec')]); return mount(el); }
+      if(ac){
+        ac.disabled = true; var am = el.querySelector('#ptAccMsg'), r = await window.ImprovePlay.accept(invs[+ac.getAttribute('data-acc')]);
+        if(r === 'ok') return;
+        if(am) am.textContent = 'That game is no longer open. Ask for a new invitation.';
+        return mount(el);
+      }
       if(pl){ return plan(el, my, all[pl.getAttribute('data-plan')], pl.getAttribute('data-plan')); }
       if(e.target.id === 'ptLeave'){ try{ await db.ref('hb/lab/partners/' + u).remove(); }catch(er){ console.error(er); } return mount(el); }
     };
   }
-  function plan(el, my, th, name){
-    var box = el.querySelector('#ptPlan'), bank = window.PAWNIAC_CHECKUP || [];
-    function posFor(area){ var l = bank.filter(function(p){ return p.a === area && p.r <= 1700; }); return l.length ? l[Math.floor(Math.random() * l.length)] : null; }
-    var a = posFor((my.weak || [])[0]), b = posFor(((th && th.weak) || [])[0]);
-    function card(t, p, who, area){ return '<div class="pl"><b>' + t + '</b><div class="hint" style="margin:0">' + esc(who) + (who === 'You' ? ' are' : ' is') + ' working on ' + esc(area || 'this') + '</div>' + (p ? miniBoard(p.f) + '<div class="hint" style="margin:0">Play it from this position twice, swapping colours.</div>' : '<div class="hint">No position for this area yet.</div>') + '</div>'; }
-    box.innerHTML = '<h3 style="margin:18px 0 8px">Session with ' + esc(name) + '</h3><div class="plan">' + card('Position A', a, 'You', (my.weak || [])[0]) + card('Position B', b, esc(name), ((th && th.weak) || [])[0]) +
+  async function plan(el, my, th, name){
+    var box = el.querySelector('#ptPlan'), P = window.ImprovePractice;
+    var wa = (my.weak || [])[0], wb = ((th && th.weak) || [])[0];
+    box.innerHTML = '<p class="hint">Getting positions...</p>';
+    var pa = P ? await P.pick(wa) : null, pb = P ? await P.pick(wb) : null;
+    box._pos = {A:pa, B:pb};
+    function card(k, t, p, who, area){
+      return '<div class="pl"><b>' + t + '</b><div class="hint" style="margin:0">' + esc(who) + (who === 'You' ? ' are' : ' is') + ' working on ' + esc(area || 'this') + '</div>' +
+        (p ? miniBoard(p.f) + '<div class="hint" style="margin:0">About equal. ' + (p.f.split(' ')[1] === 'b' ? 'Black' : 'White') + ' to move. Play it twice, swapping colours.</div>' +
+          '<div class="acts"><button data-inv="' + k + '" data-col="w">Invite to play, I am White</button><button class="secondary" data-inv="' + k + '" data-col="b">I am Black</button></div>'
+          : '<div class="hint">Positions for this area are being added.</div>') + '</div>';
+    }
+    box.innerHTML = '<h3 style="margin:18px 0 8px">Session with ' + esc(name) + '</h3><div class="plan">' + card('A', 'Position A', pa, 'You', wa) + card('B', 'Position B', pb, esc(name), wb) +
       '<div class="pl"><b>Debrief</b><div class="hint" style="margin:0">Two sentences each: what you each learned, and one thing to try next. Takes five minutes.</div></div></div>' +
-      '<p class="hint">Play anywhere you like. Pawniac is the default, but nothing is checked.</p>';
+      '<div id="ptInvMsg" class="hint" role="status"></div>' +
+      '<p class="hint">An invitation opens a game room and shows up in ' + esc(name) + '\'s Partners tab for 30 minutes. These games are not rated.</p>';
+    box.onclick = async function(e){
+      var b = e.target.closest('[data-inv]'); if(!b) return;
+      var pos = box._pos[b.getAttribute('data-inv')], m = box.querySelector('#ptInvMsg');
+      if(!pos || !window.ImprovePlay) return;
+      b.disabled = true; m.textContent = '';
+      try{ var r = await window.ImprovePlay.invite(name, pos, b.getAttribute('data-col')); if(r !== true){ m.textContent = 'Could not send that invitation. Try again.'; b.disabled = false; } }
+      catch(er){ console.error(er); m.textContent = 'Could not send that invitation. Try again.'; b.disabled = false; }
+    };
     box.scrollIntoView({behavior:'smooth', block:'nearest'});
   }
   window.ImprovePartners = { mount: mount };

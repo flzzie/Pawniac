@@ -134,7 +134,7 @@
   }
   function boot(){ if(eng.state !== 'ready' && eng.state !== 'loading') loadSF(); else paintEng(); }
 
-  function baseMs(){ return 100 + S.skill * 70; }                          // 100 ms ... 1500 ms
+  function baseMs(){ return 100 + (G && G.skill != null ? G.skill : S.skill) * 70; }                          // 100 ms ... 1500 ms
   function thinkMs(side){
     var ms = baseMs();
     if(G && G.clock) ms = Math.min(ms, Math.max(50, remMs(side) / 30));    // think faster when short on time
@@ -159,7 +159,7 @@
         }
         w.addEventListener('message', h);
         w.postMessage('setoption name MultiPV value 1');
-        w.postMessage('setoption name Skill Level value ' + S.skill);
+        w.postMessage('setoption name Skill Level value ' + (G && G.skill != null ? G.skill : S.skill));
         w.postMessage('position fen ' + fen);
         w.postMessage('go movetime ' + ms + (only && only.length ? ' searchmoves ' + only.join(' ') : ''));   // only: the bot's hand may move just this piece
       });
@@ -573,6 +573,30 @@
     document.getElementById('gbBack2').onclick = home;
     boot(); paintEng();
   }
+  // ---------- Improve: practice from a position (about equal), against a bot of about the player's level ----------
+  window.PawniacPractice = {
+    start: function(o){
+      if(GUEST || !o || !o.fen) return false;
+      function go(){
+        var c = new Chess();
+        if(!c.load(o.fen)) return;
+        var me = c.turn(), sk = Math.min(20, Math.max(0, Math.round(+o.skill || 0)));
+        G = {variant:'std', hbMode:S.hbMode, me:me, bot:opp(me), phase:'play', chess:c, ann:null, sel:null, last:null,
+             log:[], said:'', msg:'', busy:false, over:null, au:null, layout:null, sel2:null, clock:null, skill:sk, sides:'',
+             startFen:o.fen, practice:{area:o.area, again:o.again}};
+        G.clock = {w:1800000, b:1800000, inc:0, t0:Date.now()}; G.tci = [1800, 0];       // 30 minutes each, no pressure
+        if(eng.w) try{ eng.w.postMessage('ucinewgame'); }catch(e){}
+        window.scrollTo(0, 0); renderBot(); nextTurn();
+      }
+      if(eng.state === 'ready'){ go(); return true; }
+      G = null; showScreen('bot');
+      scr.innerHTML = '<div class="card"><p class="desc">Getting the practice board ready...</p></div>';
+      loadSF().then(function(w){
+        if(w) go(); else scr.innerHTML = '<div class="card"><h2>Practice is not available right now</h2><p class="desc">The chess engine could not load. Check your connection and try again.</p></div>';
+      });
+      return true;
+    }
+  };
   window.PawniacGuestBot = {
     enter: function(){
       if(guestUsed() && window.PawniacHome){ window.PawniacHome.openAuth('signup'); return; }
@@ -592,7 +616,7 @@
 
 
   // ---------- share / analyze a finished bot game (standard and Hand & Brain only: the moves are plain chess) ----------
-  function botShareable(g){ return !GUEST && g && g.over && (g.variant === 'std' || g.variant === 'hb') && g.log && g.log.length >= 2; }
+  function botShareable(g){ return !GUEST && g && !g.practice && g.over && (g.variant === 'std' || g.variant === 'hb') && g.log && g.log.length >= 2; }
   function botPgn(g){
     var res = '*', o = String(g.over || '');
     if(/^You win/.test(o)) res = g.me === 'w' ? '1-0' : '0-1';
@@ -612,9 +636,10 @@
   function drawPlay(){
     var g = G, c = g.chess, p = '';
     if(g.over){
-      p += '<div class="result-banner">' + g.over + '</div>' + (GUEST ? '<div class="status-msg">That was your free guest game. Log in or create a free account to play again.</div><button class="full-btn" id="gbSign3">Create a free account</button><button class="secondary full-btn" id="gbLog3">Log in</button>' : (botShareable(g) ? '<button class="full-btn" id="bAn">Analyze this game</button><button class="secondary full-btn" id="bShare">Copy share link</button>' : '') + '<button class="full-btn" id="bAgain">Play again</button><button class="secondary full-btn" id="bNew">Change settings</button>');
+      p += '<div class="result-banner">' + g.over + '</div>' + (GUEST ? '<div class="status-msg">That was your free guest game. Log in or create a free account to play again.</div><button class="full-btn" id="gbSign3">Create a free account</button><button class="secondary full-btn" id="gbLog3">Log in</button>' : (botShareable(g) ? '<button class="full-btn" id="bAn">Analyze this game</button><button class="secondary full-btn" id="bShare">Copy share link</button>' : '') + (g.practice ? '<button class="full-btn" id="bPrAgain">Another position</button><button class="secondary full-btn" id="bPrBack">Back to Improve</button>' : '<button class="full-btn" id="bAgain">Play again</button><button class="secondary full-btn" id="bNew">Change settings</button>'));
     } else {
-      p += '<div class="status-msg"><b>You</b> (' + (g.me === 'w' ? 'White' : 'Black') + ') vs <b>Bot</b> (' + (GUEST ? 'about 2300' : 'skill ' + S.skill) + ')</div>';
+      if(g.practice) p += '<div class="status-msg"><b>Practice: ' + String(g.practice.area || '').replace(/[<>&"]/g, '') + '</b>. About equal to start with. Play it out.</div>';
+      p += '<div class="status-msg"><b>You</b> (' + (g.me === 'w' ? 'White' : 'Black') + ') vs <b>Bot</b> (' + (GUEST ? 'about 2300' : 'skill ' + (g.skill != null ? g.skill : S.skill)) + ')</div>';
       if(g.variant === 'double') p += '<div class="status-msg"><b>' + (g.log.length ? 'Move ' + (c.left() === 2 ? 1 : 2) + ' of 2' : 'Opening move') + '</b> ' + (c.turn() === g.me ? 'for you' : 'for the bot') + (g.log.length ? '. Capture the king to win.' : ': White plays just one move.') + '</div>';
       // Hand & Brain: the piece is rolled for you the moment it is your turn (no button press needed)
       if(g.variant === 'hb' && !g.ann && !g.busy && !g.promo && c.turn() === g.me){
@@ -636,7 +661,7 @@
       p += skillHtml('bSk2');
       p += '<div class="game-actions"><button class="secondary danger" id="bResign">Resign</button>' + (GUEST ? '' : '<button class="secondary" id="bNew">New game</button>') + '</div>';
     }
-    p += renderMoveLog(g.log, {variant:g.variant, mvSides:g.sides});
+    p += renderMoveLog(g.log, {variant:g.variant, mvSides:g.sides, startFen:g.practice ? g.startFen : ''});
     var top = g.me === 'w' ? 'b' : 'w';
     scr.innerHTML = '<div class="card"><div class="board-wrap"><div class="bt-bw">' + clkHtml(top) + (window.PawniacMat ? PawniacMat.row(c.fen(), top) : '') + boardHtml() + (window.PawniacMat ? PawniacMat.row(c.fen(), g.me) : '') + clkHtml(g.me) + '</div><div class="panel">' + p + '</div></div></div>';
     if(GUEST) guestBar();
@@ -645,6 +670,8 @@
     if(q('bRand')) q('bRand').onclick = randomize;
     if(q('bResign')) q('bResign').onclick = function(){ if(confirm('Resign this game?')) finish('You resigned', 'l'); };
     if(q('bNew')) q('bNew').onclick = function(){ if(g.over || confirm('Leave this game?')){ G = null; draw(); } };
+    if(q('bPrAgain')) q('bPrAgain').onclick = function(){ var pr = g.practice; if(pr && pr.again) pr.again(); };
+    if(q('bPrBack')) q('bPrBack').onclick = function(){ G = null; try{ window.renderImprove(); }catch(e){ draw(); } };
         if(q('bAgain')) q('bAgain').onclick = startNew;
     if(q('bAn')) q('bAn').onclick = function(){
       try{ var ti = g.tci || [0, 0]; window.PawniacAnalyzePgn(botPgn(g), g.me, ti[0] / 60, ti[1]); }catch(e){ console.error('analyze failed', e); }

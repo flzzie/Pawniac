@@ -28,7 +28,7 @@
     '.hb .tg{display:flex;gap:6px;flex-wrap:wrap}.hb .tg button{padding:3px 10px;font-size:12px;border-radius:999px;background:transparent;border:1px solid var(--line);color:var(--ink)}.hb .tg button.on{background:var(--accent);color:#fff;border-color:var(--accent)}' +
     '.hb .grp{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:8px 0 4px}.hb .ok{color:var(--accent);font-weight:600}.hb .bad{color:#b3261e}' +
     '.hb .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.hb .kpi div{border:1px solid var(--line);border-radius:10px;padding:10px}.hb .kpi b{display:block;font-size:22px}';
-  CSS += '.hb-body{padding:28px}.hb .frm{max-width:660px;margin:0 auto;display:flex;flex-direction:column;gap:20px}' +
+  CSS += '.hb .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#d32f2f;margin-left:7px;vertical-align:middle}.hb-body{padding:28px}.hb .frm{max-width:660px;margin:0 auto;display:flex;flex-direction:column;gap:20px}' +
     '.hb .frm h3{margin:0;font-size:24px;letter-spacing:-.01em}.hb .frm .lead{margin:6px 0 0;color:var(--muted);line-height:1.6}' +
     '.hb .fld{display:flex;flex-direction:column;gap:6px}.hb .fld label{font-weight:600;font-size:15px}.hb .fld .sub{color:var(--muted);font-size:13px;line-height:1.5}' +
     '.hb .fld textarea,.hb .fld input[type=text],.hb .fld input[type=number]{width:100%;box-sizing:border-box;font:inherit;font-size:15px;line-height:1.5;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:12px;padding:13px 15px;transition:border-color .15s,box-shadow .15s}' +
@@ -46,6 +46,7 @@
     var u = me();
     var res = await Promise.all([get('hb/lab/credits/' + u + '/bal'), get('hb/lab/reviewers/' + u), S.gate ? get('hb/lab/record/' + u + '/est') : null]);
     S.bal = res[0]; S.rev = res[1];
+    try{ S.inv = window.ImprovePlay ? (await window.ImprovePlay.inbox()).length : 0; }catch(e){ S.inv = 0; }
     if(S.gate) S.hasRec = !!(res[2] && Object.keys(res[2]).length);
     if(S.bal === null || S.bal === undefined){ S.bal = START_BAL; try{ await db.ref('hb/lab/credits/' + u).set({bal:START_BAL}); }catch(e){ console.error(e); } }
     S.bal = num(S.bal);
@@ -68,7 +69,7 @@
       S.root = el; return;
     }
     S.root = el;
-    var tabs = [['record', 'My Record'], ['ask', 'Ask for a review'], ['mine', 'My tickets'], ['partners', 'Partners'], ['vol', S.rev ? 'Reviewer' : 'Volunteer']];
+    var tabs = [['record', 'My Record'], ['ask', 'Ask for a review'], ['mine', 'My tickets'], ['partners', 'Partners' + (S.inv ? '<i class="dot" title="You have an invitation"></i>' : '')], ['vol', S.rev ? 'Reviewer' : 'Volunteer']];
     if(S.rev) tabs.push(['queue', 'Queue']);
     if(admin()) tabs.push(['dash', 'Organizer']);
     var COIN = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--gold)"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/></svg>';

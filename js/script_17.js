@@ -2677,7 +2677,7 @@
     finally{
       try{
         var g = gameState;
-        if(g && g.status === 'finished' && g.winner !== 'abort' && g.moveLog && g.moveLog.length >= 2 && !document.getElementById('btnAnalyzeGame')){
+        if(g && g.status === 'finished' && !g.practice && g.winner !== 'abort' && g.moveLog && g.moveLog.length >= 2 && !document.getElementById('btnAnalyzeGame')){
           var back = document.getElementById('btnBack');
           if(back){
             var bt = document.createElement('button');
