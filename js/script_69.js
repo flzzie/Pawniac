@@ -23,10 +23,10 @@
     '.lab-sprint{display:flex;gap:16px;align-items:center}.lab-streak{display:flex;align-items:center;gap:6px;margin-top:6px}.lab-streak b{font-size:18px}.lab-streak span{color:var(--muted);font-size:13px}' +
     '@media(max-width:700px){.lab-hero{grid-template-columns:1fr}}' +
     '.ck{display:flex;flex-direction:column;gap:14px}.ck .row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}' +
-    '.ckb{position:relative;width:min(100%,380px);aspect-ratio:1;border-radius:10px;overflow:hidden;border:1px solid var(--line);user-select:none;touch-action:manipulation}' +
+    '.ckb{position:relative;width:min(100%,380px);aspect-ratio:1;border-radius:10px;overflow:hidden;border:1px solid var(--line);user-select:none;touch-action:none;cursor:pointer}' +
     '.ckb .sq{position:absolute;width:12.5%;height:12.5%}.ckb .l{background:#ecdcb8}.ckb .d{background:#b58863}' +
     '.ckb .sel{box-shadow:inset 0 0 0 4px var(--accent)}.ckb .tg:after{content:"";position:absolute;inset:36%;border-radius:50%;background:rgba(0,0,0,.25)}' +
-    '.ckb img{position:absolute;width:12.5%;height:12.5%;pointer-events:none}' +
+    '.ckb img{position:absolute;width:12.5%;height:12.5%;pointer-events:none}.ckb img.ghost{z-index:5;cursor:grabbing;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35))}.ckb img.lift{opacity:.3}' +
     '.ck .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.ck .bar span{display:block;height:100%;background:var(--accent)}' +
     '.ck .side{flex:1 1 220px;display:flex;flex-direction:column;gap:10px}.ck h3{margin:0}.ck .rk{display:flex;flex-direction:column;gap:3px}' +
     '.ck .lvbtn{text-align:left;padding:14px 16px;line-height:1.35}.ck .acts{display:flex;gap:8px;flex-wrap:wrap}.ck .mini{display:flex;gap:4px;align-items:flex-end;height:46px}.ck .mini i{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:3px;opacity:.85}';
@@ -45,24 +45,50 @@
       }
       for(var y = 0; y < 8; y++) for(var x = 0; x < 8; x++){
         var pc = bd[y][x]; if(!pc) continue; var q2 = xy(x, 7 - y);
-        h += '<img src="/images/' + pc.color + pc.type.toUpperCase() + '.svg" alt="" style="left:' + q2[0] + '%;top:' + q2[1] + '%">';
+        h += '<img data-p="' + ('abcdefgh'[x] + (8 - y)) + '" src="/images/' + pc.color + pc.type.toUpperCase() + '.svg" alt="" style="left:' + q2[0] + '%;top:' + q2[1] + '%">';
       }
       el.innerHTML = '<div class="ck"><div class="row"><div class="ckb" id="ckb">' + h + '</div><div class="side">' + head(ch.turn() === 'w' ? 'White' : 'Black') + '</div></div></div>';
-      var _ckb = el.querySelector('#ckb'); if(_ckb) _ckb.onclick = click;
     }
     function fin(ok){ if(done) return; done = true; onAnswer(ok, Date.now() - t0); }
-    function click(e){
-      var t = e.target.closest('.sq'); if(!t || done) return; var n = t.getAttribute('data-sq'), pc = ch.get(n);
-      if(sel && sel !== n){
-        var mv = ch.moves({square:sel, verbose:true}).filter(function(m){ return m.to === n; })[0];
-        if(mv){
-          var uci = mv.from + mv.to + (mv.promotion || ''), ok = uci === mine || (mine.length === 4 && uci.slice(0, 4) === mine);
-          if(!ok){ var c = new Chess(p.f); c.move(mv); ok = c.in_checkmate(); }
-          return fin(ok);
-        }
-      }
-      sel = (pc && pc.color === ch.turn()) ? n : null; draw();
+    function sqAt(b, x, y){
+      var r = b.getBoundingClientRect(), c = Math.floor(8 * (x - r.left) / r.width), w = Math.floor(8 * (y - r.top) / r.height);
+      if(c < 0 || c > 7 || w < 0 || w > 7) return null;
+      var f = flip ? 7 - c : c, rk = flip ? w : 7 - w; return 'abcdefgh'[f] + (rk + 1);
     }
+    function attempt(from, to){
+      var mv = ch.moves({square:from, verbose:true}).filter(function(m){ return m.to === to; })[0]; if(!mv) return false;
+      var uci = mv.from + mv.to + (mv.promotion || ''), ok = uci === mine || (mine.length === 4 && uci.slice(0, 4) === mine);
+      if(!ok){ var c = new Chess(p.f); c.move(mv); ok = c.in_checkmate(); }
+      fin(ok); return true;
+    }
+    // click, tap, or drag: all go through the same pointer events
+    el.onpointerdown = function(e){
+      var b = el.querySelector('#ckb'); if(done || !b || !b.contains(e.target) || (e.button != null && e.button > 0)) return;
+      var sq = sqAt(b, e.clientX, e.clientY); if(!sq) return;
+      e.preventDefault();
+      var prev = sel, pc = ch.get(sq);
+      if(prev && prev !== sq && attempt(prev, sq)) return;
+      if(!(pc && pc.color === ch.turn())){ sel = null; draw(); return; }
+      sel = sq; draw();
+      var d = { from: sq, x: e.clientX, y: e.clientY, moved: false, ghost: null, was: prev === sq };
+      function pos(ev){ var bb = el.querySelector('#ckb').getBoundingClientRect(), z = bb.width / 8; d.ghost.style.width = d.ghost.style.height = z + 'px'; d.ghost.style.left = (ev.clientX - bb.left - z / 2) + 'px'; d.ghost.style.top = (ev.clientY - bb.top - z / 2) + 'px'; }
+      function mv(ev){
+        if(!d.moved){ if(Math.abs(ev.clientX - d.x) + Math.abs(ev.clientY - d.y) < 6) return;
+          var o = el.querySelector('#ckb img[data-p="' + d.from + '"]'); if(!o) return;
+          d.moved = true; d.ghost = o.cloneNode(); d.ghost.className = 'ghost'; d.ghost.removeAttribute('data-p'); o.classList.add('lift'); el.querySelector('#ckb').appendChild(d.ghost); }
+        pos(ev);
+      }
+      function end(ev){
+        window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
+        if(d.moved){
+          var bb = el.querySelector('#ckb'), to = ev.type === 'pointerup' ? sqAt(bb, ev.clientX, ev.clientY) : null;
+          if(to && to !== d.from && attempt(d.from, to)) return;
+          draw(); return;
+        }
+        if(d.was && ev.type === 'pointerup'){ sel = null; draw(); }
+      }
+      window.addEventListener('pointermove', mv); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+    };
     el._ck = { mine: mine };
     draw();
   }
@@ -145,7 +171,7 @@
         next();
       }, function(side){
         return '<div class="hint">Question ' + (state.n + 1) + '</div><div class="bar"><span style="width:' + Math.min(100, Math.round(state.n / 15 * 100)) + '%"></span></div>' +
-          '<h3>' + side + ' to move</h3><p class="hint" style="margin:0">Find the best move. Click a piece, then where it goes. No hints and no going back. You can close this page and continue later.</p>';
+          '<h3>' + side + ' to move</h3><p class="hint" style="margin:0">Find the best move. Drag a piece to its square, or click a piece and then the square. No hints and no going back. You can close this page and continue later.</p>';
       });
     }
     function finish(){

@@ -7,7 +7,7 @@
   function num(x, d){ x = Number(x); return isFinite(x) ? x : (d || 0); }
   function me(){ try{ return ME && ME.username ? ME.username : null; }catch(e){ return null; } }
   function get(p){ return db.ref(p).once('value').then(function(s){ return s.val(); }); }
-  var CSS = '.pt .card3{border:1px solid var(--line);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:12px;background:radial-gradient(420px 200px at 100% 0%,var(--soft),transparent 70%),var(--card);max-width:460px}' +
+  var CSS = '.pt .card3{border:1px solid var(--line);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:12px;background:radial-gradient(420px 200px at 100% 0%,var(--soft),transparent 70%),var(--card);max-width:460px}.pt .card3.wide{max-width:640px;padding:28px;gap:18px}.pt .fld{display:flex;flex-direction:column;gap:6px}.pt .fld label{font-weight:700}.pt .fld input{padding:12px 14px;font-size:16px}' +
     '.pt .av{width:54px;height:54px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:22px;font-weight:800}' +
     '.pt .chips{display:flex;gap:6px;flex-wrap:wrap}.pt .chips i{font-style:normal;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line)}.pt .chips i.g{border-color:var(--accent);color:var(--accent)}.pt .chips i.w{border-color:var(--gold);color:var(--gold)}' +
     '.pt .why{background:var(--soft);border-radius:10px;padding:9px 12px;font-size:13px}.pt .acts{display:flex;gap:10px;flex-wrap:wrap}.pt select,.pt input[type=text]{width:100%;box-sizing:border-box;font:inherit}' +
@@ -23,7 +23,7 @@
   function areasFrom(est){ var a = AREAS.filter(function(x){ return est[x] != null; }).sort(function(x, y){ return est[x] - est[y]; }); return { weak: a.slice(0, 2), strong: a.slice(-2) }; }
   function score(my, th){
     var s = 0; my.weak.forEach(function(w){ if((th.strong || []).indexOf(w) > -1) s += 3; }); (th.weak || []).forEach(function(w){ if(my.strong.indexOf(w) > -1) s += 3; });
-    if(th.tz && my.tz && th.tz === my.tz) s += 1; return s;
+    if(th.tz && my.tz && th.tz.toLowerCase().replace(/\s/g, '') === my.tz.toLowerCase().replace(/\s/g, '')) s += 1; return s;
   }
   function why(my, th){
     var a = my.weak.filter(function(w){ return (th.strong || []).indexOf(w) > -1; }), b = (th.weak || []).filter(function(w){ return my.strong.indexOf(w) > -1; }), out = [];
@@ -43,15 +43,23 @@
   function optin(el, rec){
     if(!rec || !rec.est){ el.innerHTML = '<div class="pt"><p>Training partners are matched on what you are strong and weak at, so take the Check-Up first. It is in My Record.</p></div>'; return; }
     var a = areasFrom(rec.est);
-    el.innerHTML = '<div class="pt"><div class="card3"><b>Find a training partner</b><p style="margin:0" class="hint">Get matched with someone strong where you are weak, and the other way round. You never share contact details, there is a report button, and you can leave any time.</p>' +
+    var gz = ''; try{ gz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; }catch(e){}
+    var off = -new Date().getTimezoneOffset(), sg = off < 0 ? '-' : '+', ao = Math.abs(off), gu = 'UTC' + sg + Math.floor(ao / 60) + (ao % 60 ? ':' + ('0' + ao % 60).slice(-2) : '');
+    el.innerHTML = '<div class="pt"><div class="card3 wide"><div><b style="font-size:20px">Find a training partner</b>' +
+      '<p style="margin:6px 0 0" class="hint">Get matched with someone strong where you are weak, and the other way round. You never share contact details, there is a report button, and you can leave any time.</p></div>' +
       '<div class="chips"><i class="w">Working on: ' + esc(a.weak.join(', ')) + '</i><i class="g">Strong at: ' + esc(a.strong.join(', ')) + '</i></div>' +
-      '<label>Your time zone</label><select id="ptTz">' + ['UTC-8','UTC-5','UTC+0','UTC+1','UTC+3','UTC+5:30','UTC+8','UTC+9','UTC+10'].map(function(z){ return '<option' + (z === 'UTC+5:30' ? ' selected' : '') + '>' + z + '</option>'; }).join('') + '</select>' +
-      '<label>When are you usually free?</label><select id="ptFree"><option>Weekday evenings</option><option>Weekday mornings</option><option>Weekends</option><option>Late nights</option></select>' +
+      '<div class="fld"><label for="ptTz">Your time zone</label><input type="text" id="ptTz" maxlength="20" autocomplete="off" value="' + esc(gu) + '" placeholder="e.g. UTC+5:30 or IST">' +
+      '<span class="hint">We guessed ' + esc(gu) + (gz ? ' (' + esc(gz) + ')' : '') + '. Change it if that is wrong.</span></div>' +
+      '<div class="fld"><label for="ptFree">When are you usually free?</label><input type="text" id="ptFree" maxlength="30" autocomplete="off" placeholder="e.g. weekdays 7 to 9 pm">' +
+      '<span class="hint">Write it in your own time zone. Days and hours, whatever suits you.</span></div>' +
       '<div id="ptMsg" class="hint"></div><div class="acts"><button id="ptGo">Join as a partner</button></div></div></div>';
     el.querySelector('#ptGo').onclick = async function(){
-      var u = me(); this.disabled = true;
-      try{ await db.ref('hb/lab/partners/' + u).set({ tz: el.querySelector('#ptTz').value, free: el.querySelector('#ptFree').value, strong: a.strong, weak: a.weak, ts: firebase.database.ServerValue.TIMESTAMP }); mount(el); }
-      catch(e){ console.error(e); el.querySelector('#ptMsg').textContent = 'Could not save that.'; this.disabled = false; }
+      var u = me(), tz = el.querySelector('#ptTz').value.trim().slice(0, 20), fr = el.querySelector('#ptFree').value.trim().slice(0, 30), m = el.querySelector('#ptMsg');
+      if(!tz){ m.textContent = 'Write your time zone, like UTC+5:30.'; return; }
+      if(!fr){ m.textContent = 'Write when you are usually free, like weekdays 7 to 9 pm.'; return; }
+      this.disabled = true; m.textContent = '';
+      try{ await db.ref('hb/lab/partners/' + u).set({ tz: tz, free: fr, strong: a.strong, weak: a.weak, ts: firebase.database.ServerValue.TIMESTAMP }); mount(el); }
+      catch(e){ console.error(e); m.textContent = 'Could not save that.'; this.disabled = false; }
     };
   }
   async function browse(el, my){
@@ -67,7 +75,7 @@
     var cur = cands[0];
     el.innerHTML = '<div class="pt">' +
       (matches.length ? '<div class="card3" style="margin-bottom:14px"><b>Your matches (' + matches.length + ')</b>' + matches.map(function(k){ return '<div class="acts" style="align-items:center"><span class="av" style="width:34px;height:34px;font-size:15px">' + esc(k[0].toUpperCase()) + '</span><b>' + esc(k) + '</b><button class="secondary" data-plan="' + esc(k) + '">Session plan</button></div>'; }).join('') + '</div>' : '') +
-      (cur ? '<div class="card3"><div class="acts" style="align-items:center"><span class="av">' + esc(cur.id[0].toUpperCase()) + '</span><div><b style="font-size:18px">' + esc(cur.id) + '</b><div class="hint" style="margin:0">' + esc(cur.p.tz || '') + ', free ' + esc((cur.p.free || '').toLowerCase()) + '</div></div></div>' +
+      (cur ? '<div class="card3"><div class="acts" style="align-items:center"><span class="av">' + esc(cur.id[0].toUpperCase()) + '</span><div><b style="font-size:18px">' + esc(cur.id) + '</b><div class="hint" style="margin:0">' + esc(cur.p.tz || '') + ' · free ' + esc(cur.p.free || '') + '</div></div></div>' +
         '<div class="chips">' + (cur.p.strong || []).map(function(x){ return '<i class="g">Strong: ' + esc(x) + '</i>'; }).join('') + (cur.p.weak || []).map(function(x){ return '<i class="w">Working on: ' + esc(x) + '</i>'; }).join('') + '</div>' +
         '<div class="why">' + esc(why(my, cur.p)) + '</div><div class="acts"><button class="secondary" data-pass="' + esc(cur.id) + '">Not now</button><button data-yes="' + esc(cur.id) + '">Yes, partner up</button></div></div>'
         : '<p class="hint">No more suggestions right now. New people join all the time, check back tomorrow.' + (all && Object.keys(all).length < 2 ? ' You are the first member.' : '') + '</p>') +
