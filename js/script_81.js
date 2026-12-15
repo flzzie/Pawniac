@@ -137,7 +137,7 @@
       toast('in-' + s.key, '<b>' + esc(s.key) + '</b> invited you to practise' + (x.area ? ' <b>' + esc(x.area) + '</b>' : '') + ' from a set position. Casual game, no rating change.', [
         ['Accept', async function(){
           if(busy()){ alert('Finish your current game first, then accept from Improve > Training partners.'); return; }
-          var r = await accept(inv); if(r !== 'ok') alert('That invitation is no longer available.');
+          var r = await accept(inv); if(r === 'offline') alert(inv.from + ' is not online right now. The invitation stays open for 7 days, so accept again when they are back.'); else if(r !== 'ok') alert('That invitation is no longer available.');
         }],
         ['Not now', function(){ decline(inv); }, true]
       ]);
