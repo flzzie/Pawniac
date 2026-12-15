@@ -140,7 +140,39 @@
     if(!guess) s.target[a] = Math.max(LO, Math.min(HI, s.target[a] + (ok ? (slow ? Math.round(STEP * .6) : STEP) : -STEP)));
     if(!ok) s.miss.push({i: p.i, a: a});
   }
-  function ckRange(e, n){ var m = n <= 2 ? 300 : 220; return [Math.max(LO, Math.round((e - m) / 50) * 50), Math.min(HI, Math.round((e + m) / 50) * 50)]; }
+  // The initial adaptive Check-Up seeds ratings. Subsequent positions use Elo.
+  function skillState(rec){
+    var prior = rec.skills || {};
+    var seen = Object.assign({}, prior.seen);
+    Object.keys(rec.rep || {}).forEach(function(id){ seen[id] = 1; });
+    (rec.miss || []).forEach(function(m){ if(m) seen[m.i] = 1; });
+    return { est: Object.assign({}, rec.est), seen: seen,
+      evidence: Object.assign({}, prior.evidence || rec.ans) };
+  }
+  function familiar(state, p){
+    return !!state.seen[p.i];
+  }
+  function scorePosition(state, p, ok, review){
+    var a = p.a, rating = num(state.est[a], START);
+    var expected = 1 / (1 + Math.pow(10, (num(p.r, START) - rating) / 400));
+    var repeat = review || familiar(state, p);
+    var change = Math.round((repeat ? 5 : 20) * ((ok ? 1 : 0) - expected));
+    state.est[a] = Math.max(LO, Math.min(HI, rating + change));
+    // Close matches give more information. Repeats never narrow the range.
+    if(!repeat) state.evidence[a] = num(state.evidence[a]) + 4 * expected * (1 - expected);
+    state.seen[p.i] = 1;
+  }
+  async function saveSkills(patch, state){
+    var skills = {seen: state.seen, evidence: state.evidence};
+    try{ await save(Object.assign({skills: skills}, patch)); }
+    catch(e){
+      // Older database rules can reject the new field. Keep core progress working.
+      if(e.code !== 'PERMISSION_DENIED') throw e;
+      await save(patch);
+      try{ localStorage.setItem('pawniac-skills-' + me(), JSON.stringify(skills)); }catch(ignore){}
+    }
+  }
+  function ckRange(e, n){ var m = n <= 2 ? 300 : Math.max(50, Math.min(220, 380 / Math.sqrt(n))); return [Math.max(LO, Math.round((e - m) / 50) * 50), Math.min(HI, Math.round((e + m) / 50) * 50)]; }
   function ckLocked(rec){ return !!(rec && num(rec.ts) && Date.now() < num(rec.ts) + LOCK_DAYS * 864e5); }
   var PKEY = 'pawniac-ck2-';
   function ckStore(s){ try{ var u = me(); if(u) localStorage.setItem(PKEY + u, JSON.stringify({s: s, t: Date.now()})); }catch(e){} }
@@ -178,7 +210,11 @@
       var est = {}, ans = {};
       AREAS.forEach(function(a){ est[a] = Math.round(state.target[a] / 10) * 10; ans[a] = state.out[a].length; });
       ckClear();
-      done({est: est, ans: ans, lvl: state.lvl, miss: state.miss.slice(0, 40)});
+      var evidence = {};
+      AREAS.forEach(function(a){
+        evidence[a] = state.out[a].filter(function(x){ return x !== 'g'; }).length;
+      });
+      done({evidence: evidence, seen: state.used, est: est, ans: ans, lvl: state.lvl, miss: state.miss.slice(0, 40)});
     }
     next();
   }
@@ -224,14 +260,22 @@
     var R = repLoad(rec), byId = {}; AREAS.forEach(function(x){ B[x].forEach(function(p){ byId[p.i] = p; }); });
     var pool = B[area].filter(function(p){ return Math.abs(p.r - est) <= 350; });
     if(pool.length < DAILY) pool = B[area].slice().sort(function(a, b){ return Math.abs(a.r - est) - Math.abs(b.r - est); }).slice(0, 12);
-    var set = [], rv = {};
+    var set = [], rv = {}, state = skillState(rec);
+    [R.items, R.done].forEach(function(group){
+      Object.keys(group).forEach(function(id){ state.seen[id] = 1; });
+    });
     repDue(R).forEach(function(id){ if(set.length < 2 && byId[id]){ set.push(byId[id]); rv[id] = 1; } });   // up to two to review, from any area
-    pool.slice().sort(function(){ return Math.random() - .5; }).forEach(function(p){ if(set.length < DAILY && set.indexOf(p) < 0) set.push(p); });
+    pool.map(function(p){
+      return {p: p, order: Number(familiar(state, p)) + Math.random()};
+    }).sort(function(a, b){ return a.order - b.order; }).forEach(function(entry){
+      if(set.length < DAILY && set.indexOf(entry.p) < 0) set.push(entry.p);
+    });
     var n = 0, good = 0, fails = [], rn = 0, rgood = 0;
     function next(){
-      if(n >= set.length){ repSave(R); return done({ area: area, good: good, total: set.length, fails: fails, rn: rn, rgood: rgood }); }
+      if(n >= set.length){ repSave(R); return done({ state: state, area: area, good: good, total: set.length, fails: fails, rn: rn, rgood: rgood }); }
       var p = set[n];
       board(el, p, function(ok, ms, uci){
+        scorePosition(state, p, ok, rv[p.i]);
         if(ok) good++; else fails.push(p.i);
         if(rv[p.i]){ rn++; if(ok) rgood++; }
         repMark(R, p.i, p.a || area, ok); repSave(R);
@@ -255,12 +299,12 @@
 
   // ---- Sprint retest (after 28 days): six adaptive positions in the sprint area, then compare ----
   function retest(el, rec, done){
-    var B = bank(), area = rec.sprint.area, list = B[area], used = {}, target = num(rec.sprint.startEst, num(rec.est[area], START)), n = 0, TOT = 6, hist = [];
-    function pick(){ var best = null, bd = 1e9; list.forEach(function(p){ if(used[p.i]) return; var d = Math.abs(p.r - target) + Math.random() * 60; if(d < bd){ bd = d; best = p; } }); return best; }
+    var B = bank(), area = rec.sprint.area, list = B[area], used = {}, state = skillState(rec), n = 0, TOT = 6;
+    function pick(){ var best = null, bd = 1e9; list.forEach(function(p){ if(used[p.i]) return; var d = Math.abs(p.r - state.est[area]) + Math.random() * 60 + (familiar(state, p) ? 2000 : 0); if(d < bd){ bd = d; best = p; } }); return best; }
     function next(){
-      if(n >= TOT) return done({ area: area, est: Math.round(target / 10) * 10 });
-      var p = pick(); if(!p) return done({ area: area, est: Math.round(target / 10) * 10 }); used[p.i] = 1;
-      board(el, p, function(ok){ target = Math.max(LO, Math.min(HI, target + (ok ? STEP / 1.5 : -STEP / 1.5))); n++; next(); }, function(side){
+      if(n >= TOT) return done({ area: area, state: state });
+      var p = pick(); if(!p) return done({ area: area, state: state }); used[p.i] = 1;
+      board(el, p, function(ok){ scorePosition(state, p, ok, false); n++; next(); }, function(side){
         return '<div class="hint">Sprint retest: ' + esc(area) + ', ' + (n + 1) + ' of ' + TOT + '</div><div class="bar"><span style="width:' + Math.round(n / TOT * 100) + '%"></span></div><h3>' + side + ' to move</h3><p class="hint" style="margin:0">Same kind of positions as your Check-Up. Do your best.</p>';
       });
     }
@@ -268,7 +312,11 @@
   }
   // ---- Record: load, show, save --------------------------------------------------------------
   async function load(){ var u = me(); if(!u) return null; try{ return (await db.ref('hb/lab/record/' + u).once('value')).val(); }catch(e){ console.error(e); return null; } }
-  function clean(rec){ rec = rec || {}; rec.est = rec.est || {}; rec.miss = Array.isArray(rec.miss) ? rec.miss : []; return rec; }
+  function clean(rec){ rec = rec || {};
+    if(!rec.skills && me()){
+      try{ rec.skills = JSON.parse(localStorage.getItem('pawniac-skills-' + me()) || 'null'); }catch(ignore){}
+    }
+    rec.est = rec.est || {}; rec.miss = Array.isArray(rec.miss) ? rec.miss : []; return rec; }
   async function save(patch){ var u = me(); if(!u) return; await db.ref('hb/lab/record/' + u).update(patch); }
 
   function ring(day, total){
@@ -278,7 +326,12 @@
       '<text x="55" y="53" text-anchor="middle" font-size="26" font-weight="800" fill="var(--ink)">' + day + '</text><text x="55" y="70" text-anchor="middle" font-size="11" fill="var(--muted)">of ' + total + ' days</text></svg>';
   }
   var FLAME = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z" fill="var(--gold)"/></svg>';
-  function rngText(rec, x){ var r = ckRange(x.e, num(rec.ans && rec.ans[x.a], 3)); return (Math.round(x.e / 50) * 50) + ' (' + r[0] + ' to ' + r[1] + ')'; }
+  function rngText(rec, x){
+    var evidence = (rec.skills && rec.skills.evidence) || rec.ans || {};
+    var n = num(evidence[x.a]), r = ckRange(x.e, n);
+    return x.e + ' (' + r[0] + ' to ' + r[1] + ') · ' +
+      (n < 5 ? 'Early estimate' : n < 15 ? 'Developing' : 'More established');
+  }
   function sinceText(rec, x){
     var b = rec.base && rec.base.est && num(rec.n) > 1 ? num(rec.base.est[x.a], 0) : 0;
     var d = b ? Math.round((x.e - b) / 10) * 10 : 0;
@@ -292,7 +345,7 @@
     var sp = rec.sprint || {}, dayNo = Math.min(28, num(sp.days)), area = sp.area || f.a;
     el.innerHTML = '<div class="ck lab">' +
       '<div class="lab-hero"><div class="lab-radar">' + radar(norm(rec.est)) + '</div><div class="lab-side"><div class="kick">Your focus right now</div><h3 class="lab-focus">' + esc(f.a) + '</h3>' +
-      '<p style="margin:0">' + esc(DESC[f.a] || '') + '</p><p class="hint" style="margin:0">Estimate ' + rngText(rec, f) + '. Work on this first.</p><div class="lab-rank">' +
+      '<p style="margin:0">' + esc(DESC[f.a] || '') + '</p><p class="hint" style="margin:0">Estimate ' + rngText(rec, f) + '. Ranges are approximate. New positions near your level tell us the most. Reviews count less.</p><div class="lab-rank">' +
       r.map(function(x, i){ return '<div class="rk"><div class="rk-h"><span>' + (i + 1) + '. ' + esc(x.a) + '</span><span class="muted">' + rngText(rec, x) + sinceText(rec, x) + '</span></div><div class="bar"><span style="width:' + Math.round(x.v * 100) + '%;opacity:' + (i === 0 ? 1 : .55) + '"></span></div></div>'; }).join('') + '</div></div></div>' +
       '<div class="lab-grid">' +
       '<div class="lab-card"><div class="kick">Sprint, 4 weeks</div><div class="lab-sprint">' + ring(dayNo, 28) + '<div><b style="font-size:18px">' + esc(area) + '</b><div class="lab-streak">' + FLAME + '<b>' + live + '</b><span>day' + (live === 1 ? '' : 's') + ' in a row</span></div></div></div>' +
@@ -307,27 +360,26 @@
   function train(el, rec){
     training(el, rec, async function(res){
       var t = today(), tr = rec.train || {}, n = tr.last === yesterday() ? num(tr.n) + 1 : (tr.last === t ? num(tr.n) : 1);
-      var est = Object.assign({}, rec.est), a = res.area;
-      est[a] = Math.max(LO, Math.min(HI, num(est[a], START) + (res.good >= 4 ? 25 : res.good <= 1 ? -25 : 0)));
+      var est = res.state.est, a = res.area;
       var sp = Object.assign({}, rec.sprint || {area: a, start: t, days: 0}); if(tr.last !== t) sp.days = Math.min(28, num(sp.days) + 1);
       var patch = { est: est, sprint: sp, train: { last: t, n: n, best: Math.max(num(tr.best), n) } };
       patch['hist/' + t] = { c: res.good, t: res.total, a: a };
-      try{ await save(patch); }catch(e){ console.error(e); }
+      try{ await saveSkills(patch, res.state); }catch(e){ console.error(e); }
       try{ if(window.PawniacStreak) window.PawniacStreak.touch(); }catch(e){}
       try{ if(window.ImproveCredits && tr.last !== t) await window.ImproveCredits.add(1); }catch(e){}
       var fresh = (await load()) || rec;
-      el.innerHTML = '<div class="ck"><h3>Training done</h3><p>' + res.good + ' of ' + res.total + ' correct in ' + esc(a) + '.' + (res.rn ? ' Review: fixed ' + res.rgood + ' of ' + res.rn + ' missed ' + (res.rn === 1 ? 'position' : 'positions') + '.' : '') + ' Streak ' + n + (n === 1 ? ' day' : ' days') + '.</p><div class="acts"><button id="lbBack">Back to my Record</button></div></div>';
+      el.innerHTML = '<div class="ck"><h3>Training done</h3><p>' + res.good + ' of ' + res.total + ' correct overall.' + (res.rn ? ' Review: fixed ' + res.rgood + ' of ' + res.rn + ' missed ' + (res.rn === 1 ? 'position' : 'positions') + '.' : '') + ' Streak ' + n + (n === 1 ? ' day' : ' days') + '.</p><div class="acts"><button id="lbBack">Back to my Record</button></div></div>';
       var _lbBack = el.querySelector('#lbBack'); if(_lbBack) _lbBack.onclick = function(){ view(el, fresh); };
     });
   }
   function runRetest(el, rec){
     retest(el, rec, async function(res){
-      var a = res.area, before = num(rec.sprint.startEst, num(rec.est[a], START)), t = today(), after = Math.max(before - 400, Math.min(before + 400, res.est));  // a retest can move you at most 400 points either way
-      var est = Object.assign({}, rec.est); est[a] = after;
+      var a = res.area, before = num(rec.sprint.startEst, num(rec.est[a], START)), t = today(), after = res.state.est[a];
+      var est = res.state.est;
       var nxt = ranked(est).filter(function(x){ return x.a !== a; })[0].a;
       var patch = { est: est, sprint: { area: nxt, start: t, days: 0, startEst: num(est[nxt], START) } };
       patch['sprints/' + Date.now().toString(36)] = { area: a, from: before, to: after, ts: firebase.database.ServerValue.TIMESTAMP };
-      try{ await save(patch); if(window.ImproveCredits) await window.ImproveCredits.add(5); }catch(e){ console.error(e); }
+      try{ await saveSkills(patch, res.state); if(window.ImproveCredits) await window.ImproveCredits.add(5); }catch(e){ console.error(e); }
       var d = after - before, fresh = (await load()) || rec;
       el.innerHTML = '<div class="ck"><div class="lab-card" style="align-items:center;text-align:center;gap:8px"><div class="kick">Sprint finished: ' + esc(a) + '</div>' +
         '<div style="font-size:42px;font-weight:800;letter-spacing:-1px">' + before + ' <span class="muted">to</span> <span style="color:var(--accent)">' + after + '</span></div>' +
@@ -353,7 +405,10 @@
     var r = rec || {}, w = ranked(res.est)[0].a;
     var patch = { est: res.est, ans: res.ans, lvl: res.lvl, ts: firebase.database.ServerValue.TIMESTAMP, n: num(r.n) + 1, miss: res.miss, sprint: { area: w, start: today(), days: 0, startEst: res.est[w] } };
     if(!r.base) patch.base = { est: res.est, ts: firebase.database.ServerValue.TIMESTAMP, lvl: res.lvl };   // the first Check-Up stays as the starting point
-    try{ await save(patch); if(window.ImproveCredits && !num(r.n)) await window.ImproveCredits.add(5); }catch(e){ console.error(e); }
+    var state = skillState(r);
+    Object.assign(state.seen, res.seen);
+    state.evidence = res.evidence;
+    try{ await saveSkills(patch, state); if(window.ImproveCredits && !num(r.n)) await window.ImproveCredits.add(5); }catch(e){ console.error(e); }
     var fresh = (await load()) || { est: res.est, ans: res.ans, miss: res.miss, sprint: patch.sprint };
     view(el, fresh);
     try{ window.dispatchEvent(new Event('improve-checkup-done')); }catch(e){}
