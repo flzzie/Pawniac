@@ -49,14 +49,18 @@ function sanToFigurine(san, color){
     .replace(/^([NBRQK])/, (m,p)=>map[p]||p)
     .replace(/=([NBRQK])/, (m,p)=>'='+(map[p]||p));
 }
-function renderMoveLog(moveLog){
-  if(!moveLog || !moveLog.length) return '<div class="movelog-wrap empty">No moves yet.</div>';
+function renderMoveLog(moveLog0, g){
+  if(!moveLog0 || !moveLog0.length) return '<div class="movelog-wrap empty">No moves yet.</div>';
+  // a game that starts from a set position (practice) may start with Black to move and at a later move number
+  const sf = g && g.startFen ? String(g.startFen).split(' ') : null;
+  const pad = !!(sf && sf[1] === 'b'), base = sf ? (parseInt(sf[5], 10) || 1) : 1;
+  const moveLog = pad ? ['\u2026'].concat(moveLog0) : moveLog0;
   let rows = '';
   for(let i=0;i<moveLog.length;i+=2){
-    const num = i/2+1;
+    const num = base + i/2;
     const isLastWhite = i===moveLog.length-1;
     const isLastBlack = i+1===moveLog.length-1;
-    const whiteSan = sanToFigurine(moveLog[i], 'w');
+    const whiteSan = (pad && i===0) ? '\u2026' : sanToFigurine(moveLog[i], 'w');
     const blackSan = moveLog[i+1]!==undefined ? sanToFigurine(moveLog[i+1], 'b') : '';
     rows += `<div class="move-row">` +
       `<span class="move-num">${num}</span>` +
@@ -1382,7 +1386,7 @@ async function makeMove(from, to, promotion){
   // itself, so replay the whole game on a fresh instance. Nothing extra is stored in the DB.
   let repetition = false;
   try{
-    const replay = new Chess();
+    const replay = g.startFen ? new Chess(g.startFen) : new Chess();     // practice games start from a set position
     for(const san of g.moveLog) replay.move(san);
     repetition = replay.in_threefold_repetition();
   }catch(e){ console.error('repetition check failed', e); }

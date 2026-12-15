@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Check-Up puzzle picker</title>
+<style>
+:root{--bg:#f6f1e6;--ink:#2b2823;--muted:#6d675b;--line:#e4ddcf;--card:#fffdf8;--accent:#1f6f5c}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1916;--ink:#ece7da;--muted:#a39d8f;--line:#33302a;--card:#232119;--accent:#4fb596}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:22px;margin:0 0 4px}p{color:var(--muted);margin:6px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0}
+label{display:block;font-weight:600;margin:10px 0 4px}
+input[type=number],input[type=text]{padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:120px}
+input[type=text]{width:180px}
+button{padding:10px 16px;border-radius:8px;border:0;background:var(--accent);color:#fff;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+table{border-collapse:collapse;width:100%;margin-top:8px}td,th{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left;font-size:14px}
+textarea{width:100%;height:160px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;font:12px monospace}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;width:0;background:var(--accent)}
+code{background:var(--line);padding:1px 5px;border-radius:4px}
+</style></head><body><body><main>
+<h1>Practice position picker</h1>
+<p>Picks starting positions for Improve practice games from the Lichess puzzle database. Each puzzle starts one move before a mistake, so most of these positions are close to equal. I check that with the engine afterwards. Everything runs in this page, nothing is uploaded.</p>
+<div class="card"><b>1. Puzzle file</b>
+<p>The same unpacked <code>lichess_db_puzzle.csv</code> you used for the Opening picker.</p>
+<label for="csv">Puzzle file (.csv)</label><input type="file" id="csv" accept=".csv,text/csv">
+<label for="per">Positions to keep per area</label><input type="number" id="per" value="150" min="20" max="400">
+<label for="pop">Minimum popularity (0 to 100)</label><input type="number" id="pop" value="60" min="0" max="100">
+<label for="plays">Minimum times played</label><input type="number" id="plays" value="300" min="0">
+<p><button id="go" disabled>Pick positions</button></p>
+<div class="bar"><i id="prog"></i></div><p id="status"></p></div>
+<div class="card" id="out" hidden><b>2. Result</b><table id="tbl"></table>
+<p>Total: <b id="tot"></b>. Send me the downloaded file.</p>
+<p><button id="dl">Download practice_candidates.json</button></p></div>
+<script>
+//<core>
+var FILES = 'abcdefgh';
+// apply one move in long notation (e2e4, e7e8q) to a FEN and return the new FEN
+function applyUci(fen, uci){
+  var p = fen.split(' '), rows = p[0].split('/').map(function(r){
+    var a = []; r.split('').forEach(function(c){ if(/\d/.test(c)) for(var i = 0; i < +c; i++) a.push(''); else a.push(c); }); return a; });
+  var turn = p[1], cast = p[2], ep = p[3], half = +p[4], full = +p[5];
+  var ff = FILES.indexOf(uci[0]), fr = 8 - +uci[1], tf = FILES.indexOf(uci[2]), tr = 8 - +uci[3], promo = uci[4] || '';
+  var piece = rows[fr][ff], target = rows[tr][tf], lower = piece.toLowerCase();
+  var capture = !!target;
+  rows[fr][ff] = '';
+  if(lower === 'p' && uci.slice(2, 4) === ep && ep !== '-' && !target){ rows[fr][tf] = ''; capture = true; }   // en passant: the captured pawn sits behind the target square
+  if(lower === 'k' && Math.abs(tf - ff) === 2){                                                               // castling: move the rook too
+    if(tf > ff){ rows[tr][5] = rows[tr][7]; rows[tr][7] = ''; } else { rows[tr][3] = rows[tr][0]; rows[tr][0] = ''; }
+  }
+  rows[tr][tf] = promo ? (turn === 'w' ? promo.toUpperCase() : promo.toLowerCase()) : piece;
+  // castling rights
+  var rights = cast === '-' ? '' : cast;
+  function drop(ch){ rights = rights.replace(ch, ''); }
+  if(piece === 'K'){ drop('K'); drop('Q'); } if(piece === 'k'){ drop('k'); drop('q'); }
+  [[0,0,'q'],[0,7,'k'],[7,0,'Q'],[7,7,'K']].forEach(function(c){ if((fr === c[0] && ff === c[1]) || (tr === c[0] && tf === c[1])) drop(c[2]); });
+  // new en passant square
+  var nep = '-';
+  if(lower === 'p' && Math.abs(tr - fr) === 2) nep = FILES[ff] + (8 - (fr + tr) / 2);
+  var out = rows.map(function(r){ var s = '', e = 0; r.forEach(function(c){ if(!c) e++; else { if(e){ s += e; e = 0; } s += c; } }); return s + (e || ''); }).join('/');
+  return [out, turn === 'w' ? 'b' : 'w', rights || '-', nep, (lower === 'p' || capture) ? 0 : half + 1, turn === 'b' ? full + 1 : full].join(' ');
+}
+// Lichess puzzle CSV line: PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags
+function parseLine(line){
+  var c = line.split(',');
+  if(c.length < 8 || c[0] === 'PuzzleId') return null;
+  return {id:c[0], fen:c[1], moves:c[2].split(' '), rating:+c[3], rd:+c[4], pop:+c[5], plays:+c[6], themes:c[7]};
+}
+function wanted(p, o){
+  return !!p && p.moves.length >= 2 && p.rating >= 700 && p.rating < 2400 && p.rd <= o.rd && p.pop >= o.pop && p.plays >= o.plays &&
+    (' ' + p.themes + ' ').indexOf(' ' + o.theme + ' ') > -1 && !o.skip[p.id + '_0'];
+}
+// the bank format: the position AFTER the opponent's first move, and your best move
+function toRecord(p, area){
+  return {i:p.id + '_0', f:applyUci(p.fen, p.moves[0]), s:[p.moves[1]], r:p.rating, a:area, t:p.themes};
+}
+// keep up to "per" random puzzles in each 100-point step (reservoir sampling, one pass over the file)
+function Bins(per){
+  this.per = per; this.b = {}; this.n = {};
+}
+Bins.prototype.add = function(p){
+  var k = Math.floor(p.rating / 100) * 100, a = this.b[k] = this.b[k] || [];
+  this.n[k] = (this.n[k] || 0) + 1;
+  if(a.length < this.per) a.push(p);
+  else { var j = Math.floor(Math.random() * this.n[k]); if(j < this.per) a[j] = p; }
+};
+//</core>
+var AREAS = [
+  ['Opening',          ['opening']],
+  ['Endgame',          ['endgame']],
+  ['King and defence', ['kingsideAttack','queensideAttack','exposedKing','attackingF2F7','defensiveMove']],
+  ['Strategy',         ['quietMove','advantage']],
+  ['Calculation',      ['mateIn3','mateIn4','mateIn5','veryLong','zugzwang','sacrifice']],
+  ['Tactics',          ['fork','pin','skewer','discoveredAttack','trappedPiece','hangingPiece','deflection','attraction']]
+];
+function areasOf(themes){
+  var t = ' ' + themes + ' ', out = [];
+  AREAS.forEach(function(a){
+    if(a[0] === 'Strategy' && t.indexOf(' middlegame ') < 0) return;                         // Strategy: quiet middlegame puzzles only
+    if(a[0] === 'Tactics' && t.indexOf(' middlegame ') < 0) return;
+    if((a[0] === 'Calculation' || a[0] === 'King and defence') && t.indexOf(' endgame ') > -1) return;
+    for(var i = 0; i < a[1].length; i++) if(t.indexOf(' ' + a[1][i] + ' ') > -1){ out.push(a[0]); return; }
+  });
+  return out;
+}
+var $ = function(id){ return document.getElementById(id); }, csv = null;
+$('csv').onchange = function(){ csv = this.files[0] || null; $('go').disabled = !csv; };
+$('go').onclick = async function(){
+  $('go').disabled = true; $('out').hidden = true;
+  var per = Math.max(20, +$('per').value || 150), pop = +$('pop').value, plays = +$('plays').value, bins = {}, seen = {}, total = 0;
+  AREAS.forEach(function(a){ bins[a[0]] = {a:[], n:0}; });
+  function take(line){
+    var p = parseLine(line); if(!p) return; total++;
+    if(p.pop < pop || p.plays < plays || p.rd > 120 || p.moves.length < 2) return;
+    areasOf(p.themes).forEach(function(name){
+      var b = bins[name]; b.n++;
+      var rec = {i:p.id, f:p.fen, a:name, r:p.rating, t:p.themes};
+      if(b.a.length < per) b.a.push(rec); else { var j = Math.floor(Math.random() * b.n); if(j < per) b.a[j] = rec; }
+    });
+  }
+  var reader = csv.stream().getReader(), dec = new TextDecoder(), rest = '', read = 0;
+  while(true){
+    var r = await reader.read(); if(r.done) break;
+    read += r.value.length;
+    var lines = (rest + dec.decode(r.value, {stream:true})).split('\n'); rest = lines.pop();
+    for(var i = 0; i < lines.length; i++) take(lines[i].replace(/\r$/, ''));
+    $('prog').style.width = Math.min(100, read / csv.size * 100) + '%';
+    $('status').textContent = total.toLocaleString() + ' puzzles read';
+  }
+  if(rest) take(rest);
+  var recs = [], rows = '<tr><th>Area</th><th>Matching puzzles</th><th>Kept</th></tr>';
+  AREAS.forEach(function(a){
+    var b = bins[a[0]], got = b.a.filter(function(x){ if(seen[x.i]) return false; seen[x.i] = 1; return true; });
+    recs = recs.concat(got); rows += '<tr><td>' + a[0] + '</td><td>' + b.n + '</td><td>' + got.length + '</td></tr>';
+  });
+  $('tbl').innerHTML = rows; $('tot').textContent = recs.length; $('out').hidden = false;
+  var json = JSON.stringify(recs);
+  $('dl').onclick = function(){ var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], {type:'application/json'})); a.download = 'practice_candidates.json'; a.click(); };
+  $('status').textContent = 'Done. ' + total.toLocaleString() + ' puzzles read.'; $('go').disabled = false;
+};
+</script></main></body></html>

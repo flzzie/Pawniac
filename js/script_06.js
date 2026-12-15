@@ -87,7 +87,7 @@
     game.seats[seatKey] = ME.username;
     if(allSeatsFilled(game)){
       game.status = 'active';
-      if(game.mode === 'random'){
+      if(game.mode === 'random' && !game.practice){      // Improve practice games from a position are never rated
         var p = lbPrefix(game.variant === 'standard' ? 'standard' : 'hb');
         var wp = (await kget(p + game.seats.white, true)) || {rating:1200, games:0};
         var bp = (await kget(p + game.seats.black, true)) || {rating:1200, games:0};
