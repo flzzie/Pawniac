@@ -5,7 +5,7 @@
 (function(){
   'use strict';
   var AREAS = ['Tactics', 'Calculation', 'Strategy', 'Opening', 'King and defence', 'Endgame'];
-  var INVITE_MS = 30 * 60 * 1000;               // an invitation lasts 30 minutes
+  var INVITE_MS = 7 * 24 * 3600 * 1000;         // an invitation lasts 7 days
   function me(){ try{ return ME && ME.username ? ME.username : null; }catch(e){ return null; } }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function num(v, d){ v = +v; return isFinite(v) ? v : (d || 0); }
@@ -94,6 +94,8 @@
   }
   async function accept(inv){
     var u = me(); if(!u) return 'none';
+    var on = false; try{ on = (await db.ref('hb/live/online/' + inv.from).once('value')).val() === true; }catch(e){}
+    if(!on) return 'offline';      // the game needs both players present, so the invitation stays open until they are both here
     var g = await kget('hb:game:' + inv.code, true);
     if(!g || g.status !== 'waiting' || !g.practice){ try{ await db.ref('hb/lab/invites/' + u + '/' + inv.from).remove(); }catch(e){} return 'gone'; }
     await takeSeat(inv.code, inv.col === 'w' ? 'black' : 'white');
