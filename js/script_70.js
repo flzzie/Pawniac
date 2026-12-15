@@ -30,11 +30,12 @@
     '.hb .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.hb .kpi div{border:1px solid var(--line);border-radius:10px;padding:10px}.hb .kpi b{display:block;font-size:22px}';
   var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
-  var S = {tab:'record', role:null, bal:null, msg:''};
+  var S = {tab:'record', role:null, bal:null, msg:'', gate:false, hasRec:true};
   async function loadBase(){
     var u = me();
-    var res = await Promise.all([get('hb/lab/credits/' + u + '/bal'), get('hb/lab/reviewers/' + u)]);
+    var res = await Promise.all([get('hb/lab/credits/' + u + '/bal'), get('hb/lab/reviewers/' + u), S.gate ? get('hb/lab/record/' + u + '/est') : null]);
     S.bal = res[0]; S.rev = res[1];
+    if(S.gate) S.hasRec = !!(res[2] && Object.keys(res[2]).length);
     if(S.bal === null || S.bal === undefined){ S.bal = START_BAL; try{ await db.ref('hb/lab/credits/' + u).set({bal:START_BAL}); }catch(e){ console.error(e); } }
     S.bal = num(S.bal);
   }
@@ -43,12 +44,19 @@
     try{ await db.ref('hb/lab/credits/' + u + '/bal').set(S.bal); }catch(e){ console.error(e); }
   }
 
-  function mount(el){
+  function mount(el, opts){
+    S.gate = !!(opts && opts.checkupFirst); if(!S.gate) S.hasRec = true; S.tab = 'record';
     if(!me()){ el.innerHTML = '<p class="hint">Log in first.</p>'; return; }
     el.innerHTML = '<div class="hint">Loading...</div>';
     loadBase().then(function(){ shell(el); }).catch(function(e){ console.error(e); el.innerHTML = '<p class="hint bad">Could not load. Reload the page and try again.</p>'; });
   }
   function shell(el){
+    if(S.gate && !S.hasRec){       // early-access players meet the Check-Up first; the rest opens after it
+      el.innerHTML = '<div class="hb"><div id="hbBody" class="hb-body"></div></div>';
+      tRecord(el.querySelector('#hbBody'));
+      S.root = el; return;
+    }
+    S.root = el;
     var tabs = [['record', 'My Record'], ['ask', 'Ask for a review'], ['mine', 'My tickets'], ['partners', 'Partners'], ['vol', S.rev ? 'Reviewer' : 'Volunteer']];
     if(S.rev) tabs.push(['queue', 'Queue']);
     if(admin()) tabs.push(['dash', 'Organizer']);
@@ -203,5 +211,8 @@
     await addCredits(n);
     var h = document.querySelector('.hb .coins b'); if(h) h.textContent = S.bal;
   } };
+  window.addEventListener('improve-checkup-done', function(){
+    if(S.gate && !S.hasRec && S.root && S.root.isConnected){ S.hasRec = true; shell(S.root); }
+  });
   window.ImproveHub = { mount: mount };
 })();
