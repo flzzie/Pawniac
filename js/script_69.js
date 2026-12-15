@@ -280,6 +280,7 @@
     try{ await save(patch); if(window.ImproveCredits && !num(r.n)) await window.ImproveCredits.add(5); }catch(e){ console.error(e); }
     var fresh = (await load()) || { est: res.est, ans: res.ans, miss: res.miss, sprint: patch.sprint };
     view(el, fresh);
+    try{ window.dispatchEvent(new Event('improve-checkup-done')); }catch(e){}
   }
   async function mount(el){
     if(!me()){ el.innerHTML = '<p class="hint">Log in first.</p>'; return; }
