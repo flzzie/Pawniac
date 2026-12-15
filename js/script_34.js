@@ -290,6 +290,15 @@
       g.busy = false; g.msg = ''; draw();
     });
   }
+  // practice games: the bot takes a human-looking moment (quicker in the opening, with one legal move, or when short on time)
+  function humanDelay(g, spent){
+    if(!g.practice) return Math.max(0, 300 - spent);
+    var d = 1300 + Math.random() * 2500, n = g.chess.moves().length;
+    if(g.log.length < 8) d *= 0.55;
+    if(n <= 1) d = 500 + Math.random() * 300;
+    if(g.clock){ var rem = remMs(g.bot); if(rem < 15000) d = 250 + Math.random() * 350; else if(rem < 60000) d *= 0.5; }
+    return Math.max(0, Math.round(d - spent));
+  }
   function botMove(){
     var g = G, t0 = Date.now();
     g.busy = true; g.msg = 'Bot is thinking...'; draw();
@@ -313,7 +322,7 @@
         g.busy = false; g.msg = '';
         if(mv) g.said = g.variant === 'hb' ? (rolled ? 'Bot rolled the ' + NM[mv.piece].toLowerCase() + ' and played ' + mv.san + '.' : 'Bot (Brain) named the ' + NM[mv.piece].toLowerCase() + ' and played ' + mv.san + '.') : 'Bot played ' + mv.san + '.';
         nextTurn();
-      }, Math.max(0, 300 - (Date.now() - t0)));
+      }, humanDelay(g, Date.now() - t0));
     });
   }
   function cellClick(sq){

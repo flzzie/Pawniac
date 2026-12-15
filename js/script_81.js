@@ -12,7 +12,7 @@
 
   var css = '.prc{border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-top:14px;display:flex;flex-direction:column;gap:10px}' +
     '.prc h3{margin:0;font-size:20px}.prc p{margin:0;color:var(--muted);line-height:1.6}.prc .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}' +
-    '.prc select{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink)}';
+    '.prc select{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}.prc select option{background:var(--card);color:var(--ink)}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   // ---- practice ------------------------------------------------------------------------------
