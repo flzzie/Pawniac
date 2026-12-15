@@ -48,13 +48,13 @@
     el.innerHTML = '<div class="pt"><div class="card3 wide"><div><b style="font-size:20px">Find a training partner</b>' +
       '<p style="margin:6px 0 0" class="hint">Get matched with someone strong where you are weak, and the other way round. You never share contact details, there is a report button, and you can leave any time.</p></div>' +
       '<div class="chips"><i class="w">Working on: ' + esc(a.weak.join(', ')) + '</i><i class="g">Strong at: ' + esc(a.strong.join(', ')) + '</i></div>' +
-      '<div class="fld"><label for="ptTz">Your time zone</label><input type="text" id="ptTz" maxlength="20" autocomplete="off" value="' + esc(gu) + '" placeholder="e.g. UTC+5:30 or IST">' +
+      '<div class="fld"><label for="ptTz">Your time zone</label><input type="text" id="ptTz" maxlength="40" autocomplete="off" value="' + esc(gu) + '" placeholder="e.g. UTC+5:30 or IST">' +
       '<span class="hint">We guessed ' + esc(gu) + (gz ? ' (' + esc(gz) + ')' : '') + '. Change it if that is wrong.</span></div>' +
-      '<div class="fld"><label for="ptFree">When are you usually free?</label><input type="text" id="ptFree" maxlength="30" autocomplete="off" placeholder="e.g. weekdays 7 to 9 pm">' +
+      '<div class="fld"><label for="ptFree">When are you usually free?</label><input type="text" id="ptFree" maxlength="80" autocomplete="off" placeholder="e.g. weekdays 7 to 9 pm">' +
       '<span class="hint">Write it in your own time zone. Days and hours, whatever suits you.</span></div>' +
       '<div id="ptMsg" class="hint"></div><div class="acts"><button id="ptGo">Join as a partner</button></div></div></div>';
     el.querySelector('#ptGo').onclick = async function(){
-      var u = me(), tz = el.querySelector('#ptTz').value.trim().slice(0, 20), fr = el.querySelector('#ptFree').value.trim().slice(0, 30), m = el.querySelector('#ptMsg');
+      var u = me(), tz = el.querySelector('#ptTz').value.trim().slice(0, 40), fr = el.querySelector("#ptFree").value.trim().slice(0, 80), m = el.querySelector('#ptMsg');
       if(!tz){ m.textContent = 'Write your time zone, like UTC+5:30.'; return; }
       if(!fr){ m.textContent = 'Write when you are usually free, like weekdays 7 to 9 pm.'; return; }
       this.disabled = true; m.textContent = '';
