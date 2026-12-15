@@ -563,7 +563,7 @@ const settlingGames = {};
 
 async function settleMyRating(g){
   if(!g || g.mode!=='random' || g.status!=='finished' || !g.ratingSnapshot) return;
-  const gid = currentGameId; // captured now: currentGameId may change (rematch) while we await
+  const gid = g._gid || currentGameId; // captured now: currentGameId may change (rematch) while we await
   const me = myRole(g);
   if(!me) return;
   const side = me.side;

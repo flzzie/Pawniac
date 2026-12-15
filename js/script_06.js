@@ -62,7 +62,7 @@
   window.settleMyRating = async function(g){
     if(!g || g.variant !== 'standard') return origSettle(g);
     if(g.mode !== 'random' || g.status !== 'finished' || !g.ratingSnapshot) return;
-    var gid = currentGameId, me = myRole(g);
+    var gid = g._gid || currentGameId, me = myRole(g);
     if(!me) return;
     var side = me.side;
     if(myRatingChangeCache[gid] || settlingGames[gid]) return;
