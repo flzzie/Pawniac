@@ -184,22 +184,37 @@
   }
 
   // ---- Review of missed positions: a position you miss comes back after 1, 3, 7, 14 and 30 days ----
-  // Kept on this device (localStorage), per player: { items: { id: {a, box, due} }, done: { id: 1 } }
+  // Saved at hb/lab/record/<you>/rep/<id> = {a: area, b: box 0..5 (5 = retired), d: next due day}, so it follows you across devices.
+  // A copy is also kept in localStorage in case the save fails (older rules), and any older local schedule is moved up on first use.
   var REP_GAP = [1, 3, 7, 14, 30];
   function repKey(){ return 'pawniac-rep-' + (me() || 'x'); }
   function repLoad(rec){
-    var r = null; try{ r = JSON.parse(localStorage.getItem(repKey()) || 'null'); }catch(e){}
-    if(!r || !r.items) r = {items: {}, done: {}}; r.done = r.done || {};
-    ((rec && rec.miss) || []).forEach(function(m){ if(m && m.i && !r.items[m.i] && !r.done[m.i]) r.items[m.i] = {a: m.a, box: 0, due: today()}; });   // Check-Up misses start here too
+    var r = {items: {}, done: {}, dirty: {}}, rep = (rec && rec.rep) || {}, loc = null;
+    Object.keys(rep).forEach(function(id){ var x = rep[id]; if(!x) return; if(num(x.b) >= REP_GAP.length) r.done[id] = x.a || 1; else r.items[id] = {a: x.a, box: num(x.b), due: x.d || today()}; });
+    try{ loc = JSON.parse(localStorage.getItem(repKey()) || 'null'); }catch(e){}
+    if(loc){
+      Object.keys(loc.items || {}).forEach(function(id){ if(!rep[id]){ r.items[id] = loc.items[id]; r.dirty[id] = 1; } });
+      Object.keys(loc.done || {}).forEach(function(id){ if(!rep[id]){ r.done[id] = loc.done[id]; r.dirty[id] = 1; } });
+    }
+    ((rec && rec.miss) || []).forEach(function(m){ if(m && m.i && !r.items[m.i] && !r.done[m.i] && !rep[m.i]) r.items[m.i] = {a: m.a, box: 0, due: today()}; });   // Check-Up misses start here too
     return r;
   }
-  function repSave(r){ try{ localStorage.setItem(repKey(), JSON.stringify(r)); }catch(e){} }
+  function repSave(r){
+    try{ localStorage.setItem(repKey(), JSON.stringify({items: r.items, done: r.done})); }catch(e){}
+    var ids = Object.keys(r.dirty || {}); if(!ids.length || !me()) return; r.dirty = {};
+    var patch = {};
+    ids.forEach(function(id){
+      var it = r.items[id];
+      patch['rep/' + id] = it ? {a: String(it.a || '').slice(0, 30), b: it.box, d: it.due} : {a: String(r.done[id] === 1 ? '' : r.done[id] || '').slice(0, 30), b: REP_GAP.length, d: today()};
+    });
+    save(patch).catch(function(e){ console.warn('review sync', e); });
+  }
   function addDays(k, n){ return new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
   function repDue(r){ var t = today(); return Object.keys(r.items).filter(function(i){ return r.items[i].due <= t; }).sort(function(a, b){ return r.items[a].due < r.items[b].due ? -1 : 1; }); }
   function repMark(r, id, a, ok){
-    var it = r.items[id];
-    if(ok){ if(!it) return; it.box++; if(it.box >= REP_GAP.length){ delete r.items[id]; r.done[id] = 1; } else it.due = addDays(today(), REP_GAP[it.box]); }
-    else { r.items[id] = {a: a, box: 0, due: addDays(today(), 1)}; delete r.done[id]; }
+    var it = r.items[id]; r.dirty = r.dirty || {};
+    if(ok){ if(!it) return; it.box++; if(it.box >= REP_GAP.length){ delete r.items[id]; r.done[id] = it.a || a || 1; } else it.due = addDays(today(), REP_GAP[it.box]); r.dirty[id] = 1; }
+    else { r.items[id] = {a: a, box: 0, due: addDays(today(), 1)}; delete r.done[id]; r.dirty[id] = 1; }
   }
   function repCount(rec){ try{ return repDue(repLoad(rec)).length; }catch(e){ return 0; } }
 
