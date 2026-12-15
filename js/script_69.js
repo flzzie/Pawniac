@@ -8,6 +8,7 @@
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function num(x, d){ x = Number(x); return isFinite(x) ? x : (d || 0); }
   function me(){ try{ return ME && ME.username ? ME.username : null; }catch(e){ return null; } }
+  function admin(){ try{ return !!(window.pawniacIsAdmin && window.pawniacIsAdmin()); }catch(e){ return false; } }
   function today(){ return window.PawniacDaily ? window.PawniacDaily.dayKey(0) : new Date().toISOString().slice(0, 10); }
   function yesterday(){ return window.PawniacDaily ? window.PawniacDaily.dayKey(-1) : new Date(Date.now() - 864e5).toISOString().slice(0, 10); }
   function bank(){
@@ -28,12 +29,12 @@
     '.ckb img{position:absolute;width:12.5%;height:12.5%;pointer-events:none}' +
     '.ck .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.ck .bar span{display:block;height:100%;background:var(--accent)}' +
     '.ck .side{flex:1 1 220px;display:flex;flex-direction:column;gap:10px}.ck h3{margin:0}.ck .rk{display:flex;flex-direction:column;gap:3px}' +
-    '.ck .acts{display:flex;gap:8px;flex-wrap:wrap}.ck .mini{display:flex;gap:4px;align-items:flex-end;height:46px}.ck .mini i{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:3px;opacity:.85}';
+    '.ck .lvbtn{text-align:left;padding:14px 16px;line-height:1.35}.ck .acts{display:flex;gap:8px;flex-wrap:wrap}.ck .mini{display:flex;gap:4px;align-items:flex-end;height:46px}.ck .mini i{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:3px;opacity:.85}';
   var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
 
   // ---- one board, one question ---------------------------------------------------------------
   function board(el, p, onAnswer, head){
-    var ch = new Chess(p.f), sel = null, flip = ch.turn() === 'b', mine = p.s[0] || '', done = false;
+    var ch = new Chess(p.f), sel = null, flip = ch.turn() === 'b', mine = p.s[0] || '', done = false, t0 = Date.now();
     function xy(f, r){ var x = f, y = 7 - r; if(flip){ x = 7 - x; y = 7 - y; } return [x * 12.5, y * 12.5]; }
     function draw(){
       var h = '', bd = ch.board(), legal = {};
@@ -46,12 +47,10 @@
         var pc = bd[y][x]; if(!pc) continue; var q2 = xy(x, 7 - y);
         h += '<img src="/images/' + pc.color + pc.type.toUpperCase() + '.svg" alt="" style="left:' + q2[0] + '%;top:' + q2[1] + '%">';
       }
-      el.innerHTML = '<div class="ck"><div class="row"><div class="ckb" id="ckb">' + h + '</div><div class="side">' + head(ch.turn() === 'w' ? 'White' : 'Black') +
-        '<button class="secondary" id="ckSkip">Not sure, skip</button></div></div></div>';
+      el.innerHTML = '<div class="ck"><div class="row"><div class="ckb" id="ckb">' + h + '</div><div class="side">' + head(ch.turn() === 'w' ? 'White' : 'Black') + '</div></div></div>';
       var _ckb = el.querySelector('#ckb'); if(_ckb) _ckb.onclick = click;
-      var _ckSkip = el.querySelector('#ckSkip'); if(_ckSkip) _ckSkip.onclick = function(){ fin(false); };
     }
-    function fin(ok){ if(done) return; done = true; onAnswer(ok); }
+    function fin(ok){ if(done) return; done = true; onAnswer(ok, Date.now() - t0); }
     function click(e){
       var t = e.target.closest('.sq'); if(!t || done) return; var n = t.getAttribute('data-sq'), pc = ch.get(n);
       if(sel && sel !== n){
@@ -79,31 +78,81 @@
   function ranked(est){ var v = norm(est); return AREAS.map(function(a, i){ return {a:a, v:v[i], e:num(est[a], START)}; }).sort(function(x, y){ return x.v - y.v; }); }
 
   // ---- Check-Up ------------------------------------------------------------------------------
-  function checkup(el, done){
-    var B = bank(), used = {}, target = {}, hist = [], n = 0, total = AREAS.length * PER;
-    AREAS.forEach(function(a){ target[a] = START; });
-    if(!AREAS.every(function(a){ return B[a].length >= PER; })){ el.innerHTML = '<p class="hint">The position bank is missing or too small.</p>'; return; }
+  // The player picks a level (where the questions start), then every area is asked 2 questions, a 3rd only when the
+  // first two disagree. So 12 to 18 questions. Answer times are recorded but never shown: a wrong answer in under
+  // 2 seconds is a guess (it moves nothing), a right answer after a minute counts a little less, and a very long
+  // wait (someone left the tab) is ignored.
+  var LEVELS = [
+    {k:'Beginner', start:700, sub:'Up to about 1000'},
+    {k:'Intermediate', start:1300, sub:'About 1000 to 1600'},
+    {k:'Advanced', start:1800, sub:'About 1600 to 2000'}
+  ];
+  var MAXQ = 3, TOOFAST = 2000, SLOW = 60000, AWAY = 240000, LOCK_DAYS = 28, KEEP_DAYS = 14;
+  var DESC = {
+    'Tactics': 'Finding forcing wins: forks, pins, skewers and mates.',
+    'Calculation': 'Seeing a line several moves deep and checking it.',
+    'Strategy': 'Plans, piece placement and pawn structure.',
+    'Opening': 'The first ten or so moves: development and the main ideas.',
+    'King and defence': 'Keeping your king safe and defending under attack.',
+    'Endgame': 'Converting and holding positions with few pieces left.'
+  };
+  function ckNew(lvl){
+    var s = {lvl: lvl.k, target: {}, out: {}, used: {}, miss: [], n: 0};
+    AREAS.forEach(function(a){ s.target[a] = lvl.start; s.out[a] = []; });
+    return s;
+  }
+  // an area is finished after 3 questions, or after 2 that agree (both right or both wrong, and neither a guess)
+  function ckDone(s, a){ var o = s.out[a]; return o.length >= MAXQ || (o.length === 2 && o[0] === o[1] && o[0] !== 'g'); }
+  function ckArea(s){
+    var best = null;
+    AREAS.forEach(function(a){ if(!ckDone(s, a) && (!best || s.out[a].length < s.out[best].length)) best = a; });
+    return best;
+  }
+  function ckApply(s, a, p, ok, ms){
+    var guess = !ok && ms < TOOFAST, slow = ok && ms >= SLOW && ms < AWAY;
+    s.used[p.i] = 1; s.n++; s.out[a].push(guess ? 'g' : ok ? 'r' : 'w');
+    if(!guess) s.target[a] = Math.max(LO, Math.min(HI, s.target[a] + (ok ? (slow ? Math.round(STEP * .6) : STEP) : -STEP)));
+    if(!ok) s.miss.push({i: p.i, a: a});
+  }
+  function ckRange(e, n){ var m = n <= 2 ? 300 : 220; return [Math.max(LO, Math.round((e - m) / 50) * 50), Math.min(HI, Math.round((e + m) / 50) * 50)]; }
+  function ckLocked(rec){ return !!(rec && num(rec.ts) && Date.now() < num(rec.ts) + LOCK_DAYS * 864e5); }
+  var PKEY = 'pawniac-ck2-';
+  function ckStore(s){ try{ var u = me(); if(u) localStorage.setItem(PKEY + u, JSON.stringify({s: s, t: Date.now()})); }catch(e){} }
+  function ckClear(){ try{ var u = me(); if(u) localStorage.removeItem(PKEY + u); }catch(e){} }
+  function ckSaved(){
+    try{
+      var u = me(), o = u && JSON.parse(localStorage.getItem(PKEY + u) || 'null');
+      if(o && o.s && o.s.lvl && o.s.out && o.s.n > 0 && Date.now() - num(o.t) < KEEP_DAYS * 864e5 && AREAS.every(function(a){ return o.s.out[a] && o.s.target[a]; })) return o.s;
+    }catch(e){}
+    return null;
+  }
+  function checkup(el, state, done){
+    var B = bank();
+    if(!AREAS.every(function(a){ return B[a].length >= MAXQ; })){ el.innerHTML = '<p class="hint">The position bank is missing or too small.</p>'; return; }
     function pick(a){
       var best = null, bd = 1e9;
-      B[a].forEach(function(p){ if(used[p.i]) return; var d = Math.abs(p.r - target[a]) + Math.random() * 60; if(d < bd){ bd = d; best = p; } });
+      B[a].forEach(function(p){ if(state.used[p.i]) return; var d = Math.abs(p.r - state.target[a]) + Math.random() * 60; if(d < bd){ bd = d; best = p; } });
       return best;
     }
     function next(){
-      if(n >= total) return finish();
-      var a = AREAS[n % AREAS.length], p = pick(a); if(!p){ n++; return next(); }
-      used[p.i] = 1;
-      board(el, p, function(ok){
-        hist.push({i:p.i, a:a, ok:ok, t:p.t || ''});
-        target[a] = Math.max(LO, Math.min(HI, target[a] + (ok ? STEP : -STEP)));
-        n++; next();
+      var a = ckArea(state);
+      if(!a) return finish();
+      var p = pick(a);
+      if(!p){ state.out[a].push('g'); return next(); }
+      board(el, p, function(ok, ms){
+        ckApply(state, a, p, ok, ms);
+        ckStore(state);
+        next();
       }, function(side){
-        return '<div class="hint">Question ' + (n + 1) + ' of ' + total + '</div><div class="bar"><span style="width:' + Math.round(n / total * 100) + '%"></span></div>' +
-          '<h3>' + side + ' to move</h3><p class="hint" style="margin:0">Find the best move. Click a piece, then where it goes. No hints, no going back.</p>';
+        return '<div class="hint">Question ' + (state.n + 1) + '</div><div class="bar"><span style="width:' + Math.min(100, Math.round(state.n / 15 * 100)) + '%"></span></div>' +
+          '<h3>' + side + ' to move</h3><p class="hint" style="margin:0">Find the best move. Click a piece, then where it goes. No hints and no going back. You can close this page and continue later.</p>';
       });
     }
     function finish(){
-      var est = {}; AREAS.forEach(function(a){ est[a] = Math.round(target[a] / 10) * 10; });
-      done({ est: est, miss: hist.filter(function(h){ return !h.ok; }).map(function(h){ return {i:h.i, a:h.a}; }).slice(0, 40) });
+      var est = {}, ans = {};
+      AREAS.forEach(function(a){ est[a] = Math.round(state.target[a] / 10) * 10; ans[a] = state.out[a].length; });
+      ckClear();
+      done({est: est, ans: ans, lvl: state.lvl, miss: state.miss.slice(0, 40)});
     }
     next();
   }
@@ -155,6 +204,12 @@
       '<text x="55" y="53" text-anchor="middle" font-size="26" font-weight="800" fill="var(--ink)">' + day + '</text><text x="55" y="70" text-anchor="middle" font-size="11" fill="var(--muted)">of ' + total + ' days</text></svg>';
   }
   var FLAME = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z" fill="var(--gold)"/></svg>';
+  function rngText(rec, x){ var r = ckRange(x.e, num(rec.ans && rec.ans[x.a], 3)); return (Math.round(x.e / 50) * 50) + ' (' + r[0] + ' to ' + r[1] + ')'; }
+  function sinceText(rec, x){
+    var b = rec.base && rec.base.est && num(rec.n) > 1 ? num(rec.base.est[x.a], 0) : 0;
+    var d = b ? Math.round((x.e - b) / 10) * 10 : 0;
+    return Math.abs(d) >= 20 ? ' &middot; ' + (d > 0 ? '+' : '') + d + ' since your first' : '';
+  }
   function view(el, rec){
     rec = clean(rec);
     var r = ranked(rec.est), f = r[0], tr = rec.train || {}, t = today();
@@ -163,13 +218,13 @@
     var sp = rec.sprint || {}, dayNo = Math.min(28, num(sp.days)), area = sp.area || f.a;
     el.innerHTML = '<div class="ck lab">' +
       '<div class="lab-hero"><div class="lab-radar">' + radar(norm(rec.est)) + '</div><div class="lab-side"><div class="kick">Your focus right now</div><h3 class="lab-focus">' + esc(f.a) + '</h3>' +
-      '<p class="hint" style="margin:0">Your lowest area, around ' + (Math.round(f.e / 50) * 50) + '. Work on this first.</p><div class="lab-rank">' +
-      r.map(function(x, i){ return '<div class="rk"><div class="rk-h"><span>' + (i + 1) + '. ' + esc(x.a) + '</span><span class="muted">' + (Math.round(x.e / 50) * 50) + '</span></div><div class="bar"><span style="width:' + Math.round(x.v * 100) + '%;opacity:' + (i === 0 ? 1 : .55) + '"></span></div></div>'; }).join('') + '</div></div></div>' +
+      '<p style="margin:0">' + esc(DESC[f.a] || '') + '</p><p class="hint" style="margin:0">Estimate ' + rngText(rec, f) + '. Work on this first.</p><div class="lab-rank">' +
+      r.map(function(x, i){ return '<div class="rk"><div class="rk-h"><span>' + (i + 1) + '. ' + esc(x.a) + '</span><span class="muted">' + rngText(rec, x) + sinceText(rec, x) + '</span></div><div class="bar"><span style="width:' + Math.round(x.v * 100) + '%;opacity:' + (i === 0 ? 1 : .55) + '"></span></div></div>'; }).join('') + '</div></div></div>' +
       '<div class="lab-grid">' +
       '<div class="lab-card"><div class="kick">Sprint, 4 weeks</div><div class="lab-sprint">' + ring(dayNo, 28) + '<div><b style="font-size:18px">' + esc(area) + '</b><div class="lab-streak">' + FLAME + '<b>' + live + '</b><span>day' + (live === 1 ? '' : 's') + ' in a row</span></div></div></div>' +
-      '<div class="acts">' + (dayNo >= 28 ? '<button id="lbRetest">Retest this Sprint</button>' : '') + '<button' + (dayNo >= 28 ? ' class="secondary"' : '') + ' id="lbTrain"' + (did ? ' disabled' : '') + '>' + (did ? 'Done for today' : 'Start today\'s training') + '</button><button class="secondary" id="lbRe">Retake the Check-Up</button></div></div>' +
+      '<div class="acts">' + (dayNo >= 28 ? '<button id="lbRetest">Retest this Sprint</button>' : '') + '<button' + (dayNo >= 28 ? ' class="secondary"' : '') + ' id="lbTrain"' + (did ? ' disabled' : '') + '>' + (did ? 'Done for today' : 'Start today\'s training') + '</button>' + (ckLocked(rec) && !admin() ? '<button class="secondary" disabled>Next Check-Up opens on ' + new Date(num(rec.ts) + LOCK_DAYS * 864e5).toLocaleDateString(undefined, {day:'numeric', month:'short'}) + '</button>' : '<button class="secondary" id="lbRe">Retake the Check-Up</button>') + '</div></div>' +
       '<div class="lab-card"><div class="kick">Last training days</div>' + (days.length ? '<div class="mini" title="Last training days">' + days.map(function(d){ var h = hist[d] || {}; return '<i style="height:' + Math.max(10, Math.round(num(h.c) / Math.max(1, num(h.t)) * 100)) + '%" title="' + esc(d) + ': ' + num(h.c) + ' of ' + num(h.t) + '"></i>'; }).join('') + '</div><div class="hint" style="margin:0">Taller bars mean more positions right.</div>' : '<div class="hint" style="margin:6px 0 0">Your first training day will show here.</div>') + '</div></div></div>';
-    var _lbRe = el.querySelector('#lbRe'); if(_lbRe) _lbRe.onclick = function(){ run(el, null); };
+    var _lbRe = el.querySelector('#lbRe'); if(_lbRe) _lbRe.onclick = function(){ run(el, rec); };
     var _lbRt = el.querySelector('#lbRetest'); if(_lbRt) _lbRt.onclick = function(){ runRetest(el, rec); };
     var _lbTrain = el.querySelector('#lbTrain'); if(_lbTrain) _lbTrain.onclick = function(){ train(el, rec); };
   }
@@ -206,13 +261,25 @@
     });
   }
   function run(el, rec){
-    checkup(el, async function(res){
-      var u = me(), r = rec || {}, w = ranked(res.est)[0].a;
-      var patch = { est: res.est, ts: firebase.database.ServerValue.TIMESTAMP, n: num(r.n) + 1, miss: res.miss, sprint: { area: w, start: today(), days: 0, startEst: res.est[w] } };
-      try{ await save(patch); if(window.ImproveCredits && !num(r.n)) await window.ImproveCredits.add(5); }catch(e){ console.error(e); }
-      var fresh = (await load()) || { est: res.est, miss: res.miss, sprint: patch.sprint };
-      view(el, fresh);
+    var saved = ckSaved();
+    el.innerHTML = '<div class="ck"><h3>Check-Up</h3>' +
+      (saved ? '<div class="lab-card"><div><b>You have a Check-Up in progress</b><div class="hint">' + saved.n + ' ' + (saved.n === 1 ? 'question' : 'questions') + ' answered, level ' + esc(saved.lvl) + '.</div></div><div class="acts"><button id="ckCont">Continue</button></div></div>' : '') +
+      '<p style="margin:0">' + (saved ? 'Or start again. ' : '') + 'Pick the level that fits you best. It only sets where the questions start, and they adjust as you answer.</p>' +
+      '<div class="lab-grid">' + LEVELS.map(function(l){ return '<button class="secondary lvbtn" data-lv="' + l.k + '"><b>' + l.k + '</b><br><span class="hint">' + l.sub + '</span></button>'; }).join('') + '</div>' +
+      '<p class="hint" style="margin:0">12 to 18 positions, about 10 minutes. No hints and no skipping. You can stop and continue later.</p></div>';
+    function go(state){ checkup(el, state, function(res){ finishRun(el, rec, res); }); }
+    var c = el.querySelector('#ckCont'); if(c) c.onclick = function(){ go(saved); };
+    el.querySelectorAll('.lvbtn').forEach(function(b){
+      b.onclick = function(){ var l = LEVELS.filter(function(x){ return x.k === b.dataset.lv; })[0]; ckClear(); go(ckNew(l)); };
     });
+  }
+  async function finishRun(el, rec, res){
+    var r = rec || {}, w = ranked(res.est)[0].a;
+    var patch = { est: res.est, ans: res.ans, lvl: res.lvl, ts: firebase.database.ServerValue.TIMESTAMP, n: num(r.n) + 1, miss: res.miss, sprint: { area: w, start: today(), days: 0, startEst: res.est[w] } };
+    if(!r.base) patch.base = { est: res.est, ts: firebase.database.ServerValue.TIMESTAMP, lvl: res.lvl };   // the first Check-Up stays as the starting point
+    try{ await save(patch); if(window.ImproveCredits && !num(r.n)) await window.ImproveCredits.add(5); }catch(e){ console.error(e); }
+    var fresh = (await load()) || { est: res.est, ans: res.ans, miss: res.miss, sprint: patch.sprint };
+    view(el, fresh);
   }
   async function mount(el){
     if(!me()){ el.innerHTML = '<p class="hint">Log in first.</p>'; return; }
@@ -221,7 +288,7 @@
     if(!el.isConnected) return;
     if(rec && rec.est && Object.keys(rec.est).length) view(el, rec);
     else {
-      el.innerHTML = '<div class="ck"><p>A short test (18 positions, about 10 minutes) finds where you lose points. Your Record is private to you.</p><div class="acts"><button id="lbGo">Start the Check-Up</button></div></div>';
+      el.innerHTML = '<div class="ck"><p>A short test (12 to 18 positions, about 10 minutes) finds where you lose points. Your Record is private to you.</p><div class="acts"><button id="lbGo">' + (ckSaved() ? 'Continue the Check-Up' : 'Start the Check-Up') + '</button></div></div>';
       var _lbGo = el.querySelector('#lbGo'); if(_lbGo) _lbGo.onclick = function(){ run(el, null); };
     }
   }
