@@ -183,22 +183,47 @@
     next();
   }
 
+  // ---- Review of missed positions: a position you miss comes back after 1, 3, 7, 14 and 30 days ----
+  // Kept on this device (localStorage), per player: { items: { id: {a, box, due} }, done: { id: 1 } }
+  var REP_GAP = [1, 3, 7, 14, 30];
+  function repKey(){ return 'pawniac-rep-' + (me() || 'x'); }
+  function repLoad(rec){
+    var r = null; try{ r = JSON.parse(localStorage.getItem(repKey()) || 'null'); }catch(e){}
+    if(!r || !r.items) r = {items: {}, done: {}}; r.done = r.done || {};
+    ((rec && rec.miss) || []).forEach(function(m){ if(m && m.i && !r.items[m.i] && !r.done[m.i]) r.items[m.i] = {a: m.a, box: 0, due: today()}; });   // Check-Up misses start here too
+    return r;
+  }
+  function repSave(r){ try{ localStorage.setItem(repKey(), JSON.stringify(r)); }catch(e){} }
+  function addDays(k, n){ return new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
+  function repDue(r){ var t = today(); return Object.keys(r.items).filter(function(i){ return r.items[i].due <= t; }).sort(function(a, b){ return r.items[a].due < r.items[b].due ? -1 : 1; }); }
+  function repMark(r, id, a, ok){
+    var it = r.items[id];
+    if(ok){ if(!it) return; it.box++; if(it.box >= REP_GAP.length){ delete r.items[id]; r.done[id] = 1; } else it.due = addDays(today(), REP_GAP[it.box]); }
+    else { r.items[id] = {a: a, box: 0, due: addDays(today(), 1)}; delete r.done[id]; }
+  }
+  function repCount(rec){ try{ return repDue(repLoad(rec)).length; }catch(e){ return 0; } }
+
   // ---- Daily Training (5 positions on the focus area) ----------------------------------------
   function training(el, rec, done){
     var B = bank(), area = (rec.sprint && rec.sprint.area) || ranked(rec.est)[0].a, est = num(rec.est && rec.est[area], START);
-    var missIds = {}; (rec.miss || []).forEach(function(m){ if(m && m.a === area) missIds[m.i] = 1; });
+    var R = repLoad(rec), byId = {}; AREAS.forEach(function(x){ B[x].forEach(function(p){ byId[p.i] = p; }); });
     var pool = B[area].filter(function(p){ return Math.abs(p.r - est) <= 350; });
     if(pool.length < DAILY) pool = B[area].slice().sort(function(a, b){ return Math.abs(a.r - est) - Math.abs(b.r - est); }).slice(0, 12);
-    var set = [], redo = pool.filter(function(p){ return missIds[p.i]; });
-    if(redo.length) set.push(redo[Math.floor(Math.random() * redo.length)]);
+    var set = [], rv = {};
+    repDue(R).forEach(function(id){ if(set.length < 2 && byId[id]){ set.push(byId[id]); rv[id] = 1; } });   // up to two to review, from any area
     pool.slice().sort(function(){ return Math.random() - .5; }).forEach(function(p){ if(set.length < DAILY && set.indexOf(p) < 0) set.push(p); });
-    var n = 0, good = 0, fails = [];
+    var n = 0, good = 0, fails = [], rn = 0, rgood = 0;
     function next(){
-      if(n >= set.length) return done({ area: area, good: good, total: set.length, fails: fails });
+      if(n >= set.length){ repSave(R); return done({ area: area, good: good, total: set.length, fails: fails, rn: rn, rgood: rgood }); }
       var p = set[n];
-      board(el, p, function(ok){ if(ok) good++; else fails.push(p.i); n++; next(); }, function(side){
+      board(el, p, function(ok){
+        if(ok) good++; else fails.push(p.i);
+        if(rv[p.i]){ rn++; if(ok) rgood++; }
+        repMark(R, p.i, p.a || area, ok); repSave(R);
+        n++; next();
+      }, function(side){
         return '<div class="hint">Training: ' + esc(area) + ', ' + (n + 1) + ' of ' + set.length + '</div><div class="bar"><span style="width:' + Math.round(n / set.length * 100) + '%"></span></div>' +
-          '<h3>' + side + ' to move</h3><p class="hint" style="margin:0">One focus, five positions, about five minutes.</p>';
+          '<h3>' + side + ' to move</h3><p class="hint" style="margin:0">' + (rv[p.i] ? 'Review: you missed this one before. Can you find it now?' : 'One focus, five positions, about five minutes.') + '</p>';
       });
     }
     if(!set.length){ el.innerHTML = '<p class="hint">Nothing to train in this area yet.</p>'; return; }
@@ -248,6 +273,7 @@
       r.map(function(x, i){ return '<div class="rk"><div class="rk-h"><span>' + (i + 1) + '. ' + esc(x.a) + '</span><span class="muted">' + rngText(rec, x) + sinceText(rec, x) + '</span></div><div class="bar"><span style="width:' + Math.round(x.v * 100) + '%;opacity:' + (i === 0 ? 1 : .55) + '"></span></div></div>'; }).join('') + '</div></div></div>' +
       '<div class="lab-grid">' +
       '<div class="lab-card"><div class="kick">Sprint, 4 weeks</div><div class="lab-sprint">' + ring(dayNo, 28) + '<div><b style="font-size:18px">' + esc(area) + '</b><div class="lab-streak">' + FLAME + '<b>' + live + '</b><span>day' + (live === 1 ? '' : 's') + ' in a row</span></div></div></div>' +
+      (repCount(rec) ? '<p class="hint" style="margin:0">' + repCount(rec) + ' missed ' + (repCount(rec) === 1 ? 'position is' : 'positions are') + ' ready to review in today\'s training.</p>' : '') +
       '<div class="acts">' + (dayNo >= 28 ? '<button id="lbRetest">Retest this Sprint</button>' : '') + '<button' + (dayNo >= 28 ? ' class="secondary"' : '') + ' id="lbTrain"' + (did ? ' disabled' : '') + '>' + (did ? 'Done for today' : 'Start today\'s training') + '</button>' + (ckLocked(rec) && !admin() ? '<button class="secondary" disabled>Next Check-Up opens on ' + new Date(num(rec.ts) + LOCK_DAYS * 864e5).toLocaleDateString(undefined, {day:'numeric', month:'short'}) + '</button>' : '<button class="secondary" id="lbRe">Retake the Check-Up</button>') + '</div></div>' +
       '<div class="lab-card"><div class="kick">Last training days</div>' + (days.length ? '<div class="mini" title="Last training days">' + days.map(function(d){ var h = hist[d] || {}; return '<i style="height:' + Math.max(10, Math.round(num(h.c) / Math.max(1, num(h.t)) * 100)) + '%" title="' + esc(d) + ': ' + num(h.c) + ' of ' + num(h.t) + '"></i>'; }).join('') + '</div><div class="hint" style="margin:0">Taller bars mean more positions right.</div>' : '<div class="hint" style="margin:6px 0 0">Your first training day will show here.</div>') + '</div></div></div>';
     try{ var _pr = document.createElement('div'); _pr.id = 'lbPractice'; var _lab = el.querySelector('.ck.lab'); if(_lab && window.ImprovePractice){ _lab.appendChild(_pr); window.ImprovePractice.mount(_pr, rec, area); } }catch(e){ console.error(e); }
@@ -267,7 +293,7 @@
       try{ if(window.PawniacStreak) window.PawniacStreak.touch(); }catch(e){}
       try{ if(window.ImproveCredits && tr.last !== t) await window.ImproveCredits.add(1); }catch(e){}
       var fresh = (await load()) || rec;
-      el.innerHTML = '<div class="ck"><h3>Training done</h3><p>' + res.good + ' of ' + res.total + ' correct in ' + esc(a) + '. Streak ' + n + (n === 1 ? ' day' : ' days') + '.</p><div class="acts"><button id="lbBack">Back to my Record</button></div></div>';
+      el.innerHTML = '<div class="ck"><h3>Training done</h3><p>' + res.good + ' of ' + res.total + ' correct in ' + esc(a) + '.' + (res.rn ? ' Review: fixed ' + res.rgood + ' of ' + res.rn + ' missed ' + (res.rn === 1 ? 'position' : 'positions') + '.' : '') + ' Streak ' + n + (n === 1 ? ' day' : ' days') + '.</p><div class="acts"><button id="lbBack">Back to my Record</button></div></div>';
       var _lbBack = el.querySelector('#lbBack'); if(_lbBack) _lbBack.onclick = function(){ view(el, fresh); };
     });
   }
