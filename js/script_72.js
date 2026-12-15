@@ -14,7 +14,7 @@
     if(st.n >= 2) return;
     if(st.t && Date.now() - st.t < WAIT) return;
   }
-  var tries = 0, shown = false;
+  var tries = 0, shown = false, checked = false;
   function visible(id){ var e = document.getElementById(id); return !!e && e.style.display !== 'none' && e.offsetParent !== null; }
   function busy(){
     if(visible('screen-game') || visible('screen-waiting')) return true;
@@ -28,6 +28,11 @@
     if(!(typeof ME !== 'undefined' && ME && ME.username)){ setTimeout(tick, 5000); return; }   // signed-in players only, so first-time visitors and search traffic never meet a popup
     if(!force && admin()) { setTimeout(tick, 5000); return; }
     if(busy()){ setTimeout(tick, 5000); return; }
+    if(!force && !checked){      // invited players already have Improve, so the "coming" popup is not for them
+      checked = true;
+      try{ db.ref('hb/lab/invite/' + ME.username).once('value').then(function(sn){ if(sn.val() === true) shown = true; else show(); }, function(){ show(); }); }catch(e){ show(); }
+      return;
+    }
     show();
   }
   setTimeout(tick, 6000);

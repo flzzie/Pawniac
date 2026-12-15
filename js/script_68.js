@@ -10,7 +10,7 @@
   function admin(){ try{ return !!(window.pawniacIsAdmin && window.pawniacIsAdmin()); }catch(e){ return false; } }
   function emailKey(e){ return e.toLowerCase().replace(/\./g, ',').replace(/[#$\[\]\/]/g, '_'); }
   var EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
-  var asVisitor = false, signups = null;
+  var asVisitor = false, signups = null, invited = false, invites = null, invMsg = '';
 
   var css = '#screen-improve,#improvePublic{--bg:#f4f1ea;--ink:#22201b;--muted:#7a766c;--line:#d9d3c4;--accent:#1f6f5c}' +
     '[data-theme=dark] #screen-improve,[data-theme=dark] #improvePublic{--bg:#1b1a17;--ink:#e8e4d8;--muted:#a39c8c;--line:#3a372f;--accent:#4fb59a}' +
@@ -237,10 +237,52 @@
     return '<div class="imp wide stf"><div class="imp-bar"><span class="imp-pill">Staff view</span><button class="secondary" id="impAs">View as visitor</button></div>' +
       '<div class="stf-hero"><div><div class="kick">Pawniac</div><h2>Improve</h2><p class="sub">Visitors see Coming soon. You see everything that is built so far.</p></div>' +
       '<div class="stf-prog"><div class="stf-n"><b>' + (done + built) + '</b> of ' + PLAN.length + '</div><div class="hint" style="margin:0">parts built</div><div class="stf-bar"><span style="width:' + Math.round((done + built) / PLAN.length * 100) + '%"></span></div></div></div>' +
-      '<div id="impLab" class="stf-app"></div>' +
+      '<div id="impLab" class="stf-app"></div>' + inviteCard() +
       '<div class="stf-two"><div class="imp-card"><b>Build plan</b><ul>' + PLAN.map(function(p){ var d = p[1] || /staff preview/.test(p[0]); return '<li class="' + (d ? 'imp-done' : '') + '">' + esc(p[0].replace(/ \(staff preview\)/, '')) + (d ? '' : ' <span class="hint">(next)</span>') + '</li>'; }).join('') + '</ul></div>' +
       '<div class="imp-card"><b>Sign-ups: ' + esc(n) + '</b>' +
       (list.length ? '<ul>' + list.slice(0, 200).map(function(x){ return '<li>' + esc(x.email || ('Username: ' + x.username)) + ' <span class="hint">' + esc(x.ts ? new Date(x.ts).toLocaleDateString() : '') + '</span></li>'; }).join('') + '</ul>' : '<div class="hint">Nobody yet.</div>') + '</div></div></div>';
+  }
+
+  function meName(){ try{ return ME && ME.username ? ME.username : null; }catch(e){ return null; } }
+  function inviteCard(){
+    var names = invites ? Object.keys(invites).sort(function(a, b){ return a.toLowerCase() < b.toLowerCase() ? -1 : 1; }) : [];
+    return '<div class="imp-card" id="impInv"><b>Invited players: ' + (invites ? names.length : '...') + '</b>' +
+      '<div class="hint" style="margin:0">Invited players open Improve at pawniac.fun/improve/ and see everything that is built. Everyone else still sees Coming soon.</div>' +
+      '<form id="impInvForm"><input type="text" id="impInvName" placeholder="Username" maxlength="30" autocomplete="off" style="flex:1 1 200px;min-width:0"><button type="submit">Add</button></form>' +
+      '<div id="impInvMsg" class="hint" style="margin:0">' + esc(invMsg) + '</div>' +
+      (names.length ? '<ul>' + names.map(function(n){ return '<li>' + esc(n) + ' <button class="secondary" data-rm="' + esc(n) + '" style="padding:2px 10px;font-size:12px">Remove</button></li>'; }).join('') + '</ul>' : '<div class="hint" style="margin:0">Nobody invited yet.</div>') + '</div>';
+  }
+  function redrawInv(){ var c = $('impInv'); if(!c) return; c.outerHTML = inviteCard(); bindInvites(); }
+  function bindInvites(){
+    var f = $('impInvForm'); if(!f) return;
+    f.onsubmit = async function(e){
+      e.preventDefault();
+      var n = $('impInvName').value.trim();
+      if(!/^[A-Za-z0-9_.\-]{2,30}$/.test(n)){ invMsg = 'Type a username (letters, numbers, dots, dashes, underscores).'; redrawInv(); return; }
+      try{
+        var acc = (await db.ref('hb/account/' + n).once('value')).val();
+        if(!acc){ invMsg = 'There is no player called ' + n + '. Check the spelling and capital letters.'; redrawInv(); return; }
+        await db.ref('hb/lab/invite/' + n).set(true);
+        invites = invites || {}; invites[n] = true; invMsg = n + ' can now open Improve.';
+      }catch(er){ console.error(er); invMsg = 'Could not save. The Firebase rules for invites are probably not published yet.'; }
+      redrawInv();
+    };
+    $('impInv').onclick = async function(e){
+      var b = e.target.closest('[data-rm]'); if(!b) return; var n = b.getAttribute('data-rm'); b.disabled = true;
+      try{ await db.ref('hb/lab/invite/' + n).remove(); if(invites) delete invites[n]; invMsg = n + ' was removed.'; }catch(er){ console.error(er); invMsg = 'Could not remove.'; }
+      redrawInv();
+    };
+  }
+  async function loadInvites(){
+    var u = meName(); invited = false;
+    if(!u) return;
+    try{ invited = (await db.ref('hb/lab/invite/' + u).once('value')).val() === true; }catch(e){ invited = false; }
+    if(admin()){ try{ invites = (await db.ref('hb/lab/invite').once('value')).val() || {}; }catch(e){ invites = {}; } }
+  }
+  function playerHtml(){
+    return '<div class="imp wide stf"><div class="imp-bar"><span class="imp-pill">Early access</span></div>' +
+      '<div class="stf-hero"><div><div class="kick">Pawniac</div><h2>Improve</h2><p class="sub">You are one of the first players to try this. Tell me on Discord what works and what does not.</p></div></div>' +
+      '<div id="impLab" class="stf-app"></div></div>';
   }
   async function loadSignups(){
     try{ signups = (await db.ref('hb/notify').once('value')).val() || {}; }catch(e){ signups = {}; }
@@ -250,6 +292,10 @@
       scr.innerHTML = staffHtml();
       var b = $('impAs'); if(b) b.onclick = function(){ asVisitor = true; draw(); };
       var lab = $('impLab'); if(lab && window.ImproveHub) window.ImproveHub.mount(lab);
+      bindInvites();
+    }else if(invited && !asVisitor){
+      scr.innerHTML = playerHtml();
+      var lab2 = $('impLab'); if(lab2 && window.ImproveHub) window.ImproveHub.mount(lab2);
     }else{
       scr.innerHTML = visitorHtml(admin() ? '<button class="secondary" id="impBack" style="align-self:flex-start">Back to staff view</button>' : '');
       var bb = $('impBack'); if(bb) bb.onclick = function(){ asVisitor = false; draw(); };
@@ -261,8 +307,10 @@
     showScreen(KEY);
     ready();
     try{ PW.replace('#/improve'); }catch(e){}
+    var inv = loadInvites();
+    if(!admin()) await inv;
     draw();
-    if(admin() && signups === null){ await loadSignups(); draw(); }
+    if(admin()){ await inv; await (signups === null ? loadSignups() : 0); draw(); }
     window.scrollTo(0, 0);
   };
   var prevShow = window.showScreen;
