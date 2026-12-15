@@ -49,7 +49,7 @@
       }
       el.innerHTML = '<div class="ck"><div class="row"><div class="ckb" id="ckb">' + h + '</div><div class="side">' + head(ch.turn() === 'w' ? 'White' : 'Black') + '</div></div></div>';
     }
-    function fin(ok){ if(done) return; done = true; onAnswer(ok, Date.now() - t0); }
+    function fin(ok, uci){ if(done) return; done = true; onAnswer(ok, Date.now() - t0, uci); }
     function sqAt(b, x, y){
       var r = b.getBoundingClientRect(), c = Math.floor(8 * (x - r.left) / r.width), w = Math.floor(8 * (y - r.top) / r.height);
       if(c < 0 || c > 7 || w < 0 || w > 7) return null;
@@ -59,7 +59,7 @@
       var mv = ch.moves({square:from, verbose:true}).filter(function(m){ return m.to === to; })[0]; if(!mv) return false;
       var uci = mv.from + mv.to + (mv.promotion || ''), ok = uci === mine || (mine.length === 4 && uci.slice(0, 4) === mine);
       if(!ok){ var c = new Chess(p.f); c.move(mv); ok = c.in_checkmate(); }
-      fin(ok); return true;
+      fin(ok, uci); return true;
     }
     // click, tap, or drag: all go through the same pointer events
     el.onpointerdown = function(e){
@@ -231,11 +231,19 @@
     function next(){
       if(n >= set.length){ repSave(R); return done({ area: area, good: good, total: set.length, fails: fails, rn: rn, rgood: rgood }); }
       var p = set[n];
-      board(el, p, function(ok){
+      board(el, p, function(ok, ms, uci){
         if(ok) good++; else fails.push(p.i);
         if(rv[p.i]){ rn++; if(ok) rgood++; }
         repMark(R, p.i, p.a || area, ok); repSave(R);
-        n++; next();
+        n++;
+        var w = (!ok && uci && window.PawniacWhy) ? window.PawniacWhy.explain(p.f, uci, p.s[0]) : null;
+        if(!w) return next();
+        var bw = w.bestWhy === 'checkmate' ? ', checkmate.' : (w.bestWhy ? ', which ' + w.bestWhy + '.' : '.');
+        el.innerHTML = '<div class="ck"><h3>Not quite</h3>' +
+          '<p style="margin:0">' + (w.yoursWhy ? esc(w.yoursWhy) : 'You played <b>' + esc(w.yours) + '</b>.') + '</p>' +
+          '<p style="margin:0">Best was <b>' + esc(w.best) + '</b>' + esc(bw) + '</p>' +
+          '<div class="acts"><button id="ckNext">Next position</button></div></div>';
+        var nb = el.querySelector('#ckNext'); nb.onclick = next; try{ nb.focus(); }catch(e){}
       }, function(side){
         return '<div class="hint">Training: ' + esc(area) + ', ' + (n + 1) + ' of ' + set.length + '</div><div class="bar"><span style="width:' + Math.round(n / set.length * 100) + '%"></span></div>' +
           '<h3>' + side + ' to move</h3><p class="hint" style="margin:0">' + (rv[p.i] ? 'Review: you missed this one before. Can you find it now?' : 'One focus, five positions, about five minutes.') + '</p>';
