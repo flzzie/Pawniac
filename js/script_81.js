@@ -81,6 +81,7 @@
     var ok = await kset('hb:game:' + code, game, true);
     if(!ok) return false;
     await db.ref('hb/lab/invites/' + to + '/' + u).set({code:code, fen:pos.f, area:pos.a || '', col:myCol === 'b' ? 'b' : 'w', ts:firebase.database.ServerValue.TIMESTAMP});
+    try{ localStorage.setItem('pawniac-prc-out', JSON.stringify({code:code, to:to, ts:Date.now()})); }catch(e){}
     currentGameId = code; renderWaiting(code);
     return true;
   }
@@ -104,4 +105,59 @@
   }
   async function decline(inv){ try{ await db.ref('hb/lab/invites/' + me() + '/' + inv.from).remove(); }catch(e){} }
   window.ImprovePlay = { invite: invite, inbox: inbox, accept: accept, decline: decline };
+
+  // ---- notifications: shown anywhere on the site, not just on the Improve page --------------------
+  var NCSS = '#prcN{position:fixed;right:16px;bottom:16px;z-index:9999;display:flex;flex-direction:column;gap:10px;max-width:min(340px,calc(100vw - 32px))}' +
+    '#prcN .n{background:var(--card,#fff);color:var(--ink,#111);border:1px solid var(--line,#ddd);border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.45}' +
+    '#prcN .n .acts{display:flex;gap:8px;flex-wrap:wrap}';
+  var nst = document.createElement('style'); nst.textContent = NCSS; document.head.appendChild(nst);
+  function box(){ var b = document.getElementById('prcN'); if(!b){ b = document.createElement('div'); b.id = 'prcN'; document.body.appendChild(b); } return b; }
+  function toast(key, html, btns){
+    var b = box(), old = b.querySelector('[data-k="' + key + '"]'); if(old) old.remove();
+    var d = document.createElement('div'); d.className = 'n'; d.setAttribute('data-k', key);
+    d.innerHTML = '<div>' + html + '</div><div class="acts"></div>';
+    btns.forEach(function(x){ var bt = document.createElement('button'); bt.textContent = x[0]; if(x[2]) bt.className = 'ghost'; bt.onclick = function(){ d.remove(); x[1](); }; d.querySelector('.acts').appendChild(bt); });
+    b.appendChild(d);
+    try{ if(typeof playGameStartSound === 'function') playGameStartSound(); }catch(e){}
+  }
+  function busy(){ try{ return !!(window.gameState && gameState.status === 'active' && document.getElementById('screen-game') && document.getElementById('screen-game').style.display === 'block'); }catch(e){ return false; } }
+  var W = { u: null, inRef: null, outRef: null, outCode: null };
+  function watch(){
+    var u = me();
+    if(u === W.u) { watchOut(); return; }
+    try{ if(W.inRef) W.inRef.off(); }catch(e){}
+    W.u = u; W.inRef = null;
+    if(!u || typeof db === 'undefined') return;
+    W.inRef = db.ref('hb/lab/invites/' + u);
+    var upd = function(s){
+      var x = s.val(); if(!x || !x.code || Date.now() - num(x.ts) > INVITE_MS) return;
+      var inv = {from:s.key, code:x.code, fen:x.fen, area:x.area, col:x.col, ts:x.ts};
+      toast('in-' + s.key, '<b>' + esc(s.key) + '</b> invited you to practise' + (x.area ? ' <b>' + esc(x.area) + '</b>' : '') + ' from a set position. Casual game, no rating change.', [
+        ['Accept', async function(){
+          if(busy()){ alert('Finish your current game first, then accept from Improve > Training partners.'); return; }
+          var r = await accept(inv); if(r !== 'ok') alert('That invitation is no longer available.');
+        }],
+        ['Not now', function(){ decline(inv); }, true]
+      ]);
+    };
+    W.inRef.on('child_added', upd); W.inRef.on('child_changed', upd);
+    W.inRef.on('child_removed', function(s){ var t = box().querySelector('[data-k="in-' + s.key + '"]'); if(t) t.remove(); });
+    watchOut();
+  }
+  function watchOut(){
+    var o = null; try{ o = JSON.parse(localStorage.getItem('pawniac-prc-out') || 'null'); }catch(e){}
+    if(!o || !o.code || Date.now() - o.ts > INVITE_MS){ if(o){ try{ localStorage.removeItem('pawniac-prc-out'); }catch(e){} } return; }
+    if(W.outCode === o.code) return;
+    try{ if(W.outRef) W.outRef.off(); }catch(e){}
+    W.outCode = o.code; W.outRef = db.ref(dbPath('hb:game:' + o.code + '/status'));
+    W.outRef.on('value', function(s){
+      var v = s.val();
+      if(v === 'active'){
+        try{ W.outRef.off(); }catch(e){} W.outCode = null; try{ localStorage.removeItem('pawniac-prc-out'); }catch(e){}
+        if(typeof currentGameId !== 'undefined' && currentGameId === o.code && busy()) return;   // already in it
+        toast('out', '<b>' + esc(o.to) + '</b> accepted your practice invitation.', [['Join game', function(){ currentGameId = o.code; enterGameScreen(o.code); }], ['Later', function(){}, true]]);
+      } else if(v == null || v === 'aborted'){ try{ W.outRef.off(); }catch(e){} W.outCode = null; try{ localStorage.removeItem('pawniac-prc-out'); }catch(e){} }
+    });
+  }
+  setInterval(function(){ try{ watch(); }catch(e){ console.error(e); } }, 3000);
 })();
