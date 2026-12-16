@@ -8,8 +8,8 @@
   var VNAME = {hb:'Hand & Brain', standard:'Standard', auction:'Piece Auction', double:'Double Move'};
   var VKEYS = ['standard', 'hb', 'auction', 'double'];
   var LB = {hb:'hb:leaderboard:', standard:'hb:leaderboardStd:', auction:'hb:leaderboardAuc:', double:'hb:leaderboardDbl:'};
-  var STALE_MS = 30 * 60 * 1000;       // a post nobody has refreshed for 30 minutes is ignored
-  var BEAT_MS = 25000;
+  var STALE_MS = 75 * 1000;            // a post nobody has refreshed for 75 seconds is ignored (live ones are refreshed every 20 s)
+  var BEAT_MS = 20000;
   var PREF = 'pawniac-opengame-v1';
 
   var S = {v:'standard', tc:'5+3', mine:null, me:null, list:[], qCb:null, qRef:null, beat:0, busy:false, cache:{}};
@@ -93,6 +93,7 @@
       var qref = db.ref(QP + '/' + name);
       var e = (await qref.once('value')).val();
       if(!e || e.gameId){ note('That game was just taken.'); S.busy = false; return; }
+      if(typeof e.joinedAt !== 'number' || serverNow() - e.joinedAt > STALE_MS){ try{ await qref.remove(); }catch(e0){} note('That player is no longer waiting.'); S.busy = false; return; }
       var v = VNAME[e.variant] ? e.variant : 'hb', std = v === 'standard', lbp = std ? 'hb:leaderboardStd:' : 'hb:leaderboard:';
       var mp = (await kget(lbp + ME.username, true)) || {rating:1200, games:0};
       var op = (await kget(lbp + name, true)) || {rating:1200, games:0};
@@ -151,8 +152,10 @@
     }
     return c.rating[v];
   }
+  var refreshSeq = 0;
   async function refresh(snapVal){
-    var now = serverNow(), arr = [];
+    var seq = ++refreshSeq, now = serverNow(), arr = [];
+    S.snap = snapVal || {};
     var mine = ME && snapVal && snapVal[ME.username];
     S.me = (mine && !mine.gameId && typeof mine.joinedAt === 'number' && now - mine.joinedAt <= STALE_MS && VNAME[mine.variant || 'hb']) ? {tc:mine.tc, v:mine.variant || 'hb'} : null;
     Object.keys(snapVal || {}).forEach(function(n){
@@ -165,6 +168,7 @@
     arr.sort(function(a, b){ return a.at - b.at; });
     arr = arr.slice(0, 14);
     var det = await details(arr.map(function(x){ return x.name; }));
+    if(seq !== refreshSeq) return;                                  // a newer update arrived while we were reading: do not paint old data
     arr = arr.filter(function(x){
       var st = det[x.name] && det[x.name].st;
       if(!st || typeof st.t !== 'number') return true;               // no status info: show it
@@ -172,6 +176,7 @@
       return !(now - st.t > 5 * 60 * 1000 && st.s !== 'online');       // long idle
     });
     await Promise.all(arr.map(function(x){ return ratingOf(x.name, x.v).then(function(r){ x.rating = r; }); }));
+    if(seq !== refreshSeq) return;
     S.list = arr;
     paint();
   }
@@ -231,6 +236,25 @@
       refresh(s.exists() ? s.val() : {}).catch(function(e){ console.error(e); });
     }, function(){ S.list = []; paint(); });
   }
+
+  // Keep my own entry alive while I am really searching (Quick match or a posted game); remove it if I left without cancelling.
+  // Without this a searcher who went to another page stayed in everyone's list, and could be matched while away.
+  var armed = false;
+  setInterval(function(){
+    try{
+      if(!ME || !S.snap) return;
+      var mine = S.snap[ME.username];
+      if(!mine || mine.gameId){ armed = false; return; }
+      var ref = db.ref(QP + '/' + ME.username);
+      var searching = !!S.mine || (typeof activeListenerRef !== 'undefined' && activeListenerRef && String(activeListenerRef).indexOf(QP + '/' + ME.username) > -1);
+      if(searching){
+        if(!armed){ armed = true; try{ ref.onDisconnect().remove(); }catch(e){} }
+        if(!S.mine) ref.update({joinedAt:serverNow()}).catch(function(){});
+      } else if(typeof mine.joinedAt === 'number' && serverNow() - mine.joinedAt > 8000){
+        ref.remove().catch(function(){}); armed = false;
+      }
+    }catch(e){ console.error('queue beat failed', e); }
+  }, BEAT_MS);
 
   var prevLobby = window.renderLobby;
   window.renderLobby = function(){
