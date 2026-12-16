@@ -187,13 +187,13 @@
     // ---- sacrifice / brilliant (mine)
     T(function(){
       if(!mine || S.label === 'book') return;
-      var L = lineMat(fenB, pv0, 5, col); if(L.d.length < 3) return;
+      var L = lineMat(fenB, pv0, 7, col); if(L.d.length < 3) return; /* 7 plies: sacrifices that pay off later are seen */
       var dip = 0, k0 = -1, k;
       for(k = 1; k < L.d.length; k += 2) if(L.d[k] < dip){ dip = L.d[k]; k0 = k; }
       var last = L.d.length % 2 ? L.d.length - 1 : L.d.length - 2, fin = L.d[last];
       var __thr = C.winsFor(fenA, oc).filter(function(w){ return w.net >= 2; }); var __pm = i >= 1 ? A.moves[i - 1] : null; var __rec = !!(__pm && __pm.color !== col && __pm.captured && m.captured && m.to === __pm.to); if(dip <= -2 && fin >= 0 && S.loss < 4 && cpA > -150 && __thr.length && !__rec && (__thr[0].net - (m.captured ? VAL[m.captured] : 0)) >= 2){
         var lost = NAMES[L.cap[k0]] || 'piece';
-        if(S.uci === evB.best && cpB < 250 && fin >= 1){ o.chip = {t:'Brilliant', c:'#1baca6'}; o.f.brill = 1; o.pros.push('You gave up a ' + lost + ' here, but the line shows you win it back with interest.'); }
+        /* top move or an 'excellent' one; not already clearly winning (+3.5) */ if((S.uci === evB.best || S.loss < 2) && cpB < 350 && fin >= 1){ o.chip = {t:'Brilliant', c:'#1baca6'}; o.f.brill = 1; o.pros.push('You gave up a ' + lost + ' here, but the line shows you win it back with interest.'); }
         else { o.f.sac = 1; o.pros.push('Sacrifice that works: you give up a ' + lost + ', and the engine line shows it pays back.'); }
       }
     });
