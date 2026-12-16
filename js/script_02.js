@@ -1131,7 +1131,7 @@ function drawGame(){
   if(g.status==='finished'){
     let resultText = g.winner==='draw' ? 'Draw' : (g.winner==='w'?'White wins':'Black wins');
     let extra = '';
-    if(g.statusNote) extra += '<div class="rc">'+escHtml(g.statusNote)+'</div>';
+    if(g.statusNote) extra += '<div class="rc">'+escHtml(noteForViewer(g))+'</div>';
     if(g.mode==='random'){
       const rc = myRatingChangeCache[currentGameId];
       if(rc) extra += `<div class="rc">You: ${rc.change>=0?'+':''}${rc.change} (now ${rc.newRating})</div>`;
@@ -1305,6 +1305,16 @@ function handleSquareClick(sq, fromSquares, destSquares, destMoves){
       selectedSquare = null; drawGame();
     }
   }
+}
+
+// The note is written once for the winner ("won - opponent abandoned the game"); the player who lost must not read "won".
+function noteForViewer(g){
+  const n = g.statusNote || '', me = myRole(g);
+  if(!me || (g.winner !== 'w' && g.winner !== 'b') || g.winner === me.side || !/^won\b/.test(n)) return n;
+  if(/abandoned \(no move/.test(n)) return 'lost - no move for 24 hours';
+  if(/abandoned/.test(n)) return 'lost - you left the game';
+  if(n === 'won on time') return 'lost on time';
+  return 'lost' + n.slice(3);
 }
 
 async function finishGame(g, winner, note){
