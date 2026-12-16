@@ -443,6 +443,15 @@
     if(inGameNow()){ flash('Finish your current game first.'); return; }
     busyAcc = true;
     try{
+      // The screen can lie (you may have left the board, or the game may still be loading), so ask the database:
+      // one live game at a time, otherwise the second opponent is left waiting and wins on time.
+      try{
+        var lg = await kget('hb:lastgame', false);
+        if(lg && lg.gameId){
+          var lgg = await kget('hb:game:' + lg.gameId, true);
+          if(lgg && lgg.status === 'active' && myRole(lgg)){ flash('You are already in a game. Finish it first.'); return; }
+        }
+      }catch(e){ console.error(e); }
       var ref = db.ref('hb/challenges/' + ME.username + '/' + from);
       var c = (await ref.once('value')).val();
       if(!c || c.status !== 'pending' || serverNow() - c.ts > EXPIRE_MS){ delete INC[from]; renderToasts(); flash('That challenge is no longer available.'); return; }
@@ -467,6 +476,7 @@
       if(std) game.variant = 'standard';
       var saved = await kset('hb:game:' + code, game, true);
       if(!saved){ flash("Couldn't start the game."); return; }
+      kset('hb:lastgame', {gameId:code, savedAt:Date.now()}, false);      // from now on this is my live game
       await ref.update({status:'accepted', gameId:code});
       delete INC[from]; renderToasts();
       currentGameId = code;

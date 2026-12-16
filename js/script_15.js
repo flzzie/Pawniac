@@ -144,7 +144,7 @@
   window.settleMyRating = async function(g){
     if(!g || g.mode !== 'team' || !g.ratingSnapshot) return prevSettle(g);
     if(g.status !== 'finished' || g.winner === 'abort') return;
-    var gid = currentGameId, me = myRole(g);
+    var gid = g._gid || currentGameId, me = myRole(g);
     if(!me) return;
     if(myRatingChangeCache[gid] || settlingGames[gid]) return;
     if(g.ratingApplied && g.ratingApplied[ME.username]) return;

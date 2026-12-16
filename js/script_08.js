@@ -217,12 +217,27 @@
   var prevTick = window.clockTick;
   window.clockTick = function(){ checkAbandon(); return prevTick(); };
 
+  // an active game of mine that is not on screen (found through the game this browser last entered, re-checked every 15 s)
+  var bgGame = {gid:null, at:0, busy:false, ok:false};
+  async function checkBgGame(){
+    if(bgGame.busy || !ME || Date.now() - bgGame.at < 15000) return;
+    bgGame.busy = true; bgGame.at = Date.now();
+    try{
+      var lg = await kget('hb:lastgame', false), id = lg && lg.gameId;
+      var g = id ? await kget('hb:game:' + id, true) : null;
+      bgGame.gid = (g && g.status === 'active' && myRole(g)) ? id : null; bgGame.ok = true;
+    }catch(e){ bgGame.gid = null; }
+    bgGame.busy = false;
+  }
   // ---------- 7. presence heartbeat loop ----------
   setInterval(function(){
     try{
       var g = gameState;
       var onGame = document.getElementById('screen-game').style.display === 'block';
-      var want = (ME && g && onGame && g.status === 'active' && currentGameId && myRole(g)) ? currentGameId : null;
+      if(!onGame) checkBgGame(); else { bgGame.at = 0; bgGame.ok = false; }
+      // "here" means connected with a live game, not "looking at the board": a player who opened another page of the
+      // site (the clock keeps running) must not look gone, or the opponent could claim the win after about 40 seconds
+      var want = (ME && g && onGame && g.status === 'active' && currentGameId && myRole(g)) ? currentGameId : (ME && !onGame ? (bgGame.ok ? bgGame.gid : ((g && g.status === 'active' && currentGameId && myRole(g)) ? currentGameId : null)) : null);
       if(want !== PRES.gid){ detach(); if(want) attach(want); }
       updateAbsence();
     }catch(e){ console.error('presence tick failed', e); }
