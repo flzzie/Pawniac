@@ -290,14 +290,36 @@
       g.busy = false; g.msg = ''; draw();
     });
   }
-  // practice games: the bot takes a human-looking moment (quicker in the opening, with one legal move, or when short on time)
+  // Every bot game: the bot takes a human-looking moment. How long depends on (1) the time control, which sets the longest
+  // wait, (2) the bot's level (weak bots move quicker, strong ones think longer), (3) the position and (4) the clock left.
+  function pacingCap(g){
+    var tc = g.tci;
+    if(!g.clock || !tc) return 8000;                       // no clock: a fixed ceiling
+    var est = (+tc[0] || 0) + 40 * (+tc[1] || 0);          // about how long a whole game lasts for one side
+    return est <= 90 ? 1500 : est <= 240 ? 3500 : est <= 600 ? 6000 : est <= 1500 ? 10000 : 15000;
+  }
   function humanDelay(g, spent){
-    if(!g.practice) return Math.max(0, 300 - spent);
-    var d = 1300 + Math.random() * 2500, n = g.chess.moves().length;
-    if(g.log.length < 8) d *= 0.55;
-    if(n <= 1) d = 500 + Math.random() * 300;
-    if(g.clock){ var rem = remMs(g.bot); if(rem < 15000) d = 250 + Math.random() * 350; else if(rem < 60000) d *= 0.5; }
-    return Math.max(0, Math.round(d - spent));
+    var cap = pacingCap(g), sk = g.skill != null ? g.skill : S.skill, n = 99, sans = [];
+    try{ sans = g.chess.moves(); n = sans.length; }catch(e){}
+    var d;
+    if(n <= 1) d = 450 + Math.random() * 300;              // only one legal move
+    else {
+      var lf = 0.3 + 0.7 * Math.max(0, Math.min(20, sk)) / 20;           // level 0 -> 30% of the cap, level 20 -> 100%
+      d = cap * lf * (0.45 + 0.55 * Math.random());
+      if(g.log.length < 8) d *= 0.5;                                        // opening moves come quickly
+      var hot = 0; sans.forEach(function(m){ if(/[x+]/.test(m)) hot++; });
+      if(hot >= 4) d *= 1.3; else if(hot >= 2) d *= 1.1; else if(hot === 0) d *= 0.8;   // tactical positions take longer, quiet ones less
+      var last = g.log.length ? String(g.log[g.log.length - 1].san || g.log[g.log.length - 1]) : '';
+      if(last.indexOf('x') >= 0 && hot >= 1) d *= 0.7;                      // a quick recapture
+      if(Math.random() < 0.1) d = Math.min(d * 1.8, cap * 1.3);            // now and then, a long think
+    }
+    if(g.clock){
+      var rem = remMs(g.bot);
+      if(rem < 15000) d = 250 + Math.random() * 350;
+      else if(rem < 60000) d *= 0.5;
+      d = Math.min(d, Math.max(300, rem / 20));            // never burn a big share of the time left
+    }
+    return Math.max(0, Math.round(Math.max(350, d) - spent));
   }
   function botMove(){
     var g = G, t0 = Date.now();
