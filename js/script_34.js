@@ -296,7 +296,7 @@
     var tc = g.tci;
     if(!g.clock || !tc) return 8000;                       // no clock: a fixed ceiling
     var est = (+tc[0] || 0) + 40 * (+tc[1] || 0);          // about how long a whole game lasts for one side
-    return est <= 90 ? 1500 : est <= 240 ? 3500 : est <= 600 ? 6000 : est <= 1500 ? 10000 : 15000;
+    return est <= 90 ? 1500 : est <= 240 ? 3500 : est <= 480 ? 5000 : est <= 700 ? 7500 : est <= 1500 ? 10000 : 15000;   // 1+0, 3+0, 5+3, 10+0, 15+10, 30+0
   }
   function humanDelay(g, spent){
     var cap = pacingCap(g), sk = g.skill != null ? g.skill : S.skill, n = 99, sans = [];
