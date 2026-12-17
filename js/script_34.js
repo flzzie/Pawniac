@@ -140,6 +140,31 @@
     if(G && G.clock) ms = Math.min(ms, Math.max(50, remMs(side) / 30));    // think faster when short on time
     return Math.round(ms);
   }
+  // Bot strength. Targets: Beginner about 700, Easy 1250, Medium 1700, Hard 2200, Expert full strength. The engine's own limiter
+  // (UCI_Elo) cannot go below 1320, so under that the bot also plays a random legal move now and then (blunder rate from matches
+  // against the limiter: 0.05 is about 1250, 0.33 is about 700). The skill slider (0 to 20) is interpolated between those anchors.
+  var ELO_AT = [[0, 700], [5, 1250], [10, 1700], [15, 2200], [19, 2900]];
+  function eloOf(sk){
+    sk = Math.max(0, Math.min(20, +sk || 0));
+    for(var i = 1; i < ELO_AT.length; i++) if(sk <= ELO_AT[i][0]){ var a = ELO_AT[i - 1], b = ELO_AT[i]; return a[1] + (b[1] - a[1]) * (sk - a[0]) / (b[0] - a[0]); }
+    return 3190;
+  }
+  function levelCfg(sk){
+    if(sk >= 20) return {elo:0, blunder:0};                      // Expert: full strength
+    var e = eloOf(sk);
+    if(e >= 1320) return {elo:Math.round(e), blunder:0};
+    return {elo:1320, blunder:0.05 + (1250 - e) / (1250 - 700) * 0.28};
+  }
+  function weaken(u, only){
+    if(!G || G.variant === 'double') return u;
+    var b = levelCfg(G.skill != null ? G.skill : S.skill).blunder;
+    if(!b || Math.random() >= b) return u;
+    try{
+      var l = G.chess.moves({verbose:true}).map(function(m){ return m.from + m.to + (m.promotion || ''); });
+      if(only && only.length) l = l.filter(function(x){ return only.indexOf(x) >= 0; });
+      return l.length ? l[Math.floor(Math.random() * l.length)] : u;
+    }catch(e){ return u; }
+  }
   function run(fen, ms, only){
     if(window.PawniacSF && window.PawniacSF.queue) return window.PawniacSF.queue(function(){ return run0(fen, ms, only); });
     return run0(fen, ms, only);
@@ -159,7 +184,10 @@
         }
         w.addEventListener('message', h);
         w.postMessage('setoption name MultiPV value 1');
-        w.postMessage('setoption name Skill Level value ' + (G && G.skill != null ? G.skill : S.skill));
+        var lv = levelCfg(G && G.skill != null ? G.skill : S.skill);
+        w.postMessage('setoption name UCI_LimitStrength value ' + (lv.elo ? 'true' : 'false'));
+        if(lv.elo) w.postMessage('setoption name UCI_Elo value ' + lv.elo);
+        w.postMessage('setoption name Skill Level value 20');
         w.postMessage('position fen ' + fen);
         w.postMessage('go movetime ' + ms + (only && only.length ? ' searchmoves ' + only.join(' ') : ''));   // only: the bot's hand may move just this piece
       });
@@ -282,8 +310,8 @@
     } else botMove();
   }
   function brainName(){
-    var g = G; g.busy = true; g.msg = 'Your bot Brain is choosing a piece...'; draw();
-    best(g.chess.fen(), thinkMs(g.me)).then(function(u){
+    var g = G, t0 = Date.now(); g.busy = true; g.msg = 'Your bot Brain is choosing a piece...'; draw();
+    best(g.chess.fen(), thinkMs(g.me)).then(function(u){ return sleep(Math.max(0, 0.6 * humanDelay(g, 0) - (Date.now() - t0))).then(function(){ return u; }); }).then(function(u){   // the Brain also takes a moment
       if(G !== g || g.over) return;
       var p = u ? g.chess.get(u.slice(0, 2)) : null, types = g.chess.moves({verbose:true}).map(function(m){ return m.piece; });
       g.ann = p ? p.type : types[0];
@@ -296,7 +324,7 @@
     var tc = g.tci;
     if(!g.clock || !tc) return 8000;                       // no clock: a fixed ceiling
     var est = (+tc[0] || 0) + 40 * (+tc[1] || 0);          // about how long a whole game lasts for one side
-    return est <= 90 ? 1500 : est <= 240 ? 3500 : est <= 600 ? 6000 : est <= 1500 ? 10000 : 15000;
+    return est <= 90 ? 1500 : est <= 240 ? 3500 : est <= 480 ? 5000 : est <= 700 ? 7500 : est <= 1500 ? 10000 : 15000;   // 1+0, 3+0, 5+3, 10+0, 15+10, 30+0
   }
   function humanDelay(g, spent){
     var cap = pacingCap(g), sk = g.skill != null ? g.skill : S.skill, n = 99, sans = [];
@@ -304,11 +332,11 @@
     var d;
     if(n <= 1) d = 450 + Math.random() * 300;              // only one legal move
     else {
-      var lf = 0.3 + 0.7 * Math.max(0, Math.min(20, sk)) / 20;           // level 0 -> 30% of the cap, level 20 -> 100%
+      var lf = 0.55 + 0.45 * Math.max(0, Math.min(20, sk)) / 20;          // level 0 -> 55% of the cap, level 20 -> 100% (beginners hesitate)
       d = cap * lf * (0.45 + 0.55 * Math.random());
-      if(g.log.length < 8) d *= 0.5;                                        // opening moves come quickly
+      if(g.log.length < 8) d *= 0.4;                                        // opening moves come quickly
       var hot = 0; sans.forEach(function(m){ if(/[x+]/.test(m)) hot++; });
-      if(hot >= 4) d *= 1.3; else if(hot >= 2) d *= 1.1; else if(hot === 0) d *= 0.8;   // tactical positions take longer, quiet ones less
+      if(hot >= 4) d *= 1.3; else if(hot >= 2) d *= 1.1; else if(hot === 0) d *= 0.9;   // tactical positions take longer, quiet ones less
       var last = g.log.length ? String(g.log[g.log.length - 1].san || g.log[g.log.length - 1]) : '';
       if(last.indexOf('x') >= 0 && hot >= 1) d *= 0.7;                      // a quick recapture
       if(Math.random() < 0.1) d = Math.min(d * 1.8, cap * 1.3);            // now and then, a long think
@@ -319,7 +347,7 @@
       else if(rem < 60000) d *= 0.5;
       d = Math.min(d, Math.max(300, rem / 20));            // never burn a big share of the time left
     }
-    return Math.max(0, Math.round(Math.max(350, d) - spent));
+    return Math.max(0, Math.round(Math.max(Math.max(350, cap * (g.log.length < 8 ? 0.1 : 0.2)), d) - spent));   // never faster than a fifth of the cap
   }
   function botMove(){
     var g = G, t0 = Date.now();
@@ -334,6 +362,7 @@
       }
     }
     (g.variant === 'double' ? window.PawniacDoubleBot.pick(g.chess, thinkMs(g.bot), S.skill) : best(g.chess.fen(), thinkMs(g.bot), only)).then(function(u){
+      if(g.variant !== 'double') u = weaken(u, only);
       if(only && only.length && only.indexOf(u) < 0) u = only[Math.floor(Math.random() * only.length)];   // the engine could not honour it: still obey the rolled piece
       setTimeout(function(){
         if(G !== g || g.over) return;
@@ -429,7 +458,7 @@
       G.phase = 'place'; draw(); return;
     }
     draw();
-    if(au.turn === G.bot){ var g = G; setTimeout(function(){ if(G === g && g.phase === 'auction') botAuc(); }, 800); }
+    if(au.turn === G.bot){ var g = G; setTimeout(function(){ if(G === g && g.phase === 'auction') botAuc(); }, Math.round((700 + Math.random() * 1500) * (0.6 + 0.4 * (g.skill != null ? g.skill : S.skill) / 20))); }
   }
   function aucAct(a){
     if(!G || G.phase !== 'auction') return;
@@ -525,14 +554,14 @@
 
   function skillHtml(id){
     if(GUEST) return '';
-    return '<div class="bt-h">Bot skill: <span id="' + id + 'L">' + S.skill + ' / 20 (' + levelName() + ')</span></div>' +
+    return '<div class="bt-h">Bot skill: <span id="' + id + 'L">' + S.skill + ' / 20 (' + levelName() + ', about ' + (S.skill >= 20 ? '2800+' : Math.round(eloOf(S.skill) / 50) * 50) + ')</span></div>' +
       '<input type="range" id="' + id + '" min="0" max="20" step="1" value="' + S.skill + '">' +
       '<div class="hint">0 = makes lots of mistakes, 20 = full strength.</div>';
   }
   function wireSkill(id, redraw){
     var r = document.getElementById(id), l = document.getElementById(id + 'L');
     if(!r) return;
-    r.oninput = function(){ S.skill = +r.value; if(l) l.textContent = S.skill + ' / 20 (' + levelName() + ')'; };
+    r.oninput = function(){ S.skill = +r.value; if(l) l.textContent = S.skill + ' / 20 (' + levelName() + ', about ' + (S.skill >= 20 ? '2800+' : Math.round(eloOf(S.skill) / 50) * 50) + ')'; };
     r.onchange = function(){ S.skill = +r.value; saveS(); if(redraw) draw(); };
   }
 
