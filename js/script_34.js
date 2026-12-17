@@ -304,11 +304,11 @@
     var d;
     if(n <= 1) d = 450 + Math.random() * 300;              // only one legal move
     else {
-      var lf = 0.3 + 0.7 * Math.max(0, Math.min(20, sk)) / 20;           // level 0 -> 30% of the cap, level 20 -> 100%
+      var lf = 0.55 + 0.45 * Math.max(0, Math.min(20, sk)) / 20;          // level 0 -> 55% of the cap, level 20 -> 100% (beginners hesitate)
       d = cap * lf * (0.45 + 0.55 * Math.random());
-      if(g.log.length < 8) d *= 0.5;                                        // opening moves come quickly
+      if(g.log.length < 8) d *= 0.65;                                       // opening moves come a bit quicker
       var hot = 0; sans.forEach(function(m){ if(/[x+]/.test(m)) hot++; });
-      if(hot >= 4) d *= 1.3; else if(hot >= 2) d *= 1.1; else if(hot === 0) d *= 0.8;   // tactical positions take longer, quiet ones less
+      if(hot >= 4) d *= 1.3; else if(hot >= 2) d *= 1.1; else if(hot === 0) d *= 0.9;   // tactical positions take longer, quiet ones less
       var last = g.log.length ? String(g.log[g.log.length - 1].san || g.log[g.log.length - 1]) : '';
       if(last.indexOf('x') >= 0 && hot >= 1) d *= 0.7;                      // a quick recapture
       if(Math.random() < 0.1) d = Math.min(d * 1.8, cap * 1.3);            // now and then, a long think
@@ -319,7 +319,7 @@
       else if(rem < 60000) d *= 0.5;
       d = Math.min(d, Math.max(300, rem / 20));            // never burn a big share of the time left
     }
-    return Math.max(0, Math.round(Math.max(350, d) - spent));
+    return Math.max(0, Math.round(Math.max(Math.max(350, cap * 0.2), d) - spent));   // never faster than a fifth of the cap
   }
   function botMove(){
     var g = G, t0 = Date.now();
