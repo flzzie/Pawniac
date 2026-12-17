@@ -282,8 +282,8 @@
     } else botMove();
   }
   function brainName(){
-    var g = G; g.busy = true; g.msg = 'Your bot Brain is choosing a piece...'; draw();
-    best(g.chess.fen(), thinkMs(g.me)).then(function(u){
+    var g = G, t0 = Date.now(); g.busy = true; g.msg = 'Your bot Brain is choosing a piece...'; draw();
+    best(g.chess.fen(), thinkMs(g.me)).then(function(u){ return sleep(Math.max(0, 0.6 * humanDelay(g, 0) - (Date.now() - t0))).then(function(){ return u; }); }).then(function(u){   // the Brain also takes a moment
       if(G !== g || g.over) return;
       var p = u ? g.chess.get(u.slice(0, 2)) : null, types = g.chess.moves({verbose:true}).map(function(m){ return m.piece; });
       g.ann = p ? p.type : types[0];
@@ -429,7 +429,7 @@
       G.phase = 'place'; draw(); return;
     }
     draw();
-    if(au.turn === G.bot){ var g = G; setTimeout(function(){ if(G === g && g.phase === 'auction') botAuc(); }, 800); }
+    if(au.turn === G.bot){ var g = G; setTimeout(function(){ if(G === g && g.phase === 'auction') botAuc(); }, Math.round((700 + Math.random() * 1500) * (0.6 + 0.4 * (g.skill != null ? g.skill : S.skill) / 20))); }
   }
   function aucAct(a){
     if(!G || G.phase !== 'auction') return;
