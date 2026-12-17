@@ -140,10 +140,9 @@
     if(G && G.clock) ms = Math.min(ms, Math.max(50, remMs(side) / 30));    // think faster when short on time
     return Math.round(ms);
   }
-  // Bot strength. Targets: Beginner about 700, Easy 1250, Medium 1700, Hard 2200, Expert full strength. The engine's own limiter
-  // (UCI_Elo) cannot go below 1320, so under that the bot also plays a random legal move now and then (blunder rate from matches
-  // against the limiter: 0.05 is about 1250, 0.33 is about 700). The skill slider (0 to 20) is interpolated between those anchors.
-  var ELO_AT = [[0, 700], [5, 1250], [10, 1700], [15, 2200], [19, 2900]];
+  // Bot strength: Beginner (random move 10%) about 1200, Easy (random move 2%) about 1290, Medium 1700, Hard 2200, Expert full strength. The engine's own limiter
+  // (UCI_Elo) cannot go below 1320, so under that the bot also plays a random legal move now and then (blunder rates 0.10 and 0.02). The skill slider (0 to 20) is interpolated between those anchors.
+  var ELO_AT = [[0, 1200], [5, 1290], [10, 1700], [15, 2200], [19, 2900]];
   function eloOf(sk){
     sk = Math.max(0, Math.min(20, +sk || 0));
     for(var i = 1; i < ELO_AT.length; i++) if(sk <= ELO_AT[i][0]){ var a = ELO_AT[i - 1], b = ELO_AT[i]; return a[1] + (b[1] - a[1]) * (sk - a[0]) / (b[0] - a[0]); }
@@ -153,7 +152,7 @@
     if(sk >= 20) return {elo:0, blunder:0};                      // Expert: full strength
     var e = eloOf(sk);
     if(e >= 1320) return {elo:Math.round(e), blunder:0};
-    return {elo:1320, blunder:0.05 + (1250 - e) / (1250 - 700) * 0.28};
+    return {elo:1320, blunder:0.02 + (1290 - e) / (1290 - 1200) * 0.08};
   }
   function weaken(u, only){
     if(!G || G.variant === 'double') return u;
