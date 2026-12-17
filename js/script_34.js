@@ -141,49 +141,56 @@
     return Math.round(ms);
   }
   // Bot strength. Targets: Beginner about 700, Easy 1250, Medium 1700, Hard 2200, Expert full strength. The engine's own limiter
-  // (UCI_Elo) cannot go below 1320, so under that the bot also plays a random legal move now and then (blunder rate from matches
-  // against the limiter: 0.05 is about 1250, 0.33 is about 700). The skill slider (0 to 20) is interpolated between those anchors.
+  // (UCI_Elo) cannot go below 1320, so under that the bot also makes a human-style mistake now and then: it asks the engine for its
+  // 20 best moves and plays one that loses between 0.6 and a few pawns (an inaccuracy or a mistake, never a random move, so it does
+  // not hang its queen on purpose). How often, and how bad a mistake may be, was set from matches against the limiter. The skill slider (0 to 20) is
+  // interpolated between the anchors.
   var ELO_AT = [[0, 700], [5, 1250], [10, 1700], [15, 2200], [19, 2900]];
+  var MIST_AT = [[0, 0.33, 600], [5, 0.04, 400]];     // [skill, chance per move, worst allowed loss in centipawns]
   function eloOf(sk){
     sk = Math.max(0, Math.min(20, +sk || 0));
     for(var i = 1; i < ELO_AT.length; i++) if(sk <= ELO_AT[i][0]){ var a = ELO_AT[i - 1], b = ELO_AT[i]; return a[1] + (b[1] - a[1]) * (sk - a[0]) / (b[0] - a[0]); }
     return 3190;
   }
   function levelCfg(sk){
-    if(sk >= 20) return {elo:0, blunder:0};                      // Expert: full strength
+    if(sk >= 20) return {elo:0, blunder:0, win:0};                // Expert: full strength
     var e = eloOf(sk);
-    if(e >= 1320) return {elo:Math.round(e), blunder:0};
-    return {elo:1320, blunder:0.05 + (1250 - e) / (1250 - 700) * 0.28};
+    if(e >= 1320) return {elo:Math.round(e), blunder:0, win:0};
+    var t = Math.max(0, Math.min(1, sk / 5)), a = MIST_AT[0], b = MIST_AT[1];
+    return {elo:1320, blunder:a[1] + (b[1] - a[1]) * t, win:Math.round(a[2] + (b[2] - a[2]) * t)};
   }
-  function weaken(u, only){
-    if(!G || G.variant === 'double') return u;
-    var b = levelCfg(G.skill != null ? G.skill : S.skill).blunder;
-    if(!b || Math.random() >= b) return u;
-    try{
-      var l = G.chess.moves({verbose:true}).map(function(m){ return m.from + m.to + (m.promotion || ''); });
-      if(only && only.length) l = l.filter(function(x){ return only.indexOf(x) >= 0; });
-      return l.length ? l[Math.floor(Math.random() * l.length)] : u;
-    }catch(e){ return u; }
+  // the engine's MultiPV lines {cp, mv} by rank -> one human-style mistake (or null)
+  function pickMistake(lines, win){
+    var ks = Object.keys(lines).map(Number).sort(function(a, b){ return a - b; });
+    if(ks.length < 2) return null;
+    var top = lines[ks[0]].cp, c = ks.slice(1).filter(function(k){ var loss = top - lines[k].cp; return loss >= 60 && loss <= win && lines[k].cp > -5000; });
+    return c.length ? lines[c[Math.floor(Math.random() * c.length)]].mv : null;
   }
-  function run(fen, ms, only){
-    if(window.PawniacSF && window.PawniacSF.queue) return window.PawniacSF.queue(function(){ return run0(fen, ms, only); });
-    return run0(fen, ms, only);
+  function run(fen, ms, only, hw){
+    if(window.PawniacSF && window.PawniacSF.queue) return window.PawniacSF.queue(function(){ return run0(fen, ms, only, hw); });
+    return run0(fen, ms, only, hw);
   }
-  function run0(fen, ms, only){
+  function run0(fen, ms, only, hw){
     return loadSF().then(function(w){
       if(!w) return randomMove(fen);
       return new Promise(function(res){
         var guard = setTimeout(function(){ w.removeEventListener('message', h); res(randomMove(fen)); }, ms + 10000);
+        var lines = {};
         function h(e){
           var s = String(e.data);
+          if(hw && s.indexOf('info') === 0 && s.indexOf(' multipv ') > 0 && s.indexOf(' score ') > 0 && !/lowerbound|upperbound/.test(s)){
+            var q = /multipv (\d+) score (cp|mate) (-?\d+).* pv (\S+)/.exec(s);
+            if(q) lines[q[1]] = {cp:q[2] === 'mate' ? (+q[3] > 0 ? 9000 : -9000) : +q[3], mv:q[4]};
+          }
           if(s.indexOf('bestmove') === 0){
             clearTimeout(guard); w.removeEventListener('message', h);
             var m = s.split(' ')[1];
+            if(hw){ var mm = pickMistake(lines, hw); if(mm) m = mm; }
             res(m && m !== '(none)' ? m : randomMove(fen));
           }
         }
         w.addEventListener('message', h);
-        w.postMessage('setoption name MultiPV value 1');
+        w.postMessage('setoption name MultiPV value ' + (hw ? 20 : 1));
         var lv = levelCfg(G && G.skill != null ? G.skill : S.skill);
         w.postMessage('setoption name UCI_LimitStrength value ' + (lv.elo ? 'true' : 'false'));
         if(lv.elo) w.postMessage('setoption name UCI_Elo value ' + lv.elo);
@@ -193,7 +200,7 @@
       });
     });
   }
-  function best(fen, ms, only){ var p = chain.then(function(){ return run(fen, ms, only); }); chain = p.catch(function(){}); return p; }
+  function best(fen, ms, only, hw){ var p = chain.then(function(){ return run(fen, ms, only, hw); }); chain = p.catch(function(){}); return p; }
 
   // ---------- clock ----------
   function tcVals(){
@@ -361,8 +368,7 @@
         only = legal.filter(function(m){ return m.piece === rolled; }).map(function(m){ return m.from + m.to + (m.promotion || ''); });
       }
     }
-    (g.variant === 'double' ? window.PawniacDoubleBot.pick(g.chess, thinkMs(g.bot), S.skill) : best(g.chess.fen(), thinkMs(g.bot), only)).then(function(u){
-      if(g.variant !== 'double') u = weaken(u, only);
+    (g.variant === 'double' ? window.PawniacDoubleBot.pick(g.chess, thinkMs(g.bot), S.skill) : best(g.chess.fen(), thinkMs(g.bot), only, (function(){ var c = levelCfg(g.skill != null ? g.skill : S.skill); return c.blunder && Math.random() < c.blunder ? c.win : 0; })())).then(function(u){
       if(only && only.length && only.indexOf(u) < 0) u = only[Math.floor(Math.random() * only.length)];   // the engine could not honour it: still obey the rolled piece
       setTimeout(function(){
         if(G !== g || g.over) return;
