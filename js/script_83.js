@@ -161,10 +161,17 @@
       return;
     }
     box.innerHTML = '<div class="c"><div class="row"><p>Connected as <b>' + esc(u) + '</b></p><button class="secondary" id="lgRe">Refresh</button><button class="secondary" id="lgOff">Disconnect</button></div></div><div id="lgOut"><div class="c"><p class="hint">Reading your games from Lichess...</p></div></div>';
-    box.querySelector('#lgOff').onclick = function(){ lsDel(key()); mount(body); };
-    box.querySelector('#lgRe').onclick = function(){ mount(body); };
-    fetchGames(u).then(function(games){ box.querySelector('#lgOut').innerHTML = report(analyse(games, u)); })
-      .catch(function(e){ console.error(e); box.querySelector('#lgOut').innerHTML = '<div class="c"><p class="bad">' + esc(explain(e)) + '</p></div>'; });
+    var out = box.querySelector('#lgOut'), ck = 'pawniac-li-rep-' + u;
+    function show(R, at){ out.innerHTML = report(R) + '<p class="hint">Read ' + new Date(at).toLocaleString() + '. Press Refresh to read your games again.</p>'; }
+    function load(){
+      out.innerHTML = '<div class="c"><p class="hint">Reading your games...</p></div>';
+      fetchGames(u).then(function(games){ var R = analyse(games, u), at = Date.now(); lsSet(ck, JSON.stringify({at: at, R: R})); show(R, at); })
+        .catch(function(e){ console.error(e); out.innerHTML = '<div class="c"><p class="bad">' + esc(explain(e)) + '</p></div>'; });
+    }
+    box.querySelector('#lgOff').onclick = function(){ lsDel(ck); lsDel(key()); mount(body); };
+    box.querySelector('#lgRe').onclick = function(){ lsDel(ck); load(); };
+    var saved = null; try{ saved = JSON.parse(lsGet(ck) || 'null'); }catch(e){}
+    if(saved && saved.R && saved.at) show(saved.R, saved.at); else load();
   }
 
   // ---- login (OAuth2 + PKCE, no scopes) -----------------------------------------------------------------------------
