@@ -50,7 +50,6 @@
       db.ref('hb/counters/analyzed/h/' + hr).push(true)
         .then(function(){ return db.ref('hb/counters/analyzed/total').transaction(function(c){ return (c || 0) + 1; }); })
         .catch(function(e){ console.error('analyzed counter failed', e); });
-      try{ if(window.pawniacUsage) window.pawniacUsage.analysed(); }catch(e){}
     }catch(e){}
   }
   var scr = document.getElementById('screen-analyze');
