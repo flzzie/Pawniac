@@ -1,0 +1,189 @@
+// Pawniac Improve: "My games", a report from your Lichess games (openings, fast chess, how losses end, tilt).
+// - Connects with Lichess login (OAuth2 with PKCE, NO permissions asked). The login token is used once to read your Lichess
+//   username and is then revoked and thrown away. Only the username is kept, on this device (localStorage).
+// - Your games are public on Lichess, so they are read with the username only: the last 300 rated standard games.
+// - Nothing about your Lichess account is uploaded to Pawniac.
+// The rules live in analyse() (pure, no browser needed) so they can be tested.
+(function(){
+  'use strict';
+  var LI = 'https://lichess.org', MAXG = 300, MIN_GAMES = 30, MIN_OPEN = 15, MIN_LOSS = 10, FAST_SHARE = 0.4, TIME_SHARE = 0.3, TILT_STREAK = 3, TILT_GAP = 40000, TILT_MIN = 3, MIN_SPEED = 3;
+  var SS_STATE = 'pawniac-li-state', SS_VER = 'pawniac-li-verifier', SS_TAB = 'pawniac-li-tab', SS_ERR = 'pawniac-li-error', LS_PENDING = 'pawniac-li-pending';
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function me(){ try{ return ME && ME.username ? ME.username : null; }catch(e){ return null; } }
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
+  function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+  function ssGet(k){ try{ return sessionStorage.getItem(k); }catch(e){ return null; } }
+  function ssSet(k, v){ try{ sessionStorage.setItem(k, v); }catch(e){} }
+  function ssDel(k){ try{ sessionStorage.removeItem(k); }catch(e){} }
+  function pct(x){ return Math.round(x * 100) + '%'; }
+  function signed(n){ return (n > 0 ? '+' : '') + n; }
+  var SPEED_NAME = {ultraBullet:'Bullet', bullet:'Bullet', blitz:'Blitz', rapid:'Rapid', classical:'Classical'};
+  function fast(sp){ return sp === 'bullet' || sp === 'ultraBullet'; }
+
+  // ---- the rules ----------------------------------------------------------------------------------------------------
+  // games: Lichess game objects (newest first or any order). name: the player's Lichess username.
+  function normalise(games, name){
+    var low = String(name || '').toLowerCase(), out = [];
+    (games || []).forEach(function(j){
+      try{
+        if(!j || j.variant !== 'standard' || !j.rated) return;
+        var w = j.players && j.players.white, b = j.players && j.players.black, color = null;
+        if(w && w.user && String(w.user.name).toLowerCase() === low) color = 'white';
+        else if(b && b.user && String(b.user.name).toLowerCase() === low) color = 'black';
+        if(!color) return;
+        var res = !j.winner ? 0.5 : (j.winner === color ? 1 : 0);
+        out.push({color:color, res:res, speed:j.speed, status:j.status, start:+j.createdAt || 0, end:+j.lastMoveAt || +j.createdAt || 0,
+          diff:+((j.players[color] || {}).ratingDiff) || 0, fam:j.opening && j.opening.name ? String(j.opening.name).split(':')[0].trim() : null});
+      }catch(e){}
+    });
+    return out.sort(function(a, b){ return a.start - b.start; });
+  }
+  function analyse(games, name){
+    var g = normalise(games, name), R = {n:g.length};
+    if(g.length < MIN_GAMES){ R.few = true; return R; }
+    R.from = g[0].start; R.to = g[g.length - 1].end;
+    // by speed
+    R.speeds = {}; g.forEach(function(x){ var k = SPEED_NAME[x.speed] || 'Other', s = R.speeds[k] || (R.speeds[k] = {n:0, diff:0}); s.n++; s.diff += x.diff; });
+    // 1. openings, per colour
+    R.open = {};
+    ['white', 'black'].forEach(function(col){
+      var by = {};
+      g.forEach(function(x){ if(x.color !== col || !x.fam) return; var o = by[x.fam] || (by[x.fam] = {name:x.fam, n:0, pts:0}); o.n++; o.pts += x.res; });
+      var list = Object.keys(by).map(function(k){ var o = by[k]; o.score = o.pts / o.n; return o; }).filter(function(o){ return o.n >= MIN_OPEN; }).sort(function(a, b){ return b.score - a.score; });
+      R.open[col] = list.length ? {best:list[0], worst:list.length > 1 ? list[list.length - 1] : null, count:list.length} : null;
+    });
+    // 2. too much fast chess
+    var nf = g.filter(function(x){ return fast(x.speed); }).length;
+    R.fastShare = nf / g.length; R.fastFlag = R.fastShare > FAST_SHARE;
+    // 3. how losses end (blitz and slower only: running out of time is normal in bullet)
+    var losses = g.filter(function(x){ return x.res === 0 && !fast(x.speed); }), L = {n:losses.length, mate:0, resign:0, time:0, left:0, other:0};
+    losses.forEach(function(x){ if(x.status === 'mate') L.mate++; else if(x.status === 'resign') L.resign++; else if(x.status === 'outoftime') L.time++; else if(x.status === 'timeout') L.left++; else L.other++; });
+    R.loss = L; R.timeFlag = L.n >= MIN_LOSS && L.time / L.n >= TIME_SHARE;
+    // 4. tilt: a game that starts within 40 seconds after 3 or more losses in a row
+    var streak = 0, tilt = 0;
+    for(var i = 0; i < g.length; i++){
+      if(i > 0 && streak >= TILT_STREAK && g[i].start - g[i - 1].end < TILT_GAP) tilt++;
+      streak = g[i].res === 0 ? streak + 1 : 0;
+    }
+    R.tilt = tilt; R.tiltFlag = tilt >= TILT_MIN;
+    return R;
+  }
+
+  // ---- the page -----------------------------------------------------------------------------------------------------
+  var CSS = '.lg{display:flex;flex-direction:column;gap:14px}.lg .c{border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px}' +
+    '.lg h3{margin:0}.lg .k{color:var(--gold);font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.lg .tip{background:var(--soft);border-radius:10px;padding:9px 12px;font-size:14px}' +
+    '.lg .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.lg .chips{display:flex;gap:6px;flex-wrap:wrap}.lg .chips i{font-style:normal;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line)}' +
+    '.lg p{margin:0}.lg .bad{color:#c0392b}';
+  var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+  function key(){ var u = me(); return u ? 'pawniac-li-' + u : null; }
+  function connected(){ var k = key(); return k ? lsGet(k) : null; }
+  function adopt(){ var p = lsGet(LS_PENDING), k = key(); if(p && k){ lsSet(k, p); lsDel(LS_PENDING); } }
+
+  function openLine(col, o){
+    if(!o) return '<p>As ' + col + ': no opening has ' + MIN_OPEN + ' games yet, so there is nothing reliable to say.</p>';
+    var s = 'As ' + col + ' your strongest opening is <b>' + esc(o.best.name) + '</b> (' + pct(o.best.score) + ' in ' + o.best.n + ' games)';
+    if(o.worst) s += ' and your weakest is <b>' + esc(o.worst.name) + '</b> (' + pct(o.worst.score) + ' in ' + o.worst.n + ' games).';
+    else s += '. It is the only opening with ' + MIN_OPEN + ' games.';
+    return '<p>' + s + '</p>';
+  }
+  function report(R){
+    if(R.few) return '<div class="c"><h3>Not enough games yet</h3><p class="hint">I found ' + R.n + ' rated standard ' + (R.n === 1 ? 'game' : 'games') + ' on Lichess. The report needs at least ' + MIN_GAMES + ' to say anything reliable.</p></div>';
+    var d = function(t){ return new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}); };
+    var h = '<div class="c"><div class="k">Your games</div><p>' + R.n + ' rated games, ' + d(R.from) + ' to ' + d(R.to) + '.</p><div class="chips">' +
+      Object.keys(R.speeds).map(function(k){ return '<i>' + esc(k) + ' ' + R.speeds[k].n + '</i>'; }).join('') + '</div></div>';
+    h += '<div class="c"><div class="k">Openings</div>' + openLine('White', R.open.white) + openLine('Black', R.open.black) + '</div>';
+    h += '<div class="c"><div class="k">Time control mix</div><p>' + pct(R.fastShare) + ' of your games are bullet.</p>';
+    if(R.fastFlag){
+      var parts = Object.keys(R.speeds).filter(function(k){ return R.speeds[k].n >= MIN_SPEED; }).map(function(k){ return esc(k) + ' ' + signed(R.speeds[k].diff) + ' (' + R.speeds[k].n + ' games)'; });
+      h += '<p class="tip">Slower games may help you practise calculation and positional thinking.</p>' + (parts.length ? '<p class="hint">Rating change over these games: ' + parts.join(', ') + '.</p>' : '');
+    }
+    h += '</div>';
+    var L = R.loss;
+    h += '<div class="c"><div class="k">How you lose (blitz and slower)</div>';
+    if(L.n < MIN_LOSS) h += '<p class="hint">Fewer than ' + MIN_LOSS + ' losses in blitz or slower games, not enough to say.</p>';
+    else{
+      h += '<p>Of your ' + L.n + ' losses: checkmate ' + pct(L.mate / L.n) + ', resigned ' + pct(L.resign / L.n) + ', out of time ' + pct(L.time / L.n) + ', left the game ' + pct(L.left / L.n) + (L.other ? ', other ' + pct(L.other / L.n) : '') + '.</p>';
+      if(R.timeFlag) h += '<p class="tip">Many of your losses are on time. Playing a little faster in the opening may help.</p>';
+    }
+    h += '</div><div class="c"><div class="k">Tilt</div>';
+    h += R.tiltFlag ? '<p>You started ' + R.tilt + ' games within seconds of losing ' + TILT_STREAK + ' or more in a row.</p><p class="tip">A short break after a few losses may help.</p>' : '<p class="hint">No tilt pattern found in these games.</p>';
+    return h + '</div>';
+  }
+
+  function explain(e){
+    var m = String(e && e.message || e);
+    if(m === 'notfound') return 'Lichess does not know that username.';
+    if(m === 'busy') return 'Lichess asked us to wait. Try again in a minute.';
+    return 'Could not reach Lichess. Check your connection and try again.';
+  }
+  function fetchGames(user){
+    var url = LI + '/api/games/user/' + encodeURIComponent(user) + '?max=' + MAXG + '&rated=true&perfType=ultraBullet,bullet,blitz,rapid,classical&opening=true&moves=false&sort=dateDesc';
+    return fetch(url, {headers:{Accept:'application/x-ndjson'}}).then(function(r){
+      if(r.status === 404) throw new Error('notfound');
+      if(r.status === 429) throw new Error('busy');
+      if(!r.ok) throw new Error('http ' + r.status);
+      return r.text();
+    }).then(function(t){ return t.split('\n').filter(Boolean).map(function(l){ try{ return JSON.parse(l); }catch(e){ return null; } }).filter(Boolean); });
+  }
+
+  var busy = false;
+  function mount(body){
+    adopt();
+    if(busy){ body.innerHTML = '<div class="lg"><div class="c"><p class="hint">Finishing the Lichess login...</p></div></div>'; return; }
+    var u = connected(), err = ssGet(SS_ERR); ssDel(SS_ERR);
+    body.innerHTML = '<div class="lg"></div>'; var box = body.firstChild;
+    if(!u){
+      box.innerHTML = '<div class="c"><div class="k">My games</div><h3>Know your openings and your habits</h3>' +
+        '<p>Connect your Lichess account and I will read your last ' + MAXG + ' rated games to show your best and worst openings, how you lose, and whether fast chess or tilt may be holding you back.</p>' +
+        '<p class="hint">Lichess will only ask you to confirm who you are. Pawniac gets no other access and cannot play or post anything. Your games are public, so nothing private is read.</p>' +
+        (err ? '<p class="bad">' + esc(err) + '</p>' : '') + '<div class="row"><button id="lgGo">Connect Lichess</button></div></div>';
+      box.querySelector('#lgGo').onclick = login;
+      return;
+    }
+    box.innerHTML = '<div class="c"><div class="row"><p>Connected as <b>' + esc(u) + '</b></p><button class="secondary" id="lgRe">Refresh</button><button class="secondary" id="lgOff">Disconnect</button></div></div><div id="lgOut"><div class="c"><p class="hint">Reading your games from Lichess...</p></div></div>';
+    box.querySelector('#lgOff').onclick = function(){ lsDel(key()); mount(body); };
+    box.querySelector('#lgRe').onclick = function(){ mount(body); };
+    fetchGames(u).then(function(games){ box.querySelector('#lgOut').innerHTML = report(analyse(games, u)); })
+      .catch(function(e){ console.error(e); box.querySelector('#lgOut').innerHTML = '<div class="c"><p class="bad">' + esc(explain(e)) + '</p></div>'; });
+  }
+
+  // ---- login (OAuth2 + PKCE, no scopes) -----------------------------------------------------------------------------
+  function b64url(buf){ var s = ''; new Uint8Array(buf).forEach(function(b){ s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function rand(n){ var a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a.buffer); }
+  function redirectUri(){ return location.origin + '/?li=1'; }
+  function login(){
+    try{
+      var ver = rand(48), state = rand(16);
+      crypto.subtle.digest('SHA-256', new TextEncoder().encode(ver)).then(function(h){
+        ssSet(SS_VER, ver); ssSet(SS_STATE, state);
+        location.href = LI + '/oauth?response_type=code&client_id=' + encodeURIComponent(location.hostname) + '&redirect_uri=' + encodeURIComponent(redirectUri()) +
+          '&code_challenge_method=S256&code_challenge=' + b64url(h) + '&state=' + state;
+      }).catch(function(){ alert('Could not start the Lichess login in this browser.'); });
+    }catch(e){ alert('Could not start the Lichess login in this browser.'); }
+  }
+  (function handleReturn(){
+    try{
+      var q = new URLSearchParams(location.search);
+      if(q.get('li') !== '1' || !q.get('state')) return;
+      var saved = ssGet(SS_STATE), code = q.get('code'), ver = ssGet(SS_VER), denied = q.get('error');
+      if(!saved || saved !== q.get('state')) return;
+      ssDel(SS_STATE); ssDel(SS_VER);
+      history.replaceState(null, '', '/#/improve'); ssSet(SS_TAB, '1');           // back to Improve, on the My games tab
+      if(denied || !code){ ssSet(SS_ERR, 'The Lichess login was cancelled.'); return; }
+      var tok = null; busy = true;
+      fetch(LI + '/api/token', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({grant_type:'authorization_code', code:code, code_verifier:ver, redirect_uri:redirectUri(), client_id:location.hostname})})
+        .then(function(r){ if(!r.ok) throw new Error('token'); return r.json(); })
+        .then(function(j){ tok = j.access_token; return fetch(LI + '/api/account', {headers:{Authorization:'Bearer ' + tok}}); })
+        .then(function(r){ if(!r.ok) throw new Error('account'); return r.json(); })
+        .then(function(a){
+          lsSet(LS_PENDING, a.username || a.id);
+          fetch(LI + '/api/token', {method:'DELETE', headers:{Authorization:'Bearer ' + tok}}).catch(function(){});      // the token is not needed again
+          busy = false; var el = document.querySelector('#hbBody .lg'); if(el && me()) mount(el.parentNode);
+        })
+        .catch(function(e){ console.error(e); busy = false; ssSet(SS_ERR, 'The Lichess login did not finish. Please try again.'); var el = document.querySelector('#hbBody .lg'); if(el && me()) mount(el.parentNode); });
+    }catch(e){ console.error(e); }
+  })();
+
+  window.ImproveLichess = { mount: mount, tabFlag: function(){ var f = ssGet(SS_TAB); if(f) ssDel(SS_TAB); return !!f; }, analyse: analyse };
+})();

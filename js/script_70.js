@@ -69,7 +69,8 @@
       S.root = el; return;
     }
     S.root = el;
-    var tabs = [['record', 'My Record'], ['ask', 'Ask for a review'], ['mine', 'My tickets'], ['partners', 'Partners' + (S.inv ? '<i class="dot" title="You have an invitation"></i>' : '')], ['vol', S.rev ? 'Reviewer' : 'Volunteer']];
+    try{ if(window.ImproveLichess && window.ImproveLichess.tabFlag()) S.tab = 'games'; }catch(e){}     // back from the Lichess login
+    var tabs = [['record', 'My Record'], ['ask', 'Ask for a review'], ['mine', 'My tickets'], ['partners', 'Partners' + (S.inv ? '<i class="dot" title="You have an invitation"></i>' : '')], ['games', 'My games'], ['vol', S.rev ? 'Reviewer' : 'Volunteer']];
     if(S.rev) tabs.push(['queue', 'Queue']);
     if(admin()) tabs.push(['dash', 'Organizer']);
     var COIN = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--gold)"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/></svg>';
@@ -78,11 +79,12 @@
       (DENIED ? '<p class="hint bad">Some data could not be read. The Firebase rules for the lab are probably not published yet.</p>' : '') + '<div id="hbBody" class="hb-body"></div></div>';
     el.querySelector('.tabs').onclick = function(e){ var b = e.target.closest('[data-tab]'); if(!b) return; S.tab = b.getAttribute('data-tab'); S.msg = ''; shell(el); };
     var body = el.querySelector('#hbBody');
-    ({record: tRecord, ask: tAsk, mine: tMine, partners: tPartners, vol: tVol, queue: tQueue, dash: tDash})[S.tab](body, el);
+    ({record: tRecord, ask: tAsk, mine: tMine, partners: tPartners, games: tGames, vol: tVol, queue: tQueue, dash: tDash})[S.tab](body, el);
   }
   function refresh(el){ loadBase().then(function(){ shell(el); }); }
 
   function tRecord(body){ if(window.ImproveLab) window.ImproveLab.mount(body); }
+  function tGames(body){ if(window.ImproveLichess) window.ImproveLichess.mount(body); }
   function tPartners(body){ if(window.ImprovePartners) window.ImprovePartners.mount(body); }
 
   // ---- ask for a review -----------------------------------------------------------------------
