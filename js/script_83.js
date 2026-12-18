@@ -7,7 +7,7 @@
 (function(){
   'use strict';
   var LI = 'https://lichess.org', MAXG = 300, MIN_GAMES = 30, MIN_OPEN = 15, MIN_LOSS = 10, FAST_SHARE = 0.4, TIME_SHARE = 0.3, TILT_STREAK = 3, TILT_GAP = 40000, TILT_MIN = 3, MIN_SPEED = 3;
-  var SS_STATE = 'pawniac-li-state', SS_VER = 'pawniac-li-verifier', SS_TAB = 'pawniac-li-tab', SS_ERR = 'pawniac-li-error', LS_PENDING = 'pawniac-li-pending';
+  var SS_STATE = 'pawniac-li-state', SS_VER = 'pawniac-li-verifier', SS_TAB = 'pawniac-li-tab', SS_ERR = 'pawniac-li-error', LS_PENDING = 'pawniac-li-pending', SS_RED = 'pawniac-li-redirect';
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function me(){ try{ return ME && ME.username ? ME.username : null; }catch(e){ return null; } }
   function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
@@ -151,12 +151,12 @@
   // ---- login (OAuth2 + PKCE, no scopes) -----------------------------------------------------------------------------
   function b64url(buf){ var s = ''; new Uint8Array(buf).forEach(function(b){ s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function rand(n){ var a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a.buffer); }
-  function redirectUri(){ return location.origin + '/?li=1'; }
+  function redirectUri(){ return location.origin + '/'; }
   function login(){
     try{
       var ver = rand(48), state = rand(16);
       crypto.subtle.digest('SHA-256', new TextEncoder().encode(ver)).then(function(h){
-        ssSet(SS_VER, ver); ssSet(SS_STATE, state);
+        ssSet(SS_VER, ver); ssSet(SS_STATE, state); ssSet(SS_RED, redirectUri());
         location.href = LI + '/oauth?response_type=code&client_id=' + encodeURIComponent(location.hostname) + '&redirect_uri=' + encodeURIComponent(redirectUri()) +
           '&code_challenge_method=S256&code_challenge=' + b64url(h) + '&state=' + state;
       }).catch(function(){ alert('Could not start the Lichess login in this browser.'); });
@@ -164,15 +164,16 @@
   }
   (function handleReturn(){
     try{
-      var q = new URLSearchParams(location.search);
-      if(q.get('li') !== '1' || !q.get('state')) return;
-      var saved = ssGet(SS_STATE), code = q.get('code'), ver = ssGet(SS_VER), denied = q.get('error');
-      if(!saved || saved !== q.get('state')) return;
-      ssDel(SS_STATE); ssDel(SS_VER);
+      // read the answer by hand, so it works however Lichess glues "?code=..." onto the address
+      var qs = location.search, pick = function(k){ var m = new RegExp('[?&]' + k + '=([^&#]*)').exec(qs); try{ return m ? decodeURIComponent(m[1]) : null; }catch(e){ return m ? m[1] : null; } };
+      var st = pick('state'); if(!st) return;
+      var saved = ssGet(SS_STATE), code = pick('code'), ver = ssGet(SS_VER), denied = pick('error'), red = ssGet(SS_RED) || redirectUri();
+      if(!saved || saved !== st) return;                  // not our login (for example the Discord one)
+      ssDel(SS_STATE); ssDel(SS_VER); ssDel(SS_RED);
       history.replaceState(null, '', '/improve/'); ssSet(SS_TAB, '1');           // back to Improve, on the My games tab
       if(denied || !code){ ssSet(SS_ERR, 'The Lichess login was cancelled.'); return; }
       var tok = null; busy = true;
-      fetch(LI + '/api/token', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({grant_type:'authorization_code', code:code, code_verifier:ver, redirect_uri:redirectUri(), client_id:location.hostname})})
+      fetch(LI + '/api/token', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({grant_type:'authorization_code', code:code, code_verifier:ver, redirect_uri:red, client_id:location.hostname})})
         .then(function(r){ if(!r.ok) throw new Error('token'); return r.json(); })
         .then(function(j){ tok = j.access_token; return fetch(LI + '/api/account', {headers:{Authorization:'Bearer ' + tok}}); })
         .then(function(r){ if(!r.ok) throw new Error('account'); return r.json(); })
