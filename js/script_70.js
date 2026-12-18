@@ -19,12 +19,21 @@
   function newId(){ return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   var DENIED = false;
   function get(p){ return db.ref(p).once('value').then(function(s){ return s.val(); }).catch(function(e){ console.error(e); DENIED = true; return null; }); }
+  // what a player can ask about: label, field title, hint, example, prefix shown to the reviewer
+  var FOCUS = [
+    ['A specific move', 'Which move?', 'For example: move 14, or the position after Nxe5.', 'Move 14 (Nxe5)', 'Move'],
+    ['The opening', 'What about the opening?', 'For example: how should I play this opening, or what went wrong early?', 'How should I play the Sicilian as Black?', 'Opening'],
+    ['Building an attack', 'What about the attack?', 'For example: how should I have built an attack on his king?', 'How should I have attacked on the kingside?', 'Attack'],
+    ['My plan', 'What about your plan?', 'For example: what should my plan have been in this position?', 'What plan should I have had after move 20?', 'Plan'],
+    ['The endgame', 'What about the endgame?', 'For example: how should I have played this ending?', 'Could I have won this rook ending?', 'Endgame'],
+    ['Something else', 'What do you want to know?', 'Anything about the game that you want a stronger player to look at.', 'Where did the game really turn?', 'Question']
+  ];
   var CSS = '.hb-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.hb-body{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;min-height:200px}' +
     '.hb .coins{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px}.hb .coins b{font-size:18px}.hb .coins span{color:var(--muted);font-size:13px}' +
     '.hb .tabs{background:var(--soft);border-radius:12px;padding:4px;gap:2px}.hb .tabs button{border:0;background:transparent;border-radius:9px;color:var(--ink)}.hb .tabs button.on{box-shadow:0 2px 8px rgba(0,0,0,.18)}' +
     '.hb{display:flex;flex-direction:column;gap:14px}.hb .tabs{display:flex;gap:6px;flex-wrap:wrap}.hb .tabs button{padding:7px 14px}.hb .tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}' +
     '.hb .it{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px}.hb .it .r{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}' +
-    '.hb textarea,.hb input[type=text],.hb input[type=number]{width:100%;box-sizing:border-box;font:inherit}.hb textarea{min-height:90px}' +
+    '.hb textarea,.hb input[type=text],.hb input[type=number]{width:100%;box-sizing:border-box;font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:10px;padding:10px 12px}.hb textarea:focus,.hb input[type=text]:focus,.hb input[type=number]:focus{outline:0;border-color:var(--accent)}.hb textarea{min-height:90px}.hb .tg.ft button{padding:6px 14px;font-size:14px}' +
     '.hb .tg{display:flex;gap:6px;flex-wrap:wrap}.hb .tg button{padding:3px 10px;font-size:12px;border-radius:999px;background:transparent;border:1px solid var(--line);color:var(--ink)}.hb .tg button.on{background:var(--accent);color:#fff;border-color:var(--accent)}' +
     '.hb .grp{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:8px 0 4px}.hb .ok{color:var(--accent);font-weight:600}.hb .bad{color:#b3261e}' +
     '.hb .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.hb .kpi div{border:1px solid var(--line);border-radius:10px;padding:10px}.hb .kpi b{display:block;font-size:22px}';
@@ -96,14 +105,21 @@
     if(S.bal < COST){ body.innerHTML = '<div class="note">A review costs ' + COST + ' credits and you have ' + S.bal + '. Train a few days to earn more.</div>'; return; }
     body.innerHTML = '<div class="frm"><div><h3>Ask for a review</h3><p class="lead">A stronger player will answer in writing. The more you say about your own thinking, the more useful the answer.</p></div>' +
       '<div class="fld"><label for="tkGame">The game or position</label><div class="sub">Paste the PGN or a FEN.</div><textarea id="tkGame" maxlength="3000"></textarea></div>' +
-      '<div class="fld"><label for="tkMoment">Which moment?</label><div class="sub">For example: move 14.</div><input type="text" id="tkMoment" maxlength="200"></div>' +
-      '<div class="fld"><label for="tkThink">What were you thinking?</label><div class="sub">At least 20 words.</div><textarea id="tkThink" maxlength="1200"></textarea><span class="cnt" id="tkCnt">0 of 20 words</span></div>' +
+      '<div class="fld"><label>What do you want from this review?</label><div class="sub">Pick one. It does not have to be about a single move.</div><div class="tg ft" id="tkFocus">' + FOCUS.map(function(f, i){ return '<button type="button" data-f="' + i + '"' + (i === 0 ? ' class="on"' : '') + '>' + esc(f[0]) + '</button>'; }).join('') + '</div></div>' +
+      '<div class="fld"><label for="tkMoment" id="tkMLabel">Which move?</label><div class="sub" id="tkMSub"></div><input type="text" id="tkMoment" maxlength="170"></div>' +
+      '<div class="fld"><label for="tkThink">What were you thinking?</label><div class="sub">At least 20 words. What was your plan, or what are you unsure about?</div><textarea id="tkThink" maxlength="1200"></textarea><span class="cnt" id="tkCnt">0 of 20 words</span></div>' +
       '<div id="tkMsg" class="hint" role="status"></div>' +
       '<div class="frow"><span class="cost">Costs <b>' + COST + '</b> credits</span><button id="tkGo">Send for review</button></div></div>';
+    var fi = 0;
+    function focusUi(){ var f = FOCUS[fi], inp = body.querySelector('#tkMoment'); body.querySelector('#tkMLabel').textContent = f[1]; body.querySelector('#tkMSub').textContent = f[2]; inp.placeholder = f[3];
+      body.querySelectorAll('#tkFocus button').forEach(function(b){ b.className = (+b.getAttribute('data-f') === fi) ? 'on' : ''; }); }
+    body.querySelector('#tkFocus').onclick = function(e){ var b = e.target.closest('[data-f]'); if(!b) return; fi = +b.getAttribute('data-f'); focusUi(); };
+    focusUi();
     body.querySelector('#tkThink').oninput = function(){ var n = words(this.value), c = body.querySelector('#tkCnt'); c.textContent = n + ' of 20 words'; c.className = 'cnt' + (n >= 20 ? ' ok' : ''); };
     body.querySelector('#tkGo').onclick = async function(){
       var g = body.querySelector('#tkGame').value.trim(), m = body.querySelector('#tkMoment').value.trim(), t = body.querySelector('#tkThink').value.trim(), msg = body.querySelector('#tkMsg');
-      if(g.length < 10 || !m || words(t) < 20){ msg.className = 'hint bad'; msg.textContent = 'Add the game, the moment, and at least 20 words about what you were thinking (now ' + words(t) + ').'; return; }
+      if(g.length < 10 || !m || words(t) < 20){ msg.className = 'hint bad'; msg.textContent = 'Add the game, what you want from the review, and at least 20 words about what you were thinking (now ' + words(t) + ').'; return; }
+      m = (FOCUS[fi][4] + ': ' + m).slice(0, 200);
       this.disabled = true;
       var rec = (await get('hb/lab/record/' + u)) || {}, est = rec.est || {}, weak = Object.keys(est).sort(function(a, b){ return est[a] - est[b]; }).slice(0, 2);
       var id = newId(), up = {};
