@@ -1,8 +1,9 @@
 // Pawniac Improve: "My games", a report from your Lichess games (openings, fast chess, how losses end, tilt).
 // - Connects with Lichess login (OAuth2 with PKCE, NO permissions asked). The login token is used once to read your Lichess
-//   username and is then revoked and thrown away. Only the username is kept, on this device (localStorage).
+//   username and is then revoked and thrown away. The username and the finished report are kept on this device (localStorage)
+//   and in your own Pawniac record (hb/lab/lichess/<you>) so they follow you to other devices. Disconnect deletes both.
 // - Your games are public on Lichess, so they are read with the username only: the last 300 rated standard games.
-// - Nothing about your Lichess account is uploaded to Pawniac.
+// - Only the finished report is saved to Pawniac, never a token or anything private.
 // The rules live in analyse() (pure, no browser needed) so they can be tested.
 (function(){
   'use strict';
@@ -72,9 +73,12 @@
 
   // ---- the page -----------------------------------------------------------------------------------------------------
   var CSS = '.lg{display:flex;flex-direction:column;gap:14px}.lg .c{border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px}' +
-    '.lg h3{margin:0}.lg .k{color:var(--gold);font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.lg .tip{background:var(--soft);border-radius:10px;padding:9px 12px;font-size:14px}' +
+    '.lg h3{margin:0}.lg .k{color:var(--gold);font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.lg .tip{background:var(--soft);border-radius:8px;width:fit-content;max-width:100%;padding:5px 10px;font-size:13px;line-height:1.35}' +
     '.lg .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.lg .chips{display:flex;gap:6px;flex-wrap:wrap}.lg .chips i{font-style:normal;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line)}' +
-    '.lg p{margin:0}.lg .bad{color:#c0392b}';
+    '.lg p{margin:0}.lg .bad{color:#c0392b}' +
+    '.lg .nn{height:64px;width:auto;max-width:140px;flex:none}.lg .lgo{width:24px;height:24px;margin-left:auto;opacity:.85}.lg .k{display:flex;align-items:center;gap:12px}.lg .ic{width:30px;height:30px;border-radius:10px;background:color-mix(in srgb,var(--gold) 16%,transparent);display:inline-flex;align-items:center;justify-content:center;flex:none}' +
+    '.lg svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.lg .ic svg{stroke:var(--gold);width:17px;height:17px;min-height:17px;flex:none}' +
+    '.lg .tip{display:flex;gap:8px;align-items:center;margin:8px 0 0}.lg .tip svg{flex:none;margin-top:2px;color:var(--gold)}.lg .chips i{display:inline-flex;align-items:center;gap:5px}.lg .chips i svg{width:13px;height:13px}';
   var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   function key(){ var u = me(); return u ? 'pawniac-li-' + u : null; }
   function connected(){ var k = key(); return k ? lsGet(k) : null; }
@@ -87,27 +91,43 @@
     else s += '. It is the only opening with ' + MIN_OPEN + ' games.';
     return '<p>' + s + '</p>';
   }
+  // small line icons (inline SVG, they take the colour of the text)
+  var ICONS = {
+    games: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 3v18M3 12h18"/>',
+    book: '<path d="M5 4h13a1 1 0 0 1 1 1v14H6a1 1 0 0 0-1 1z"/><path d="M5 20V4"/>',
+    clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+    flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+    bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    glass: '<path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>',
+    bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>',
+    tilt: '<path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/>'
+  };
+  function svg(n){ return '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">' + (ICONS[n] || '') + '</svg>'; }
+  var STK = {games:'games', book:'think', clock:'clock', flag:'lose', tilt:'tilt'};
+  function kk(icon, text){ return '<div class="k"><img class="nn" src="/images/stickers/' + (STK[icon] || 'think') + '.png" alt="">' + text + '</div>'; }
+  function tip(text){ return '<p class="tip">' + svg('bulb') + '<span>' + text + '</span></p>'; }
+  var SPEED_ICON = {UltraBullet:'bolt', Bullet:'bolt', Blitz:'bolt', Rapid:'clock', Classical:'glass'};
   function report(R){
     if(R.few) return '<div class="c"><h3>Not enough games yet</h3><p class="hint">I found ' + R.n + ' rated standard ' + (R.n === 1 ? 'game' : 'games') + ' on Lichess. The report needs at least ' + MIN_GAMES + ' to say anything reliable.</p></div>';
     var d = function(t){ return new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}); };
-    var h = '<div class="c"><div class="k">Your games</div><p>' + R.n + ' rated games, ' + d(R.from) + ' to ' + d(R.to) + '.</p><div class="chips">' +
-      Object.keys(R.speeds).map(function(k){ return '<i>' + esc(k) + ' ' + R.speeds[k].n + '</i>'; }).join('') + '</div></div>';
-    h += '<div class="c"><div class="k">Openings</div>' + openLine('White', R.open.white) + openLine('Black', R.open.black) + '</div>';
-    h += '<div class="c"><div class="k">Time control mix</div><p>' + pct(R.fastShare) + ' of your games are bullet.</p>';
+    var h = '<div class="c">' + kk('games', 'Your games') + '<p>' + R.n + ' rated games, ' + d(R.from) + ' to ' + d(R.to) + '.</p><div class="chips">' +
+      Object.keys(R.speeds).map(function(k){ return '<i>' + svg(SPEED_ICON[k] || 'clock') + esc(k) + ' ' + R.speeds[k].n + '</i>'; }).join('') + '</div></div>';
+    h += '<div class="c">' + kk('book', 'Openings') + openLine('White', R.open.white) + openLine('Black', R.open.black) + '</div>';
+    h += '<div class="c">' + kk('clock', 'Time control mix') + '<p>' + pct(R.fastShare) + ' of your games are bullet.</p>';
     if(R.fastFlag){
       var parts = Object.keys(R.speeds).filter(function(k){ return R.speeds[k].n >= MIN_SPEED; }).map(function(k){ return esc(k) + ' ' + signed(R.speeds[k].diff) + ' (' + R.speeds[k].n + ' games)'; });
-      h += '<p class="tip">Slower games may help you practise calculation and positional thinking.</p>' + (parts.length ? '<p class="hint">Rating change over these games: ' + parts.join(', ') + '.</p>' : '');
+      h += tip('Slower games may help you practise calculation and positional thinking.') + (parts.length ? '<p class="hint">Rating change over these games: ' + parts.join(', ') + '.</p>' : '');
     }
     h += '</div>';
     var L = R.loss;
-    h += '<div class="c"><div class="k">How you lose (blitz and slower)</div>';
+    h += '<div class="c">' + kk('flag', 'How you lose (blitz and slower)');
     if(L.n < MIN_LOSS) h += '<p class="hint">Fewer than ' + MIN_LOSS + ' losses in blitz or slower games, not enough to say.</p>';
     else{
       h += '<p>Of your ' + L.n + ' losses: checkmate ' + pct(L.mate / L.n) + ', resigned ' + pct(L.resign / L.n) + ', out of time ' + pct(L.time / L.n) + ', left the game ' + pct(L.left / L.n) + (L.other ? ', other ' + pct(L.other / L.n) : '') + '.</p>';
-      if(R.timeFlag) h += '<p class="tip">Many of your losses are on time. Playing a little faster in the opening may help.</p>';
+      if(R.timeFlag) h += tip('Many of your losses are on time. Playing a little faster in the opening may help.');
     }
-    h += '</div><div class="c"><div class="k">Tilt</div>';
-    h += R.tiltFlag ? '<p>You started ' + R.tilt + ' games within seconds of losing ' + TILT_STREAK + ' or more in a row.</p><p class="tip">A short break after a few losses may help.</p>' : '<p class="hint">No tilt pattern found in these games.</p>';
+    h += '</div><div class="c">' + kk('tilt', 'Tilt');
+    h += R.tiltFlag ? '<p>You started ' + R.tilt + ' games within seconds of losing ' + TILT_STREAK + ' or more in a row.</p>' + tip('A short break after a few losses may help.') : '<p class="hint">No tilt pattern found in these games.</p>';
     return h + '</div>';
   }
 
@@ -127,25 +147,46 @@
     }).then(function(t){ return t.split('\n').filter(Boolean).map(function(l){ try{ return JSON.parse(l); }catch(e){ return null; } }).filter(Boolean); });
   }
 
+  // the saved report is also kept in Firebase (own record only) so it follows the player to other devices
+  function fbGet(){ try{ return db.ref('hb/lab/lichess/' + me()).once('value').then(function(x){ return x.val(); }).catch(function(){ return null; }); }catch(e){ return Promise.resolve(null); } }
+  function fbPut(li, at, R){ try{ var j = JSON.stringify(R); if(j.length <= 12000) db.ref('hb/lab/lichess/' + me()).set({li: li, at: at, r: j}).catch(function(e){ console.error(e); }); }catch(e){} }
+  function fbDel(){ try{ db.ref('hb/lab/lichess/' + me()).remove().catch(function(){}); }catch(e){} }
+
   var busy = false;
   function mount(body){
     adopt();
     if(busy){ body.innerHTML = '<div class="lg"><div class="c"><p class="hint">Finishing the Lichess login...</p></div></div>'; return; }
     var u = connected(), err = ssGet(SS_ERR); ssDel(SS_ERR);
     body.innerHTML = '<div class="lg"></div>'; var box = body.firstChild;
+    if(!u && !body._fbTried && me()){
+      body._fbTried = true;
+      fbGet().then(function(v){ if(v && v.li){ lsSet(key(), v.li); } mount(body); });
+      return;
+    }
     if(!u){
-      box.innerHTML = '<div class="c"><div class="k">My games</div><h3>Know your openings and your habits</h3>' +
+      box.innerHTML = '<div class="c">' + kk('games', 'My games') + '<h3>Know your openings and your habits</h3>' +
         '<p>Connect your Lichess account and I will read your last ' + MAXG + ' rated games to show your best and worst openings, how you lose, and whether fast chess or tilt may be holding you back.</p>' +
-        '<p class="hint">Lichess will only ask you to confirm who you are. Pawniac gets no other access and cannot play or post anything. Your games are public, so nothing private is read.</p>' +
+        '<p class="hint">Lichess will only ask you to confirm who you are. Pawniac gets no other access and cannot play or post anything. Your games are public, so nothing private is read. The finished report is saved to your Pawniac account so you see it on any device. Disconnect deletes it.</p>' +
         (err ? '<p class="bad">' + esc(err) + '</p>' : '') + '<div class="row"><button id="lgGo">Connect Lichess</button></div></div>';
       box.querySelector('#lgGo').onclick = login;
       return;
     }
     box.innerHTML = '<div class="c"><div class="row"><p>Connected as <b>' + esc(u) + '</b></p><button class="secondary" id="lgRe">Refresh</button><button class="secondary" id="lgOff">Disconnect</button></div></div><div id="lgOut"><div class="c"><p class="hint">Reading your games from Lichess...</p></div></div>';
-    box.querySelector('#lgOff').onclick = function(){ lsDel(key()); mount(body); };
-    box.querySelector('#lgRe').onclick = function(){ mount(body); };
-    fetchGames(u).then(function(games){ box.querySelector('#lgOut').innerHTML = report(analyse(games, u)); })
-      .catch(function(e){ console.error(e); box.querySelector('#lgOut').innerHTML = '<div class="c"><p class="bad">' + esc(explain(e)) + '</p></div>'; });
+    var out = box.querySelector('#lgOut'), ck = 'pawniac-li-rep-' + u;
+    function show(R, at){ out.innerHTML = report(R) + '<p class="hint">Read ' + new Date(at).toLocaleString() + '. Press Refresh to read your games again.</p>'; }
+    function load(){
+      out.innerHTML = '<div class="c"><p class="hint">Reading your games...</p></div>';
+      fetchGames(u).then(function(games){ var R = analyse(games, u), at = Date.now(); lsSet(ck, JSON.stringify({at: at, R: R})); fbPut(u, at, R); show(R, at); })
+        .catch(function(e){ console.error(e); out.innerHTML = '<div class="c"><p class="bad">' + esc(explain(e)) + '</p></div>'; });
+    }
+    box.querySelector('#lgOff').onclick = function(){ lsDel(ck); lsDel(key()); fbDel(); mount(body); };
+    box.querySelector('#lgRe').onclick = function(){ lsDel(ck); load(); };
+    var saved = null; try{ saved = JSON.parse(lsGet(ck) || 'null'); }catch(e){}
+    if(saved && saved.R && saved.at) show(saved.R, saved.at);
+    else fbGet().then(function(v){
+      var R = null; try{ if(v && v.li === u && v.r) R = JSON.parse(v.r); }catch(e){}
+      if(R){ lsSet(ck, JSON.stringify({at: v.at, R: R})); show(R, v.at); } else load();
+    });
   }
 
   // ---- login (OAuth2 + PKCE, no scopes) -----------------------------------------------------------------------------
