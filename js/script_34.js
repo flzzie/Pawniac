@@ -249,6 +249,7 @@
     var me = S.color === 'random' ? (Math.random() < .5 ? 'w' : 'b') : S.color;
     G = {variant:S.variant, hbMode:S.hbMode, me:me, bot:opp(me), phase:'play', chess:null, ann:null, sel:null, last:null,
          log:[], said:'', msg:'', busy:false, over:null, au:null, layout:null, sel2:null, clock:null, skill:S.skill};
+    try{ if(window.pawniacUsage) window.pawniacUsage.game('bot'); }catch(e){}
     if(eng.w) try{ eng.w.postMessage('ucinewgame'); }catch(e){}
     if(G.variant === 'auction'){ initAuction(); }
     else { G.chess = G.variant === 'double' ? new window.PawniacDoubleBot.Game() : new Chess(); G.sides = ''; G.clock = mkClock(); nextTurn(); }

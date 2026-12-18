@@ -29,7 +29,7 @@
   var wrap = document.querySelector('.wrap'); if(!wrap) return;
   var scr = document.createElement('div'); scr.id = 'screen-' + KEY; scr.style.display = 'none'; wrap.appendChild(scr);
 
-  var S = {tab:'players', who:null, usage:null, stats:null, err:null};
+  var S = {tab:'players', who:null, usage:null, stats:null, err:null, ins:null};
 
   // ---- leaderboards -------------------------------------------------------------------------------------------------
   async function loadBoards(){
@@ -101,9 +101,75 @@
     return h;
   }
 
+
+  // ---- insights: funnel, retention, sources, players who stopped, feature use, Improve funnel, lobby wait ------------------
+  var DAY = 86400000;
+  async function loadIns(){
+    var r = await Promise.all([val('hb/usage'), val('hb/stats'), val('hb/profile'), val('hb/featDay'), val('hb/waitDay'), val('hb/lab/invite'), val('hb/lab/record'), val('hb/lab/tickets')]);
+    S.ins = {usage:r[0] || {}, stats:r[1] || {}, profile:r[2] || {}, feat:r[3] || {}, wait:r[4] || {}, inv:r[5] || {}, rec:r[6] || {}, tick:r[7] || {}};
+  }
+  function pct(a, b){ return b ? Math.round(100 * a / b) + '%' : '-'; }
+  function bar(a, b){ return '<div style="height:6px;border-radius:3px;background:var(--line);margin-top:4px"><div style="height:6px;border-radius:3px;background:var(--accent);width:' + (b ? Math.round(100 * a / b) : 0) + '%"></div></div>'; }
+  function played(stats, u){ var v = stats[u] || {}, n = 0; Object.keys(v).forEach(function(k){ var o = v[k] || {}; n += num(o.w) + num(o.l) + num(o.d); }); return n; }
+  function joinedOf(I, u){ var p = I.profile[u]; return p && typeof p.joined === 'number' ? p.joined : 0; }
+  function insights(I){
+    var now = Date.now(), U = I.usage, names = Object.keys(U);
+    var firsts = names.map(function(u){ return num(U[u].first); }).filter(Boolean), since = firsts.length ? Math.min.apply(null, firsts) : 0;
+    var h = '<div class="c"><p class="hint">' + (since ? 'Tracking started ' + d0(since) + '. Player groups below only include players who joined after that day, because older players have no first-game or source marker.' : 'No tracking data yet.') + '</p></div>';
+    var cohort = Object.keys(I.profile).filter(function(u){ var j = joinedOf(I, u); return j && j >= since && since; });
+
+    // 1. signup funnel, last 30 days
+    var c30 = cohort.filter(function(u){ return now - joinedOf(I, u) <= 30 * DAY; });
+    var f1 = c30.filter(function(u){ return U[u] && U[u].g1; }).length, f2 = c30.filter(function(u){ return played(I.stats, u) > 0; }).length, f3 = c30.filter(function(u){ return U[u] && num(U[u].days) >= 2; }).length;
+    var fun = [['Registered', c30.length], ['Started a first game', f1], ['Finished a game', f2], ['Came back on another day', f3]];
+    h += '<div class="c"><div class="k">Signup funnel, joined in the last 30 days</div>' + fun.map(function(x){ return '<div><div class="row" style="justify-content:space-between"><span>' + x[0] + '</span><b>' + x[1] + ' <span class="hint">' + pct(x[1], c30.length) + '</span></b></div>' + bar(x[1], c30.length) + '</div>'; }).join('') + '</div>';
+
+    // 2. weekly retention
+    var rows = [];
+    for(var w = 0; w < 8; w++){
+      var a = now - (w + 1) * 7 * DAY, b = now - w * 7 * DAY;
+      var g = cohort.filter(function(u){ var j = joinedOf(I, u); return j > a && j <= b; });
+      var cell = function(n){ var el = g.filter(function(u){ return joinedOf(I, u) + n * DAY <= now; }); return el.length ? pct(el.filter(function(u){ return U[u] && num(U[u].last) >= joinedOf(I, u) + n * DAY; }).length, el.length) : '-'; };
+      rows.push('<tr><td>' + esc(d0(a + 1)) + '</td><td>' + g.length + '</td><td>' + cell(1) + '</td><td>' + cell(7) + '</td><td>' + cell(30) + '</td></tr>');
+    }
+    h += '<div class="c"><div class="k">Retention by week joined</div><table><thead><tr><th>Week from</th><th>Joined</th><th>Day 1</th><th>Day 7</th><th>Day 30</th></tr></thead><tbody>' + rows.join('') + '</tbody></table><p class="hint">Share of the week\'s new players seen again at least 1, 7 or 30 days after joining. A dash means too early or nobody.</p></div>';
+
+    // 3. sources
+    var src = {}, camp = {}, nsrc = 0;
+    names.forEach(function(u){ var x = U[u].src; if(!x || !x.r) return; nsrc++; src[x.r] = (src[x.r] || 0) + 1; if(x.u) camp[x.u] = (camp[x.u] || 0) + 1; });
+    var lst = function(o){ return Object.keys(o).sort(function(a, b){ return o[b] - o[a]; }).slice(0, 15).map(function(k){ return '<tr><td>' + esc(k) + '</td><td>' + o[k] + '</td><td>' + pct(o[k], nsrc) + '</td></tr>'; }).join(''); };
+    h += '<div class="c"><div class="k">Where new players came from</div>' + (nsrc ? '<table><thead><tr><th>Site</th><th>Players</th><th></th></tr></thead><tbody>' + lst(src) + '</tbody></table>' + (Object.keys(camp).length ? '<table><thead><tr><th>Campaign tag</th><th>Players</th><th></th></tr></thead><tbody>' + lst(camp) + '</tbody></table>' : '') : '<p class="hint">Nothing yet. A player is counted once, on the first visit before they sign up. "direct" means no referring site.</p>') + '</div>';
+
+    // 4. stopped
+    var st7 = names.filter(function(u){ return num(U[u].last) && now - num(U[u].last) > 7 * DAY && num(U[u].days) >= 3; }).sort(function(a, b){ return num(U[b].last) - num(U[a].last); });
+    h += '<div class="c"><div class="k">Players who stopped</div><p class="hint">Not seen for 7 days after at least 3 active days: ' + st7.length + '</p>' + (st7.length ? '<table><thead><tr><th></th><th>Player</th><th>Active days</th><th>Last seen</th></tr></thead><tbody>' + st7.slice(0, 30).map(function(u, i){ return '<tr><td>' + (i + 1) + '</td><td><a data-u="' + esc(u) + '">' + esc(u) + '</a></td><td>' + num(U[u].days) + '</td><td>' + esc(ago(num(U[u].last))) + '</td></tr>'; }).join('') + '</tbody></table>' : '') + '</div>';
+
+    // 5. feature use
+    var NAMES = {lobby:'Find a game page', leaderboard:'Leaderboard', bot:'Play a bot page', watch:'Watch', quiz:'Quiz', puzzle:'Puzzles', predict:'Predict', minigames:'Mini games', analyze:'Analyze', achievements:'Achievements', improve:'Improve', g_standard:'Games started: standard', g_hb:'Games started: Hand and Brain', g_auction:'Games started: Auction', g_double:'Games started: Double', g_team:'Games started: Team', g_bot:'Games started: against a bot'};
+    var days = Object.keys(I.feat).sort(), t0 = new Date(now).toISOString().slice(0, 10);
+    var sum = function(k, n){ var c = new Date(now - n * DAY).toISOString().slice(0, 10), t = 0; days.forEach(function(d){ if(d > c) t += num((I.feat[d] || {})[k]); }); return t; };
+    var fr = Object.keys(NAMES).map(function(k){ return {k:k, d:sum(k, 1), w:sum(k, 7), m:sum(k, 30)}; }).sort(function(a, b){ return b.w - a.w; });
+    h += '<div class="c"><div class="k">Feature use</div><table><thead><tr><th></th><th>24 h</th><th>7 days</th><th>30 days</th></tr></thead><tbody>' + fr.map(function(x){ return '<tr><td>' + esc(NAMES[x.k]) + '</td><td>' + x.d + '</td><td>' + x.w + '</td><td>' + x.m + '</td></tr>'; }).join('') + '</tbody></table><p class="hint">Times a page was opened or a game started, all players together. Today is ' + t0 + ' (UTC).</p></div>';
+
+    // 6. Improve funnel
+    var recs = Object.keys(I.rec), tk = Object.keys(I.tick).map(function(k){ return I.tick[k] || {}; });
+    var imp = [['Invited', Object.keys(I.inv).length], ['Started the Check-Up', names.filter(function(u){ return U[u].cs; }).length], ['Finished the Check-Up', recs.length], ['Trained on 3 or more days', recs.filter(function(u){ return Object.keys((I.rec[u] || {}).hist || {}).length >= 3; }).length], ['Finished a Sprint', recs.filter(function(u){ return Object.keys((I.rec[u] || {}).sprints || {}).length > 0; }).length], ['Asked for a review', tk.length], ['Reviews answered', tk.filter(function(t){ return t.status === 'answered'; }).length]];
+    h += '<div class="c"><div class="k">Improve funnel</div>' + imp.map(function(x, i){ return '<div class="row" style="justify-content:space-between"><span>' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('') + '<p class="hint">"Started the Check-Up" is counted from the day tracking began. The rest is all time. Reviews are counts of tickets, not players.</p></div>';
+
+    // 7. lobby wait
+    var byTc = {}, byHr = {};
+    Object.keys(I.wait).forEach(function(d){ if(d <= new Date(now - 30 * DAY).toISOString().slice(0, 10)) return; var D = I.wait[d] || {}; Object.keys(D).forEach(function(tc){ Object.keys(D[tc] || {}).forEach(function(hr){ var x = D[tc][hr] || {}, n = num(x.n), sec = num(x.s); (byTc[tc] = byTc[tc] || {n:0, s:0}).n += n; byTc[tc].s += sec; (byHr[hr] = byHr[hr] || {n:0, s:0}).n += n; byHr[hr].s += sec; }); }); });
+    var tcs = Object.keys(byTc).sort(function(a, b){ return byTc[b].n - byTc[a].n; });
+    var hrs = []; for(var q = 0; q < 24; q++) hrs.push(byHr[q] || {n:0, s:0});
+    var maxN = Math.max.apply(null, hrs.map(function(x){ return x.n; }).concat([1]));
+    h += '<div class="c"><div class="k">Lobby wait, last 30 days</div>' + (tcs.length ? '<table><thead><tr><th>Time control</th><th>Matches</th><th>Average wait</th></tr></thead><tbody>' + tcs.map(function(t){ return '<tr><td>' + esc(t) + '</td><td>' + byTc[t].n + '</td><td>' + Math.round(byTc[t].s / byTc[t].n) + ' s</td></tr>'; }).join('') + '</tbody></table>' +
+      '<div class="hint">Matches by hour (UTC), 0 to 23</div><div class="bars">' + hrs.map(function(x, i){ return '<i title="' + i + ':00 UTC, ' + x.n + ' matches' + (x.n ? ', average ' + Math.round(x.s / x.n) + ' s' : '') + '" style="height:' + Math.max(2, Math.round(80 * x.n / maxN)) + 'px"></i>'; }).join('') + '</div>' : '<p class="hint">Nothing yet. A match is counted when someone searching is paired. Cancelled searches are not counted.</p>') + '</div>';
+    return h;
+  }
+
   // ---- page ---------------------------------------------------------------------------------------------------------
   function frame(inner){
-    scr.innerHTML = '<div class="dp"><div class="c"><h2>Dashboard</h2><p class="hint">Staff only. Read only.</p><div class="tabs"><button data-tab="players" class="' + (S.tab === 'players' ? 'on' : 'secondary') + '">Players</button><button data-tab="boards" class="' + (S.tab === 'boards' ? 'on' : 'secondary') + '">Leaderboards</button></div></div>' + inner + '</div>';
+    scr.innerHTML = '<div class="dp"><div class="c"><h2>Dashboard</h2><p class="hint">Staff only. Read only.</p><div class="tabs"><button data-tab="players" class="' + (S.tab === 'players' ? 'on' : 'secondary') + '">Players</button><button data-tab="boards" class="' + (S.tab === 'boards' ? 'on' : 'secondary') + '">Leaderboards</button><button data-tab="ins" class="' + (S.tab === 'ins' ? 'on' : 'secondary') + '">Insights</button></div></div>' + inner + '</div>';
     scr.querySelectorAll('[data-tab]').forEach(function(b){ b.onclick = function(){ S.tab = b.getAttribute('data-tab'); S.who = null; draw(); }; });
     scr.querySelectorAll('[data-u]').forEach(function(a){ a.onclick = function(){ open(a.getAttribute('data-u')); }; });
   }
@@ -114,6 +180,12 @@
   }
   async function draw(){
     if(!admin()){ frame('<div class="c"><p>This page is only for staff.</p></div>'); return; }
+    if(S.tab === 'ins'){
+      frame('<div class="c"><p class="hint">Loading...</p></div>');
+      try{ if(!S.ins) await loadIns(); frame(insights(S.ins)); }
+      catch(e){ console.error(e); frame('<div class="c"><p class="bad">Could not load (' + esc(e.code || 'error') + '). Publish the latest Firebase rules and reload.</p></div>'); }
+      return;
+    }
     if(S.tab === 'boards'){
       frame('<div class="c"><p class="hint">Loading...</p></div>');
       try{ if(!S.usage || !S.stats) await loadBoards(); frame(boards()); }
@@ -134,7 +206,7 @@
   window.renderDashboard = function(){
     if(typeof stopPoll === 'function') stopPoll();
     showScreen(KEY);
-    S.usage = null; S.stats = null; S.who = null; S.tab = 'players'; draw(); window.scrollTo(0, 0);
+    S.usage = null; S.stats = null; S.ins = null; S.who = null; S.tab = 'players'; draw(); window.scrollTo(0, 0);
   };
   var prevShow = window.showScreen;
   window.showScreen = function(n){ prevShow(n); scr.style.display = (n === KEY) ? 'block' : 'none'; if(n !== KEY){ var a = document.querySelector('#navbar [data-nav="' + KEY + '"]'); if(a) a.classList.remove('active'); } else { document.querySelectorAll('#navbar [data-nav]').forEach(function(a){ a.classList.toggle('active', a.dataset.nav === KEY); }); } };

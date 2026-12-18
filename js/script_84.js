@@ -1,6 +1,9 @@
 // Usage counters, read by admins only (see script_85.js, the Dashboard).
 //   hb/usage/<user>      {first, last, m, an, days}   m = active minutes, an = games analysed, days = active days
 //   hb/usageDay/<user>/<YYYY-MM-DD>   {m, a}           the same per day (UTC)
+//   hb/usage/<user>/{src, g1, cs}   written once: where the player came from, first game started, Check-Up started
+//   hb/featDay/<day>/<feature>      how many times each page or game kind was opened that day, all players together
+//   hb/waitDay/<day>/<time control>/<UTC hour>   {n, s}   matches found by quick match and the seconds they waited
 // A minute counts only while the tab is visible AND the player clicked, typed, scrolled or moved in the last minute,
 // and only in one tab at a time. Nothing is counted before this shipped.
 (function(){
@@ -41,5 +44,91 @@
     if(acc >= 60000){ acc -= 60000; pend.m += 1; }
     if(pend.m) flush();
   }, TICK);
-  window.pawniacUsage = { analysed: function(){ pend.a += 1; flush(); } };
+
+  // ---- first visit: where did the player come from (kept in this browser until they sign up) ----
+  var FT = 'pawniac-ft';
+  try{
+    if(!localStorage.getItem(FT)){
+      var host = '', q = new URLSearchParams(location.search), ref = document.referrer || '';
+      try{ host = new URL(ref).hostname.replace(/^www\./, '').toLowerCase(); }catch(e){}
+      if(host === location.hostname.replace(/^www\./, '').toLowerCase()) host = '';
+      localStorage.setItem(FT, JSON.stringify({r: (host || 'direct').slice(0, 40), u: String(q.get('utm_source') || '').toLowerCase().replace(/[^a-z0-9_.\- ]/g, '').slice(0, 40)}));
+    }
+  }catch(e){}
+  var srcDone = null;
+  async function source(u){
+    if(srcDone === u) return; srcDone = u;
+    try{
+      var key = 'pawniac-src-' + u; if(localStorage.getItem(key)) return;
+      var ft = JSON.parse(localStorage.getItem(FT) || 'null'); if(!ft) return;
+      var j = (await db.ref('hb/profile/' + u + '/joined').once('value')).val();
+      if(typeof j === 'number' && now() - j < 3 * 86400000){
+        var ex = await db.ref('hb/usage/' + u + '/src').once('value');
+        if(!ex.exists()){ var o = {r: ft.r}; if(ft.u) o.u = ft.u; await db.ref('hb/usage/' + u + '/src').set(o); }
+      }
+      localStorage.setItem(key, '1');
+    }catch(e){ srcDone = null; }
+  }
+  // ---- markers written once per player ----
+  var marked = {};
+  async function mark(k){
+    var u = me(); if(!u || marked[u + k]) return; marked[u + k] = 1;
+    try{
+      var key = 'pawniac-mk-' + k + '-' + u; if(localStorage.getItem(key)) return;
+      var r = db.ref('hb/usage/' + u + '/' + k), ex = await r.once('value');
+      if(!ex.exists()) await r.set(firebase.database.ServerValue.TIMESTAMP);
+      localStorage.setItem(key, '1');
+    }catch(e){ marked[u + k] = 0; }
+  }
+  // ---- feature use: counted here, sent about once a minute ----
+  var SCREENS = {lobby:1, leaderboard:1, bot:1, watch:1, quiz:1, puzzle:1, predict:1, minigames:1, analyze:1, achievements:1, improve:1}, fp = {}, lastScr = null, seenGame = {};
+  function feat(k){ fp[k] = (fp[k] || 0) + 1; }
+  async function sendFeat(){
+    if(!me()) return;
+    var keys = Object.keys(fp); if(!keys.length) return;
+    var p = fp, up = {}, dk = dayKey(); fp = {};
+    keys.forEach(function(k){ up['featDay/' + dk + '/' + k] = firebase.database.ServerValue.increment(Math.min(p[k], 50)); });
+    try{ await db.ref('hb').update(up); }catch(e){ console.error('feature counter failed', e); }
+  }
+  setInterval(sendFeat, 60000);
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'hidden') sendFeat(); });
+  var prevShow = window.showScreen;
+  if(typeof prevShow === 'function') window.showScreen = function(n){
+    var r = prevShow.apply(this, arguments);
+    try{ if(n !== lastScr && SCREENS[n]) feat(n); lastScr = n; }catch(e){}
+    return r;
+  };
+  async function gameStarted(code){
+    var u = me(); if(!u || seenGame[code]) return; seenGame[code] = 1;
+    try{
+      var g = (await db.ref('hb/game/' + code).once('value')).val(); if(!g) return;
+      var st = g.status, n = g.moveLog ? Object.keys(g.moveLog).length : 0;
+      if(st === 'finished' || st === 'aborted' || n > 2) return;
+      if(g.mode !== 'team' && !(g.seats && (g.seats.white === u || g.seats.black === u))) return;
+      var k = g.mode === 'team' ? 'team' : (g.variant === 'auction' ? 'auction' : g.variant === 'double' ? 'double' : g.variant === 'standard' ? 'standard' : 'hb');
+      feat('g_' + k); mark('g1');
+    }catch(e){}
+  }
+  var prevEnter = window.enterGameScreen;
+  if(typeof prevEnter === 'function') window.enterGameScreen = function(code){
+    var r = prevEnter.apply(this, arguments);
+    try{ gameStarted(String(code)); }catch(e){}
+    return r;
+  };
+  // ---- how long a quick match search took, counted by the player who finds the match ----
+  async function waited(tc, ms){
+    var u = me(); if(!u || typeof ms !== 'number' || !(ms >= 0) || ms > 120000) return;
+    try{
+      var d = new Date(now()), k = String(tc || 'none').replace(/[.#$\[\]\/]/g, '_').slice(0, 12), INC = firebase.database.ServerValue.increment, base = 'waitDay/' + d.toISOString().slice(0, 10) + '/' + k + '/' + d.getUTCHours();
+      var up = {}; up[base + '/n'] = INC(1); up[base + '/s'] = INC(Math.round(ms / 1000));
+      await db.ref('hb').update(up);
+    }catch(e){ console.error('wait counter failed', e); }
+  }
+  setInterval(function(){ var u = me(); if(u) source(u); }, 20000);
+  window.pawniacUsage = {
+    analysed: function(){ pend.a += 1; flush(); },
+    game: function(kind){ feat('g_' + kind); mark('g1'); },
+    checkup: function(){ mark('cs'); },
+    wait: waited
+  };
 })();
