@@ -1,8 +1,9 @@
 // Pawniac Improve: "My games", a report from your Lichess games (openings, fast chess, how losses end, tilt).
 // - Connects with Lichess login (OAuth2 with PKCE, NO permissions asked). The login token is used once to read your Lichess
-//   username and is then revoked and thrown away. Only the username is kept, on this device (localStorage).
+//   username and is then revoked and thrown away. The username and the finished report are kept on this device (localStorage)
+//   and in your own Pawniac record (hb/lab/lichess/<you>) so they follow you to other devices. Disconnect deletes both.
 // - Your games are public on Lichess, so they are read with the username only: the last 300 rated standard games.
-// - Nothing about your Lichess account is uploaded to Pawniac.
+// - Only the finished report is saved to Pawniac, never a token or anything private.
 // The rules live in analyse() (pure, no browser needed) so they can be tested.
 (function(){
   'use strict';
@@ -146,16 +147,26 @@
     }).then(function(t){ return t.split('\n').filter(Boolean).map(function(l){ try{ return JSON.parse(l); }catch(e){ return null; } }).filter(Boolean); });
   }
 
+  // the saved report is also kept in Firebase (own record only) so it follows the player to other devices
+  function fbGet(){ try{ return db.ref('hb/lab/lichess/' + me()).once('value').then(function(x){ return x.val(); }).catch(function(){ return null; }); }catch(e){ return Promise.resolve(null); } }
+  function fbPut(li, at, R){ try{ var j = JSON.stringify(R); if(j.length <= 12000) db.ref('hb/lab/lichess/' + me()).set({li: li, at: at, r: j}).catch(function(e){ console.error(e); }); }catch(e){} }
+  function fbDel(){ try{ db.ref('hb/lab/lichess/' + me()).remove().catch(function(){}); }catch(e){} }
+
   var busy = false;
   function mount(body){
     adopt();
     if(busy){ body.innerHTML = '<div class="lg"><div class="c"><p class="hint">Finishing the Lichess login...</p></div></div>'; return; }
     var u = connected(), err = ssGet(SS_ERR); ssDel(SS_ERR);
     body.innerHTML = '<div class="lg"></div>'; var box = body.firstChild;
+    if(!u && !body._fbTried && me()){
+      body._fbTried = true;
+      fbGet().then(function(v){ if(v && v.li){ lsSet(key(), v.li); } mount(body); });
+      return;
+    }
     if(!u){
       box.innerHTML = '<div class="c">' + kk('games', 'My games') + '<h3>Know your openings and your habits</h3>' +
         '<p>Connect your Lichess account and I will read your last ' + MAXG + ' rated games to show your best and worst openings, how you lose, and whether fast chess or tilt may be holding you back.</p>' +
-        '<p class="hint">Lichess will only ask you to confirm who you are. Pawniac gets no other access and cannot play or post anything. Your games are public, so nothing private is read.</p>' +
+        '<p class="hint">Lichess will only ask you to confirm who you are. Pawniac gets no other access and cannot play or post anything. Your games are public, so nothing private is read. The finished report is saved to your Pawniac account so you see it on any device. Disconnect deletes it.</p>' +
         (err ? '<p class="bad">' + esc(err) + '</p>' : '') + '<div class="row"><button id="lgGo">Connect Lichess</button></div></div>';
       box.querySelector('#lgGo').onclick = login;
       return;
@@ -165,13 +176,17 @@
     function show(R, at){ out.innerHTML = report(R) + '<p class="hint">Read ' + new Date(at).toLocaleString() + '. Press Refresh to read your games again.</p>'; }
     function load(){
       out.innerHTML = '<div class="c"><p class="hint">Reading your games...</p></div>';
-      fetchGames(u).then(function(games){ var R = analyse(games, u), at = Date.now(); lsSet(ck, JSON.stringify({at: at, R: R})); show(R, at); })
+      fetchGames(u).then(function(games){ var R = analyse(games, u), at = Date.now(); lsSet(ck, JSON.stringify({at: at, R: R})); fbPut(u, at, R); show(R, at); })
         .catch(function(e){ console.error(e); out.innerHTML = '<div class="c"><p class="bad">' + esc(explain(e)) + '</p></div>'; });
     }
-    box.querySelector('#lgOff').onclick = function(){ lsDel(ck); lsDel(key()); mount(body); };
+    box.querySelector('#lgOff').onclick = function(){ lsDel(ck); lsDel(key()); fbDel(); mount(body); };
     box.querySelector('#lgRe').onclick = function(){ lsDel(ck); load(); };
     var saved = null; try{ saved = JSON.parse(lsGet(ck) || 'null'); }catch(e){}
-    if(saved && saved.R && saved.at) show(saved.R, saved.at); else load();
+    if(saved && saved.R && saved.at) show(saved.R, saved.at);
+    else fbGet().then(function(v){
+      var R = null; try{ if(v && v.li === u && v.r) R = JSON.parse(v.r); }catch(e){}
+      if(R){ lsSet(ck, JSON.stringify({at: v.at, R: R})); show(R, v.at); } else load();
+    });
   }
 
   // ---- login (OAuth2 + PKCE, no scopes) -----------------------------------------------------------------------------
