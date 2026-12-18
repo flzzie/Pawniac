@@ -169,7 +169,7 @@
       var saved = ssGet(SS_STATE), code = q.get('code'), ver = ssGet(SS_VER), denied = q.get('error');
       if(!saved || saved !== q.get('state')) return;
       ssDel(SS_STATE); ssDel(SS_VER);
-      history.replaceState(null, '', '/#/improve'); ssSet(SS_TAB, '1');           // back to Improve, on the My games tab
+      history.replaceState(null, '', '/improve/'); ssSet(SS_TAB, '1');           // back to Improve, on the My games tab
       if(denied || !code){ ssSet(SS_ERR, 'The Lichess login was cancelled.'); return; }
       var tok = null; busy = true;
       fetch(LI + '/api/token', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({grant_type:'authorization_code', code:code, code_verifier:ver, redirect_uri:redirectUri(), client_id:location.hostname})})

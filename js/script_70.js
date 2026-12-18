@@ -24,7 +24,7 @@
     '.hb .tabs{background:var(--soft);border-radius:12px;padding:4px;gap:2px}.hb .tabs button{border:0;background:transparent;border-radius:9px;color:var(--ink)}.hb .tabs button.on{box-shadow:0 2px 8px rgba(0,0,0,.18)}' +
     '.hb{display:flex;flex-direction:column;gap:14px}.hb .tabs{display:flex;gap:6px;flex-wrap:wrap}.hb .tabs button{padding:7px 14px}.hb .tabs button.on{background:var(--accent);color:#fff;border-color:var(--accent)}' +
     '.hb .it{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px}.hb .it .r{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}' +
-    '.hb textarea,.hb input[type=text],.hb input[type=number]{width:100%;box-sizing:border-box;font:inherit}.hb textarea{min-height:90px}' +
+    '.hb textarea,.hb input[type=text],.hb input[type=number]{width:100%;box-sizing:border-box;font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:10px;padding:10px 12px}.hb textarea:focus,.hb input[type=text]:focus,.hb input[type=number]:focus{outline:0;border-color:var(--accent)}.hb textarea{min-height:90px}' +
     '.hb .tg{display:flex;gap:6px;flex-wrap:wrap}.hb .tg button{padding:3px 10px;font-size:12px;border-radius:999px;background:transparent;border:1px solid var(--line);color:var(--ink)}.hb .tg button.on{background:var(--accent);color:#fff;border-color:var(--accent)}' +
     '.hb .grp{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:8px 0 4px}.hb .ok{color:var(--accent);font-weight:600}.hb .bad{color:#b3261e}' +
     '.hb .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.hb .kpi div{border:1px solid var(--line);border-radius:10px;padding:10px}.hb .kpi b{display:block;font-size:22px}';
@@ -96,14 +96,14 @@
     if(S.bal < COST){ body.innerHTML = '<div class="note">A review costs ' + COST + ' credits and you have ' + S.bal + '. Train a few days to earn more.</div>'; return; }
     body.innerHTML = '<div class="frm"><div><h3>Ask for a review</h3><p class="lead">A stronger player will answer in writing. The more you say about your own thinking, the more useful the answer.</p></div>' +
       '<div class="fld"><label for="tkGame">The game or position</label><div class="sub">Paste the PGN or a FEN.</div><textarea id="tkGame" maxlength="3000"></textarea></div>' +
-      '<div class="fld"><label for="tkMoment">Which moment?</label><div class="sub">For example: move 14.</div><input type="text" id="tkMoment" maxlength="200"></div>' +
-      '<div class="fld"><label for="tkThink">What were you thinking?</label><div class="sub">At least 20 words.</div><textarea id="tkThink" maxlength="1200"></textarea><span class="cnt" id="tkCnt">0 of 20 words</span></div>' +
+      '<div class="fld"><label for="tkMoment">What do you want from this review?</label><div class="sub">Write anything: a move, how to play the opening, how to build an attack, what your plan should have been. Up to 200 characters.</div><textarea id="tkMoment" maxlength="200" style="min-height:70px" placeholder="For example: How should I have built an attack here? Or: was move 14 a mistake?"></textarea></div>' +
+      '<div class="fld"><label for="tkThink">What were you thinking?</label><div class="sub">At least 20 words. What was your plan, or what are you unsure about?</div><textarea id="tkThink" maxlength="1200"></textarea><span class="cnt" id="tkCnt">0 of 20 words</span></div>' +
       '<div id="tkMsg" class="hint" role="status"></div>' +
       '<div class="frow"><span class="cost">Costs <b>' + COST + '</b> credits</span><button id="tkGo">Send for review</button></div></div>';
     body.querySelector('#tkThink').oninput = function(){ var n = words(this.value), c = body.querySelector('#tkCnt'); c.textContent = n + ' of 20 words'; c.className = 'cnt' + (n >= 20 ? ' ok' : ''); };
     body.querySelector('#tkGo').onclick = async function(){
       var g = body.querySelector('#tkGame').value.trim(), m = body.querySelector('#tkMoment').value.trim(), t = body.querySelector('#tkThink').value.trim(), msg = body.querySelector('#tkMsg');
-      if(g.length < 10 || !m || words(t) < 20){ msg.className = 'hint bad'; msg.textContent = 'Add the game, the moment, and at least 20 words about what you were thinking (now ' + words(t) + ').'; return; }
+      if(g.length < 10 || !m || words(t) < 20){ msg.className = 'hint bad'; msg.textContent = 'Add the game, what you want from the review, and at least 20 words about what you were thinking (now ' + words(t) + ').'; return; }
       this.disabled = true;
       var rec = (await get('hb/lab/record/' + u)) || {}, est = rec.est || {}, weak = Object.keys(est).sort(function(a, b){ return est[a] - est[b]; }).slice(0, 2);
       var id = newId(), up = {};
