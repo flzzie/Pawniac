@@ -445,7 +445,7 @@
       '<p style="margin:0">' + (saved ? 'Or start again. ' : '') + 'Pick the level that fits you best. It only sets where the questions start, and they adjust as you answer.</p>' +
       '<div class="lab-grid">' + LEVELS.map(function(l){ return '<button class="secondary lvbtn" data-lv="' + l.k + '"><b>' + l.k + '</b><br><span class="hint">' + l.sub + '</span></button>'; }).join('') + '</div>' +
       '<p class="hint" style="margin:0">12 to 18 positions, about 10 minutes. No hints and no skipping. You can stop and continue later.</p></div>';
-    function go(state){ checkup(el, state, function(res){ finishRun(el, rec, res); }); }
+    function go(state){ try{ if(window.pawniacUsage) window.pawniacUsage.checkup(); }catch(e){} checkup(el, state, function(res){ finishRun(el, rec, res); }); }
     var c = el.querySelector('#ckCont'); if(c) c.onclick = function(){ go(saved); };
     el.querySelectorAll('.lvbtn').forEach(function(b){
       b.onclick = function(){ var l = LEVELS.filter(function(x){ return x.k === b.dataset.lv; })[0]; ckClear(); go(ckNew(l)); };

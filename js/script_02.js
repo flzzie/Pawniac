@@ -797,6 +797,7 @@ async function quickMatch(){
     };
     await kset('hb:game:'+code, game, true);
     await db.ref('hb/queue/random/'+candidate+'/gameId').set(code);
+    try{ if(window.pawniacUsage) window.pawniacUsage.wait(selectedTC, now-queueObj[candidate].joinedAt); }catch(e){}
     await db.ref('hb/queue/random/'+ME.username).remove();
     currentGameId = code;
     enterGameScreen(code);

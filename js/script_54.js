@@ -46,6 +46,7 @@
       var game = newDoubleGame(meW ? {white:ME.username, black:cand} : {white:cand, black:ME.username}, selectedTC, 'active');
       await kset('hb:game:' + code, game, true);
       await db.ref('hb/queue/random/' + cand + '/gameId').set(code);
+      try{ if(window.pawniacUsage) window.pawniacUsage.wait(selectedTC, now - q[cand].joinedAt); }catch(e){}
       await db.ref('hb/queue/random/' + ME.username).remove();
       currentGameId = code; enterGameScreen(code);
     }else{

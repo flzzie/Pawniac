@@ -118,6 +118,7 @@
         try{ await db.ref(dbPath('hb:game:' + code)).remove(); }catch(e2){}
         note('That game was just taken.'); S.busy = false; return;
       }
+      try{ if(window.pawniacUsage) window.pawniacUsage.wait(e.tc, serverNow() - e.joinedAt); }catch(e){}
       await dropMine(false);
       try{ stopPoll(); }catch(e3){}
       try{ await db.ref(QP + '/' + ME.username).remove(); }catch(e4){}   // I was searching myself: stop
