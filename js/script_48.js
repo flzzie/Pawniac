@@ -155,8 +155,8 @@
   }
   window.pawniacCheckAchievements = function(ms){ scheduleEval(ms || 1200); };
 
-  async function gather(){
-    var me = ME.username, P = function(p){ return val(p).catch(function(){ return undefined; }); };
+  async function gather(who){
+    var me = who || ME.username, P = function(p){ return val(p).catch(function(){ return undefined; }); };
     var r = await Promise.all(['hb/achievements/' + me, 'hb/stats/' + me, 'hb/leaderboard/' + me, 'hb/leaderboardStd/' + me, 'hb/leaderboardAuc/' + me,
       'hb/ktLeaderboard/' + me, 'hb/bbLeaderboard/' + me, 'hb/quizLeaderboard/' + me, 'hb/leaderboardDbl/' + me].map(P));
     if(r[0] === undefined) throw new Error('rules');
@@ -182,6 +182,16 @@
     S.f1 = c.f1 ? 1 : 0; S.f2 = c.f2 ? 1 : 0; S.f3 = c.f3 ? 1 : 0; S.f4 = c.f4 ? 1 : 0;
     return {S:S, u:node.u || {}, pin:arr(node.pin)};
   }
+
+  // staff only, read only: another player's achievements (nothing is awarded or written)
+  window.pawniacAchievementsOf = async function(name){
+    if(!isAdmin()) throw new Error('staff only');
+    var d = await gather(String(name));
+    return {S:d.S, u:d.u, cats:CATS, list:L.map(function(a){
+      var cur = 0; try{ cur = Math.min(a.cur(d.S), a.goal); }catch(e){}
+      return {id:a.id, cat:a.cat, name:a.name, desc:a.desc, tier:a.tier, goal:a.goal, base:a.base, cur:cur, have:!!d.u[a.id], at:+d.u[a.id] || 0};
+    })};
+  };
 
   async function evalAll(){
     if(!ME) return;
