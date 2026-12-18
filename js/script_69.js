@@ -254,25 +254,63 @@
   }
   function repCount(rec){ try{ return repDue(repLoad(rec)).length; }catch(e){ return 0; } }
 
-  // ---- Daily Training (5 positions on the focus area) ----------------------------------------
+  // ---- Daily Training: 5 positions. About 60% on the focus area, 20% on a second area, 20% review of misses ----------
+  // The second area is where the mistakes in your own analysed games (stored on this device by "Puzzles from my games")
+  // pile up, or else your second-weakest area. Positions are picked so about 7 in 10 should feel solvable: a little
+  // below your level in that area, with the level moving after every position (scorePosition).
+  var AREA_OF_PHASE = {opening:'Opening', endgame:'Endgame'};
+  function mistakeArea(it){
+    try{
+      var f = String(it.fen || '').split(' '), board = f[0] || '', mv = num(f[5], 40);
+      var minors = (board.match(/[nbrqNBRQ]/g) || []).length, all = (board.match(/[a-zA-Z]/g) || []).length;
+      if(minors <= 4 || all <= 12) return 'Endgame';
+      if(mv <= 12) return 'Opening';
+      var tx = String((it.why || '') + ' ' + (it.better || '')).toLowerCase();
+      if(/\bking\b|mate|check/.test(tx)) return 'King and defence';
+      if(/captur|hang|undefended|unprotected|fork|pin\b|skewer|free|wins? a|win a/.test(tx)) return 'Tactics';
+      return 'Calculation';
+    }catch(e){ return null; }
+  }
+  function mineFocus(exclude){
+    try{
+      var items = JSON.parse(localStorage.getItem('pawniac-puzzles-v1') || '[]') || [];
+      items = items.filter(function(it){ return it && it.fen; }).sort(function(a, b){ return num(b.t) - num(a.t); }).slice(0, 40);
+      if(items.length < 3) return null;
+      var c = {}; items.forEach(function(it){ var a = mistakeArea(it); if(a && a !== exclude) c[a] = (c[a] || 0) + 1; });
+      var top = Object.keys(c).sort(function(a, b){ return c[b] - c[a]; })[0];
+      return top && c[top] >= 2 ? {a: top, n: c[top], of: items.length} : null;
+    }catch(e){ return null; }
+  }
   function training(el, rec, done){
-    var B = bank(), area = (rec.sprint && rec.sprint.area) || ranked(rec.est)[0].a, est = num(rec.est && rec.est[area], START);
+    var B = bank(), area = (rec.sprint && rec.sprint.area) || ranked(rec.est)[0].a;
     var R = repLoad(rec), byId = {}; AREAS.forEach(function(x){ B[x].forEach(function(p){ byId[p.i] = p; }); });
-    var pool = B[area].filter(function(p){ return Math.abs(p.r - est) <= 350; });
-    if(pool.length < DAILY) pool = B[area].slice().sort(function(a, b){ return Math.abs(a.r - est) - Math.abs(b.r - est); }).slice(0, 12);
-    var set = [], rv = {}, state = skillState(rec);
+    var set = [], rv = {}, note = {}, state = skillState(rec);
     [R.items, R.done].forEach(function(group){
       Object.keys(group).forEach(function(id){ state.seen[id] = 1; });
     });
-    repDue(R).forEach(function(id){ if(set.length < 2 && byId[id]){ set.push(byId[id]); rv[id] = 1; } });   // up to two to review, from any area
-    pool.map(function(p){
-      return {p: p, order: Number(familiar(state, p)) + Math.random()};
-    }).sort(function(a, b){ return a.order - b.order; }).forEach(function(entry){
-      if(set.length < DAILY && set.indexOf(entry.p) < 0) set.push(entry.p);
-    });
+    var due = repDue(R).filter(function(id){ return byId[id]; });
+    var nrev = Math.min(due.length, due.length >= 5 ? 2 : 1);
+    due.slice(0, nrev).forEach(function(id){ set.push(byId[id]); rv[id] = 1; });                     // review, from any area
+    var mine = mineFocus(area), second, why;
+    if(mine){ second = mine.a; why = 'Most of your recent mistakes in your own games are in ' + mine.a + ' (' + mine.n + ' of ' + mine.of + ').'; }
+    else { second = ranked(rec.est).filter(function(x){ return x.a !== area; })[0].a; why = 'Your next weakest area, so nothing gets left behind.'; }
+    function fill(a, count, tag){
+      var est = num(state.est[a], START), aim = est - 150;                // aim a little below your level: about 7 in 10 solvable
+      var pool = B[a].filter(function(p){ return p.r >= est - 400 && p.r <= est + 100 && set.indexOf(p) < 0; });
+      if(pool.length < count + 2) pool = B[a].filter(function(p){ return set.indexOf(p) < 0; }).sort(function(x, y){ return Math.abs(x.r - aim) - Math.abs(y.r - aim); }).slice(0, 14);
+      pool.map(function(p){ return {p: p, order: Number(familiar(state, p)) * 1000 + Math.abs(p.r - aim) + Math.random() * 90}; })
+        .sort(function(x, y){ return x.order - y.order; }).slice(0, count).forEach(function(e){ set.push(e.p); note[e.p.i] = tag; });
+    }
+    fill(second, 1, why);
+    fill(area, DAILY - set.length, '');
+    var order = set.slice(), mix = [], i = 0;                              // interleave: focus, review, second, focus...
+    var foc = order.filter(function(p){ return !rv[p.i] && p.a === area && !note[p.i]; }), oth = order.filter(function(p){ return foc.indexOf(p) < 0; });
+    while(foc.length || oth.length){ if(foc.length) mix.push(foc.shift()); if(foc.length) mix.push(foc.shift()); if(oth.length) mix.push(oth.shift()); }
+    set = mix;
+    var plan = {focus: area, second: second, byGames: !!mine, nrev: nrev, before: Object.assign({}, state.est)};
     var n = 0, good = 0, fails = [], rn = 0, rgood = 0;
     function next(){
-      if(n >= set.length){ repSave(R); return done({ state: state, area: area, good: good, total: set.length, fails: fails, rn: rn, rgood: rgood }); }
+      if(n >= set.length){ repSave(R); return done({ state: state, area: area, good: good, total: set.length, fails: fails, rn: rn, rgood: rgood, plan: plan }); }
       var p = set[n];
       board(el, p, function(ok, ms, uci){
         scorePosition(state, p, ok, rv[p.i]);
@@ -289,8 +327,8 @@
           '<div class="acts"><button id="ckNext">Next position</button></div></div>';
         var nb = el.querySelector('#ckNext'); nb.onclick = next; try{ nb.focus(); }catch(e){}
       }, function(side){
-        return '<div class="hint">Training: ' + esc(area) + ', ' + (n + 1) + ' of ' + set.length + '</div><div class="bar"><span style="width:' + Math.round(n / set.length * 100) + '%"></span></div>' +
-          '<h3>' + side + ' to move</h3><p class="hint" style="margin:0">' + (rv[p.i] ? 'Review: you missed this one before. Can you find it now?' : 'One focus, five positions, about five minutes.') + '</p>';
+        return '<div class="hint">Training: ' + esc(p.a || area) + ', ' + (n + 1) + ' of ' + set.length + '</div><div class="bar"><span style="width:' + Math.round(n / set.length * 100) + '%"></span></div>' +
+          '<h3>' + side + ' to move</h3><p class="hint" style="margin:0">' + (rv[p.i] ? 'Review: you missed this one before. Can you find it now?' : note[p.i] ? esc(note[p.i]) : 'Your focus area. Five positions, about five minutes.') + '</p>';
       });
     }
     if(!set.length){ el.innerHTML = '<p class="hint">Nothing to train in this area yet.</p>'; return; }
@@ -357,6 +395,18 @@
     var _lbRt = el.querySelector('#lbRetest'); if(_lbRt) _lbRt.onclick = function(){ runRetest(el, rec); };
     var _lbTrain = el.querySelector('#lbTrain'); if(_lbTrain) _lbTrain.onclick = function(){ train(el, rec); };
   }
+  // what today's session was made of, and how the level moved in each area it touched
+  function mixNote(res){
+    try{
+      var pl = res.plan, bits = [];
+      if(!pl) return '';
+      bits.push('Today: ' + esc(pl.focus) + ' (focus), ' + esc(pl.second) + (pl.byGames ? ' (from your own games)' : ' (second weakest)') + (pl.nrev ? ', and ' + pl.nrev + ' review' : '') + '.');
+      var ch = [pl.focus, pl.second].filter(function(a, i, arr){ return arr.indexOf(a) === i; }).map(function(a){
+        var d = num(res.state.est[a]) - num(pl.before[a]); return esc(a) + ' ' + (d > 0 ? '+' : '') + d;
+      });
+      return '<p class="hint" style="margin:0">' + bits.join(' ') + ' Level change: ' + ch.join(', ') + '.</p>';
+    }catch(e){ return ''; }
+  }
   function train(el, rec){
     training(el, rec, async function(res){
       var t = today(), tr = rec.train || {}, n = tr.last === yesterday() ? num(tr.n) + 1 : (tr.last === t ? num(tr.n) : 1);
@@ -368,7 +418,7 @@
       try{ if(window.PawniacStreak) window.PawniacStreak.touch(); }catch(e){}
       try{ if(window.ImproveCredits && tr.last !== t) await window.ImproveCredits.add(1); }catch(e){}
       var fresh = (await load()) || rec;
-      el.innerHTML = '<div class="ck"><h3>Training done</h3><p>' + res.good + ' of ' + res.total + ' correct overall.' + (res.rn ? ' Review: fixed ' + res.rgood + ' of ' + res.rn + ' missed ' + (res.rn === 1 ? 'position' : 'positions') + '.' : '') + ' Streak ' + n + (n === 1 ? ' day' : ' days') + '.</p><div class="acts"><button id="lbBack">Back to my Record</button></div></div>';
+      el.innerHTML = '<div class="ck"><h3>Training done</h3><p>' + res.good + ' of ' + res.total + ' correct overall.' + (res.rn ? ' Review: fixed ' + res.rgood + ' of ' + res.rn + ' missed ' + (res.rn === 1 ? 'position' : 'positions') + '.' : '') + ' Streak ' + n + (n === 1 ? ' day' : ' days') + '.</p>' + mixNote(res) + '<div class="acts"><button id="lbBack">Back to my Record</button></div></div>';
       var _lbBack = el.querySelector('#lbBack'); if(_lbBack) _lbBack.onclick = function(){ view(el, fresh); };
     });
   }
