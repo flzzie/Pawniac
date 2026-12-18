@@ -72,10 +72,10 @@
 
   // ---- the page -----------------------------------------------------------------------------------------------------
   var CSS = '.lg{display:flex;flex-direction:column;gap:14px}.lg .c{border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px}' +
-    '.lg h3{margin:0}.lg .k{color:var(--gold);font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.lg .tip{background:var(--soft);border-radius:8px;padding:5px 10px;font-size:13px;line-height:1.35}' +
+    '.lg h3{margin:0}.lg .k{color:var(--gold);font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.lg .tip{background:var(--soft);border-radius:8px;width:fit-content;max-width:100%;padding:5px 10px;font-size:13px;line-height:1.35}' +
     '.lg .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.lg .chips{display:flex;gap:6px;flex-wrap:wrap}.lg .chips i{font-style:normal;font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line)}' +
     '.lg p{margin:0}.lg .bad{color:#c0392b}' +
-    '.lg .pc{width:44px;height:44px;flex:none}.lg .k{display:flex;align-items:center;gap:12px}.lg .ic{width:30px;height:30px;border-radius:10px;background:color-mix(in srgb,var(--gold) 16%,transparent);display:inline-flex;align-items:center;justify-content:center;flex:none}' +
+    '.lg .nn{width:30px;height:30px;border-radius:50%;background:var(--gold);color:#1a1a1a;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;letter-spacing:0;flex:none}.lg .lgo{width:24px;height:24px;margin-left:auto;opacity:.85}.lg .k{display:flex;align-items:center;gap:12px}.lg .ic{width:30px;height:30px;border-radius:10px;background:color-mix(in srgb,var(--gold) 16%,transparent);display:inline-flex;align-items:center;justify-content:center;flex:none}' +
     '.lg svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.lg .ic svg{stroke:var(--gold);width:17px;height:17px;min-height:17px;flex:none}' +
     '.lg .tip{display:flex;gap:8px;align-items:center;margin:8px 0 0}.lg .tip svg{flex:none;margin-top:2px;color:var(--gold)}.lg .chips i{display:inline-flex;align-items:center;gap:5px}.lg .chips i svg{width:13px;height:13px}';
   var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -102,11 +102,11 @@
     tilt: '<path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/>'
   };
   function svg(n){ return '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">' + (ICONS[n] || '') + '</svg>'; }
-  var PIECE = {games:'wP', book:'wN', clock:'wR', flag:'wK', tilt:'wQ'};
-  function kk(icon, text){ return '<div class="k"><img class="pc" src="/images/' + (PIECE[icon] || 'wP') + '.svg" alt="">' + text + '</div>'; }
+  var NUM = 0;
+  function kk(icon, text){ NUM++; return '<div class="k"><span class="nn">' + NUM + '</span>' + text + '</div>'; }
   function tip(text){ return '<p class="tip">' + svg('bulb') + '<span>' + text + '</span></p>'; }
   var SPEED_ICON = {UltraBullet:'bolt', Bullet:'bolt', Blitz:'bolt', Rapid:'clock', Classical:'glass'};
-  function report(R){
+  function report(R){ NUM = 0;
     if(R.few) return '<div class="c"><h3>Not enough games yet</h3><p class="hint">I found ' + R.n + ' rated standard ' + (R.n === 1 ? 'game' : 'games') + ' on Lichess. The report needs at least ' + MIN_GAMES + ' to say anything reliable.</p></div>';
     var d = function(t){ return new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}); };
     var h = '<div class="c">' + kk('games', 'Your games') + '<p>' + R.n + ' rated games, ' + d(R.from) + ' to ' + d(R.to) + '.</p><div class="chips">' +
