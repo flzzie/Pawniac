@@ -15,7 +15,7 @@
   st.textContent = '#gchat{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:14px;overflow:hidden}' +
     '#gchat .gh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;cursor:pointer}#gchat .gh b{font-size:14px}' +
     '#gchat .gh button{padding:4px 10px;font-size:12px}#gchat .gp{border-top:1px solid var(--line)}#gchat.shut .gp{display:none}' +
-    '#gchat .gl{height:190px;overflow-y:auto;padding:8px 12px;display:flex;flex-direction:column;gap:6px;scrollbar-width:thin;scrollbar-color:#6b665a transparent}' +
+    '#gchat .gl{min-height:96px;max-height:min(260px,32vh);overflow-y:auto;padding:8px 12px;display:flex;flex-direction:column;gap:6px;scrollbar-width:thin;scrollbar-color:#6b665a transparent}' +
     '#gchat .gl::-webkit-scrollbar{width:8px}#gchat .gl::-webkit-scrollbar-thumb{background:#6b665a;border-radius:8px}#gchat .gl::-webkit-scrollbar-track{background:transparent}' +
     '#gchat .gm{word-break:break-word;line-height:1.35}#gchat .gm b{margin-right:4px}#gchat .gm.mine b{color:var(--accent)}' +
     '#gchat .gr{margin-left:8px;font-size:11px;color:var(--muted);cursor:pointer;text-decoration:underline;background:none;border:0;padding:0}' +
