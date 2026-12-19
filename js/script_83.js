@@ -78,7 +78,7 @@
     '.lg p{margin:0}.lg .bad{color:#c0392b}' +
     '.lg .nn{height:64px;width:auto;max-width:140px;flex:none}.lg .lgo{width:24px;height:24px;margin-left:auto;opacity:.85}.lg .k{display:flex;align-items:center;gap:12px}.lg .ic{width:30px;height:30px;border-radius:10px;background:color-mix(in srgb,var(--gold) 16%,transparent);display:inline-flex;align-items:center;justify-content:center;flex:none}' +
     '.lg svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.lg .ic svg{stroke:var(--gold);width:17px;height:17px;min-height:17px;flex:none}' +
-    '.lg .tip{display:flex;gap:8px;align-items:center;margin:8px 0 0}.lg .tip svg{flex:none;margin-top:2px;color:var(--gold)}.lg .chips i{display:inline-flex;align-items:center;gap:5px}.lg .chips i svg{width:13px;height:13px}';
+    '.lg .sp{margin:10px 0 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.lg .tip{display:flex;gap:8px;align-items:center;margin:8px 0 0}.lg .tip svg{flex:none;margin-top:2px;color:var(--gold)}.lg .chips i{display:inline-flex;align-items:center;gap:5px}.lg .chips i svg{width:13px;height:13px}';
   var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   function key(){ var u = me(); return u ? 'pawniac-li-' + u : null; }
   function connected(){ var k = key(); return k ? lsGet(k) : null; }
@@ -107,12 +107,30 @@
   function kk(icon, text){ return '<div class="k"><img class="nn" src="/images/stickers/' + (STK[icon] || 'think') + '.png" alt="">' + text + '</div>'; }
   function tip(text){ return '<p class="tip">' + svg('bulb') + '<span>' + text + '</span></p>'; }
   var SPEED_ICON = {UltraBullet:'bolt', Bullet:'bolt', Blitz:'bolt', Rapid:'clock', Classical:'glass'};
+  // a button that starts a 4-week Sprint in an Improve area (only after the Check-Up; asks before replacing a Sprint under way)
+  function sprintOffer(area, label){
+    return '<div class="sp"><button class="secondary" data-sp="' + esc(area) + '">' + esc(label) + ': start a ' + esc(area) + ' Sprint</button><span class="hint sp-msg"></span></div>';
+  }
+  async function sprintClick(btn){
+    var area = btn.getAttribute('data-sp'), msg = btn.parentNode.querySelector('.sp-msg'), force = btn.getAttribute('data-force') === '1';
+    msg.textContent = '';
+    try{
+      var r = await window.ImproveLab.startSprint(area, force);
+      if(r.status === 'started') msg.textContent = ' Your ' + area + ' Sprint has started. Open the Record tab to train.';
+      else if(r.status === 'same') msg.textContent = ' Your ' + area + ' Sprint is already running (day ' + r.days + ' of 28).';
+      else if(r.status === 'nocheckup') msg.textContent = ' Do the Check-Up first (Record tab), then a Sprint can start here.';
+      else if(r.status === 'confirm'){ btn.setAttribute('data-force', '1'); msg.textContent = ' You are on day ' + r.cur.days + ' of a ' + r.cur.area + ' Sprint. Press again to switch to ' + area + ' and start over.'; }
+      else msg.textContent = ' Could not start it.';
+      if(r.status !== 'confirm') btn.removeAttribute('data-force');
+    }catch(e){ console.error(e); msg.textContent = ' Could not start it. Try again.'; }
+  }
   function report(R){
     if(R.few) return '<div class="c"><h3>Not enough games yet</h3><p class="hint">I found ' + R.n + ' rated standard ' + (R.n === 1 ? 'game' : 'games') + ' on Lichess. The report needs at least ' + MIN_GAMES + ' to say anything reliable.</p></div>';
     var d = function(t){ return new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}); };
     var h = '<div class="c">' + kk('games', 'Your games') + '<p>' + R.n + ' rated games, ' + d(R.from) + ' to ' + d(R.to) + '.</p><div class="chips">' +
       Object.keys(R.speeds).map(function(k){ return '<i>' + svg(SPEED_ICON[k] || 'clock') + esc(k) + ' ' + R.speeds[k].n + '</i>'; }).join('') + '</div></div>';
-    h += '<div class="c">' + kk('book', 'Openings') + openLine('White', R.open.white) + openLine('Black', R.open.black) + '</div>';
+    var weakOpen = !!((R.open.white && R.open.white.worst) || (R.open.black && R.open.black.worst));
+    h += '<div class="c">' + kk('book', 'Openings') + openLine('White', R.open.white) + openLine('Black', R.open.black) + (weakOpen ? sprintOffer('Opening', 'Train your openings') : '') + '</div>';
     h += '<div class="c">' + kk('clock', 'Time control mix') + '<p>' + pct(R.fastShare) + ' of your games are bullet.</p>';
     if(R.fastFlag){
       var parts = Object.keys(R.speeds).filter(function(k){ return R.speeds[k].n >= MIN_SPEED; }).map(function(k){ return esc(k) + ' ' + signed(R.speeds[k].diff) + ' (' + R.speeds[k].n + ' games)'; });
@@ -124,7 +142,7 @@
     if(L.n < MIN_LOSS) h += '<p class="hint">Fewer than ' + MIN_LOSS + ' losses in blitz or slower games, not enough to say.</p>';
     else{
       h += '<p>Of your ' + L.n + ' losses: checkmate ' + pct(L.mate / L.n) + ', resigned ' + pct(L.resign / L.n) + ', out of time ' + pct(L.time / L.n) + ', left the game ' + pct(L.left / L.n) + (L.other ? ', other ' + pct(L.other / L.n) : '') + '.</p>';
-      if(R.timeFlag) h += tip('Many of your losses are on time. Playing a little faster in the opening may help.');
+      if(R.timeFlag) h += tip('Many of your losses are on time. Playing a little faster in the opening may help.') + sprintOffer('Calculation', 'Train calculation');
     }
     h += '</div><div class="c">' + kk('tilt', 'Tilt');
     h += R.tiltFlag ? '<p>You started ' + R.tilt + ' games within seconds of losing ' + TILT_STREAK + ' or more in a row.</p>' + tip('A short break after a few losses may help.') : '<p class="hint">No tilt pattern found in these games.</p>';
@@ -173,7 +191,7 @@
     }
     box.innerHTML = '<div class="c"><div class="row"><p>Connected as <b>' + esc(u) + '</b></p><button class="secondary" id="lgRe">Refresh</button><button class="secondary" id="lgOff">Disconnect</button></div></div><div id="lgOut"><div class="c"><p class="hint">Reading your games from Lichess...</p></div></div>';
     var out = box.querySelector('#lgOut'), ck = 'pawniac-li-rep-' + u;
-    function show(R, at){ out.innerHTML = report(R) + '<p class="hint">Read ' + new Date(at).toLocaleString() + '. Press Refresh to read your games again.</p>'; }
+    function show(R, at){ out.onclick = function(e){ var b = e.target.closest && e.target.closest('[data-sp]'); if(b) sprintClick(b); }; out.innerHTML = report(R) + '<p class="hint">Read ' + new Date(at).toLocaleString() + '. Press Refresh to read your games again.</p>'; }
     function load(){
       out.innerHTML = '<div class="c"><p class="hint">Reading your games...</p></div>';
       fetchGames(u).then(function(games){ var R = analyse(games, u), at = Date.now(); lsSet(ck, JSON.stringify({at: at, R: R})); fbPut(u, at, R); show(R, at); })

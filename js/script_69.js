@@ -57,7 +57,7 @@
     }
     function attempt(from, to){
       var mv = ch.moves({square:from, verbose:true}).filter(function(m){ return m.to === to; })[0]; if(!mv) return false;
-      var uci = mv.from + mv.to + (mv.promotion || ''), ok = uci === mine || (mine.length === 4 && uci.slice(0, 4) === mine);
+      var uci = mv.from + mv.to + (mv.promotion || ''), ok = uci === mine || (mine.length === 4 && uci.slice(0, 4) === mine) || !!(p.ok && p.ok.indexOf(uci) >= 0);
       if(!ok){ var c = new Chess(p.f); c.move(mv); ok = c.in_checkmate(); }
       fin(ok, uci); return true;
     }
@@ -281,6 +281,29 @@
       return top && c[top] >= 2 ? {a: top, n: c[top], of: items.length} : null;
     }catch(e){ return null; }
   }
+  // Your own mistakes: the positions "Puzzles from my games" saved on this device. Needs 5 or more. The one you have
+  // solved least often (then the newest) comes first, so the same position is not served every day.
+  var OWN_KEY = 'pawniac-puzzles-v1', OWN_MIN = 5;
+  function ownList(){
+    try{
+      var a = JSON.parse(localStorage.getItem(OWN_KEY) || '[]') || [];
+      return a.filter(function(it){ return it && it.id && it.fen && it.best && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(it.best); });
+    }catch(e){ return []; }
+  }
+  function ownPosition(room){
+    if(!room) return null;
+    var l = ownList(); if(l.length < OWN_MIN) return null;
+    l.sort(function(a, b){ return (num(a.solved) - num(b.solved)) || (num(b.t) - num(a.t)); });
+    var it = l[0];
+    return {i: 'own:' + it.id, r: START, a: mistakeArea(it) || 'Calculation', f: it.fen, s: [it.best], ok: (it.ok || []).filter(function(m){ return typeof m === 'string'; }), own: it.id, played: it.played || 'a different move'};
+  }
+  function ownMark(p, ok){
+    try{
+      var a = JSON.parse(localStorage.getItem(OWN_KEY) || '[]') || [];
+      a.forEach(function(it){ if(it && it.id === p.own){ if(ok) it.solved = num(it.solved) + 1; else it.fails = num(it.fails) + 1; } });
+      localStorage.setItem(OWN_KEY, JSON.stringify(a));
+    }catch(e){}
+  }
   function training(el, rec, done){
     var B = bank(), area = (rec.sprint && rec.sprint.area) || ranked(rec.est)[0].a;
     var R = repLoad(rec), byId = {}; AREAS.forEach(function(x){ B[x].forEach(function(p){ byId[p.i] = p; }); });
@@ -302,6 +325,8 @@
         .sort(function(x, y){ return x.order - y.order; }).slice(0, count).forEach(function(e){ set.push(e.p); note[e.p.i] = tag; });
     }
     fill(second, 1, why);
+    var own = ownPosition(set.length < DAILY - 1);            // one of your own mistakes, once 5 or more are saved on this device
+    if(own){ set.push(own); note[own.i] = 'From one of your own games: you played ' + own.played + ' here. Find the better move.'; }
     fill(area, DAILY - set.length, '');
     var order = set.slice(), mix = [], i = 0;                              // interleave: focus, review, second, focus...
     var foc = order.filter(function(p){ return !rv[p.i] && p.a === area && !note[p.i]; }), oth = order.filter(function(p){ return foc.indexOf(p) < 0; });
@@ -313,10 +338,13 @@
       if(n >= set.length){ repSave(R); return done({ state: state, area: area, good: good, total: set.length, fails: fails, rn: rn, rgood: rgood, plan: plan }); }
       var p = set[n];
       board(el, p, function(ok, ms, uci){
-        scorePosition(state, p, ok, rv[p.i]);
-        if(ok) good++; else fails.push(p.i);
-        if(rv[p.i]){ rn++; if(ok) rgood++; }
-        repMark(R, p.i, p.a || area, ok); repSave(R);
+        if(p.own){ ownMark(p, ok); if(ok) good++; }      // your own positions do not move the estimates or the review list
+        else{
+          scorePosition(state, p, ok, rv[p.i]);
+          if(ok) good++; else fails.push(p.i);
+          if(rv[p.i]){ rn++; if(ok) rgood++; }
+          repMark(R, p.i, p.a || area, ok); repSave(R);
+        }
         n++;
         var w = (!ok && uci && window.PawniacWhy) ? window.PawniacWhy.explain(p.f, uci, p.s[0]) : null;
         if(!w) return next();
@@ -375,6 +403,29 @@
     var d = b ? Math.round((x.e - b) / 10) * 10 : 0;
     return Math.abs(d) >= 20 ? ' &middot; ' + (d > 0 ? '+' : '') + d + ' since your first' : '';
   }
+  // Progress chart: share of positions you got right on each training day (last 30 training days), with a weekly comparison
+  function progress(hist, tr){
+    var keys = Object.keys(hist || {}).sort(), all = keys.length;
+    if(!all) return '<div class="hint" style="margin:6px 0 0">Your first training day will show here.</div>';
+    var use = keys.slice(-30), W = 560, H = 170, L = 34, Rr = 10, T = 12, B = 26, pw = W - L - Rr, ph = H - T - B;
+    function ms(d){ var q = d.split('-'); return Date.UTC(+q[0], +q[1] - 1, +q[2]); }
+    var t0 = ms(use[0]), t1 = ms(use[use.length - 1]), span = Math.max(1, t1 - t0);
+    function X(d){ return use.length === 1 ? L + pw / 2 : L + pw * (ms(d) - t0) / span; }
+    function Y(v){ return T + ph * (1 - v / 100); }
+    function acc(d){ var h = hist[d] || {}; return Math.round(100 * num(h.c) / Math.max(1, num(h.t))); }
+    var g = '', pts = use.map(function(d){ return [X(d), Y(acc(d)), d]; });
+    [0, 50, 100].forEach(function(v){ g += '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="var(--line)"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4).toFixed(1) + '" text-anchor="end" font-size="10" fill="var(--muted)">' + v + '%</text>'; });
+    var line = pts.length > 1 ? '<polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" points="' + pts.map(function(q){ return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ') + '"/>' : '';
+    var dots = pts.map(function(q){ var h = hist[q[2]] || {}; return '<circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="3.5" fill="var(--accent)"><title>' + esc(q[2]) + ': ' + num(h.c) + ' of ' + num(h.t) + ' right</title></circle>'; }).join('');
+    var lab = function(d, a){ return '<text x="' + X(d).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="' + a + '" font-size="10" fill="var(--muted)">' + esc(d.slice(5)) + '</text>'; };
+    var ticks = use.length > 1 ? lab(use[0], 'start') + lab(use[use.length - 1], 'end') : lab(use[0], 'middle');
+    var tot = 0, right = 0; keys.forEach(function(d){ var h = hist[d] || {}; tot += num(h.t); right += num(h.c); });
+    function avg(a){ var c = 0, t = 0; a.forEach(function(d){ c += num((hist[d] || {}).c); t += num((hist[d] || {}).t); }); return t ? 100 * c / t : null; }
+    var last = keys.slice(-7), prev = keys.slice(-14, -7), la = avg(last), pa = prev.length >= 3 ? avg(prev) : null, cmp = '';
+    if(la !== null && pa !== null){ var df = Math.round(la - pa); cmp = ' ' + (df > 0 ? 'Up ' + df + ' points on the 7 before.' : df < 0 ? 'Down ' + (-df) + ' points on the 7 before.' : 'The same as the 7 before.'); }
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block" role="img" aria-label="Share of positions right on each training day">' + g + line + dots + ticks + '</svg>' +
+      '<div class="hint" style="margin:6px 0 0">' + all + ' training ' + (all === 1 ? 'day' : 'days') + ', ' + right + ' of ' + tot + ' positions right (' + Math.round(100 * right / Math.max(1, tot)) + '%). Last ' + last.length + ' ' + (last.length === 1 ? 'day' : 'days') + ': ' + Math.round(la || 0) + '% right.' + cmp + (tr && num(tr.best) ? ' Best streak ' + num(tr.best) + ' days.' : '') + '</div>';
+  }
   function view(el, rec){
     rec = clean(rec);
     var r = ranked(rec.est), f = r[0], tr = rec.train || {}, t = today();
@@ -389,7 +440,7 @@
       '<div class="lab-card"><div class="kick">Sprint, 4 weeks</div><div class="lab-sprint">' + ring(dayNo, 28) + '<div><b style="font-size:18px">' + esc(area) + '</b><div class="lab-streak">' + FLAME + '<b>' + live + '</b><span>day' + (live === 1 ? '' : 's') + ' in a row</span></div></div></div>' +
       (repCount(rec) ? '<p class="hint" style="margin:0">' + repCount(rec) + ' missed ' + (repCount(rec) === 1 ? 'position is' : 'positions are') + ' ready to review in today\'s training.</p>' : '') +
       '<div class="acts">' + (dayNo >= 28 ? '<button id="lbRetest">Retest this Sprint</button>' : '') + '<button' + (dayNo >= 28 ? ' class="secondary"' : '') + ' id="lbTrain"' + (did ? ' disabled' : '') + '>' + (did ? 'Done for today' : 'Start today\'s training') + '</button>' + (ckLocked(rec) && !admin() ? '<button class="secondary" disabled>Next Check-Up opens on ' + new Date(num(rec.ts) + LOCK_DAYS * 864e5).toLocaleDateString(undefined, {day:'numeric', month:'short'}) + '</button>' : '<button class="secondary" id="lbRe">Retake the Check-Up</button>') + '</div></div>' +
-      '<div class="lab-card"><div class="kick">Last training days</div>' + (days.length ? '<div class="mini" title="Last training days">' + days.map(function(d){ var h = hist[d] || {}; return '<i style="height:' + Math.max(10, Math.round(num(h.c) / Math.max(1, num(h.t)) * 100)) + '%" title="' + esc(d) + ': ' + num(h.c) + ' of ' + num(h.t) + '"></i>'; }).join('') + '</div><div class="hint" style="margin:0">Taller bars mean more positions right.</div>' : '<div class="hint" style="margin:6px 0 0">Your first training day will show here.</div>') + '</div></div></div>';
+      '<div class="lab-card" style="grid-column:1/-1"><div class="kick">Progress</div>' + progress(hist, tr) + '</div></div></div>';
     try{ var _pr = document.createElement('div'); _pr.id = 'lbPractice'; var _lab = el.querySelector('.ck.lab'); if(_lab && window.ImprovePractice){ _lab.appendChild(_pr); window.ImprovePractice.mount(_pr, rec, area); } }catch(e){ console.error(e); }
     var _lbRe = el.querySelector('#lbRe'); if(_lbRe) _lbRe.onclick = function(){ run(el, rec); };
     var _lbRt = el.querySelector('#lbRetest'); if(_lbRt) _lbRt.onclick = function(){ runRetest(el, rec); };
@@ -474,5 +525,16 @@
       var _lbGo = el.querySelector('#lbGo'); if(_lbGo) _lbGo.onclick = function(){ run(el, null); };
     }
   }
-  window.ImproveLab = { mount: mount };
+  // Start a Sprint in a chosen area (used by the Lichess report). Never replaces a Sprint that is under way without a yes.
+  async function startSprint(area, force){
+    var rec = await load();
+    if(!rec || !rec.est || !Object.keys(rec.est).length) return {status: 'nocheckup'};
+    if(AREAS.indexOf(area) < 0) return {status: 'bad'};
+    var cur = rec.sprint;
+    if(cur && cur.area === area) return {status: 'same', days: num(cur.days)};
+    if(cur && num(cur.days) > 0 && !force) return {status: 'confirm', cur: {area: cur.area, days: num(cur.days)}};
+    await save({sprint: {area: area, start: today(), days: 0, startEst: num(rec.est[area], START)}});
+    return {status: 'started'};
+  }
+  window.ImproveLab = { mount: mount, startSprint: startSprint };
 })();
