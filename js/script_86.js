@@ -6,28 +6,42 @@
 // "Report" next to a message files the usual report (reason: abuse) with the message text in the note.
 (function(){
   'use strict';
-  function $(i){ return document.getElementById(i); }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function me(){ try{ return ME && ME.username ? ME.username : null; }catch(e){ return null; } }
   function now(){ try{ return serverNow(); }catch(e){ return Date.now(); } }
   var MAX = 200, GAP = 1600, KEEP = 120000, SEATS = ['white', 'black', 'whiteBrain', 'whiteHand', 'blackBrain', 'blackHand'], DAILY = 20;
 
   var st = document.createElement('style');
-  st.textContent = '#gchat{position:fixed;right:14px;bottom:14px;z-index:60;font-size:14px;color:var(--ink)}#gchat .gb{border-radius:999px;padding:9px 16px;cursor:pointer}' +
-    '#gchat .gp{display:none;flex-direction:column;width:min(330px,calc(100vw - 28px));height:min(380px,60vh);border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 8px 28px rgba(0,0,0,.25);overflow:hidden}' +
-    '#gchat.open .gp{display:flex}#gchat.open .gb{display:none}' +
-    '#gchat .gh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}#gchat .gh b{font-size:14px}' +
-    '#gchat .gh button{padding:4px 10px;font-size:12px}#gchat .gl{flex:1;overflow-y:auto;padding:8px 12px;display:flex;flex-direction:column;gap:6px}' +
+  st.textContent = '#gchat{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:14px;overflow:hidden}' +
+    '#gchat .gh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;cursor:pointer}#gchat .gh b{font-size:14px}' +
+    '#gchat .gh button{padding:4px 10px;font-size:12px}#gchat .gp{border-top:1px solid var(--line)}#gchat.shut .gp{display:none}' +
+    '#gchat .gl{height:190px;overflow-y:auto;padding:8px 12px;display:flex;flex-direction:column;gap:6px;scrollbar-width:thin;scrollbar-color:#6b665a transparent}' +
+    '#gchat .gl::-webkit-scrollbar{width:8px}#gchat .gl::-webkit-scrollbar-thumb{background:#6b665a;border-radius:8px}#gchat .gl::-webkit-scrollbar-track{background:transparent}' +
     '#gchat .gm{word-break:break-word;line-height:1.35}#gchat .gm b{margin-right:4px}#gchat .gm.mine b{color:var(--accent)}' +
     '#gchat .gr{margin-left:8px;font-size:11px;color:var(--muted);cursor:pointer;text-decoration:underline;background:none;border:0;padding:0}' +
     '#gchat .gn{color:var(--muted);font-size:12px;padding:2px 0}#gchat .gf{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line)}' +
     '#gchat .gf input{flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit}#gchat .gf button{padding:8px 14px}' +
     '#gchat .ge{color:#c0392b;font-size:12px;padding:0 12px 6px}';
   document.head.appendChild(st);
+  // the chat lives in the game's side panel, right under the move list; the panel is redrawn often, so it is put back after each redraw
   var box = document.createElement('div'); box.id = 'gchat'; box.style.display = 'none';
-  box.innerHTML = '<button class="gb" id="gcOpen">Chat</button><div class="gp"><div class="gh"><b>Game chat</b><span><button class="secondary" id="gcOff">Turn off</button> <button class="secondary" id="gcClose">Close</button></span></div>' +
-    '<div class="gl" id="gcList"></div><div class="ge" id="gcErr"></div><div class="gf"><input type="text" id="gcIn" maxlength="' + MAX + '" placeholder="Say something nice" autocomplete="off"><button id="gcSend">Send</button></div></div>';
-  document.body.appendChild(box);
+  box.innerHTML = '<div class="gh" id="gcHead"><b>Game chat</b><span><button class="secondary" id="gcOff">Turn off</button></span></div>' +
+    '<div class="gp"><div class="gl" id="gcList"></div><div class="ge" id="gcErr"></div><div class="gf"><input type="text" id="gcIn" maxlength="' + MAX + '" placeholder="Say something nice" autocomplete="off"><button id="gcSend">Send</button></div></div>';
+  function $(i){ return box.querySelector('#' + i); }
+  function mount(){
+    if(!R.code) return;
+    var scr = document.getElementById('screen-game'), panel = scr && scr.querySelector('.panel');
+    if(!panel){ box.style.display = 'none'; return; }
+    var after = panel.querySelector('.movelog-wrap');
+    if(box.parentNode !== panel || (after && box.previousElementSibling !== after)){ panel.appendChild(box); mounted = true; }
+    box.style.display = 'block';
+  }
+  var mounted = false;
+  (function(){
+    var scr = document.getElementById('screen-game'); if(!scr) return;
+    var mo = new MutationObserver(function(){ mount(); mo.takeRecords(); });
+    mo.observe(scr, {childList:true, subtree:true});
+  })();
 
   var R = {code:null, msgs:[], off:{}, refs:[], timer:null, lastSent:0, reported:{}, scr:null};
   function seated(g){
@@ -40,7 +54,7 @@
     R.refs.forEach(function(r){ try{ r.off(); }catch(e){} }); R.refs = [];
     if(R.timer){ clearTimeout(R.timer); R.timer = null; }
     R.code = null; R.msgs = []; R.off = {}; R.reported = {}; R.over = false;
-    box.style.display = 'none'; box.classList.remove('open');
+    box.style.display = 'none'; if(box.parentNode) box.parentNode.removeChild(box);
   }
   function attach(code, g){
     R.code = code; R.msgs = []; R.off = {};
@@ -48,8 +62,7 @@
     m.on('child_added', function(s){ var v = s.val(); if(v && typeof v.t === 'string'){ R.msgs.push({id:s.key, u:String(v.u), t:v.t, ts:v.ts || 0}); paint(true); } }, function(e){ console.error('chat read', e); });
     o.on('value', function(s){ R.off = s.val() || {}; paint(false); }, function(e){ console.error('chat read', e); });
     R.refs = [m, o];
-    box.style.display = 'block';
-    if(window.innerWidth >= 900) box.classList.add('open');
+    mount();
   }
   function disabledBy(){ var k = Object.keys(R.off || {}); return k.length ? k : null; }
   function paint(stick){
@@ -71,8 +84,7 @@
     $('gcIn').disabled = $('gcSend').disabled = !!dis;
     $('gcIn').placeholder = dis ? 'Chat is off' : 'Say something nice';
   }
-  $('gcOpen').onclick = function(){ box.classList.add('open'); var L = $('gcList'); L.scrollTop = L.scrollHeight; };
-  $('gcClose').onclick = function(){ box.classList.remove('open'); };
+  $('gcHead').onclick = function(e){ if(e.target.closest('#gcOff')) return; box.classList.toggle('shut'); var L = $('gcList'); L.scrollTop = L.scrollHeight; };
   $('gcOff').onclick = async function(){
     if(!R.code) return; var u = me(), r = root().child('off/' + u);
     try{ if(R.off && R.off[u]) await r.remove(); else await r.set(true); }catch(e){ console.error(e); $('gcErr').textContent = 'Could not change that. Try again.'; }
@@ -111,7 +123,7 @@
   function wipe(code){ try{ db.ref('hb/gchat/' + code).remove(); }catch(e){} }
   function tick(){
     try{
-      var onGame = $('screen-game') && $('screen-game').style.display !== 'none';
+      var sg = document.getElementById('screen-game'), onGame = sg && sg.style.display !== 'none';
       var code = typeof currentGameId !== 'undefined' ? currentGameId : null, g = typeof gameState !== 'undefined' ? gameState : null;
       if(R.code && (!onGame || code !== R.code)){
         var old = R.code, was = R.over; detach();
@@ -128,5 +140,24 @@
     }catch(e){ console.error('chat', e); }
   }
   setInterval(tick, 1000);
+
+  // Cleanup sweep, run by a staff account (at most every 6 hours): removes chat rooms left behind, that is rooms of finished or
+  // missing games and rooms with nothing new for 24 hours. Normal rooms are already removed by the players' own browsers.
+  async function sweep(){
+    try{
+      if(!me() || !(window.pawniacIsAdmin && window.pawniacIsAdmin())) return;
+      var K = 'pawniac-chat-sweep'; try{ if(Date.now() - (+localStorage.getItem(K) || 0) < 6 * 3600e3) return; localStorage.setItem(K, String(Date.now())); }catch(e){}
+      var rooms = (await db.ref('hb/gchat').once('value')).val() || {}, codes = Object.keys(rooms).slice(0, 300), gone = 0, t = Date.now();
+      for(var i = 0; i < codes.length; i++){
+        var c = codes[i], r = rooms[c] || {}, newest = 0;
+        Object.keys(r.m || {}).forEach(function(k){ newest = Math.max(newest, +((r.m[k] || {}).ts) || 0); });
+        Object.keys(r.last || {}).forEach(function(k){ newest = Math.max(newest, +r.last[k] || 0); });
+        var status = (await db.ref('hb/game/' + c + '/status').once('value')).val();
+        if(!status || status === 'finished' || status === 'aborted' || (newest && t - newest > 86400000)){ await db.ref('hb/gchat/' + c).remove(); gone++; }
+      }
+      if(gone) console.log('chat sweep removed ' + gone + ' old rooms');
+    }catch(e){ console.error('chat sweep', e); }
+  }
+  setTimeout(sweep, 25000); setInterval(sweep, 30 * 60000);
   window.pawniacChat = {state: function(){ return {code:R.code, n:R.msgs.length, off:R.off}; }};
 })();
