@@ -125,6 +125,8 @@
     }
   }
 
+  window.pawniacRecordHistory = handleFinished;     // the settle sweep (script_82) also uses this for games that were not on screen
+
   // hook: every time a finished game is on screen, or its rating is settled
   var prevDraw = window.drawGame;
   window.drawGame = function(){
@@ -148,7 +150,7 @@
   };
   var prevSettle = window.settleMyRating;
   window.settleMyRating = function(g){
-    try{ if(g && currentGameId) handleFinished(g, currentGameId); }catch(e){ console.error(e); }
+    try{ var sid = (g && g._gid) || currentGameId; if(g && sid) handleFinished(g, sid); }catch(e){ console.error(e); }
     return prevSettle.apply(this, arguments);
   };
 
