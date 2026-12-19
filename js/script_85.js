@@ -173,7 +173,17 @@
     scr.querySelectorAll('[data-tab]').forEach(function(b){ b.onclick = function(){ S.tab = b.getAttribute('data-tab'); S.who = null; draw(); }; });
     scr.querySelectorAll('[data-u]').forEach(function(a){ a.onclick = function(){ open(a.getAttribute('data-u')); }; });
   }
+  var NAMES = null;
+  async function allNames(){
+    if(!NAMES){ var p = await val('hb/profile').catch(function(){ return null; }); NAMES = Object.keys(p || {}); }
+    return NAMES;
+  }
   async function open(u){
+    try{
+      var list = await allNames(), low = String(u).trim().toLowerCase(), hit = list.indexOf(u) >= 0 ? u : list.filter(function(n){ return n.toLowerCase() === low; })[0];
+      if(hit) u = hit;
+      else if(list.length && !(S.usage && S.usage[u])){ S.tab = 'players'; S.who = null; frame('<div class="c"><p class="bad">No player named "' + esc(u) + '". Check the spelling.</p><button class="secondary" id="dpBack">Back</button></div>'); var bb = $('dpBack'); if(bb) bb.onclick = function(){ draw(); }; return; }
+    }catch(e){ console.error(e); }
     S.tab = 'players'; frame('<div class="c"><p class="hint">Loading ' + esc(u) + '...</p></div>');
     try{ S.who = await loadPlayer(u); }catch(e){ console.error(e); S.who = null; frame('<div class="c"><p class="bad">Could not load that player.</p></div>'); return; }
     draw(); window.scrollTo(0, 0);
@@ -197,9 +207,9 @@
       var b = $('dpBack'); if(b) b.onclick = function(){ S.who = null; draw(); };
       return;
     }
-    var names = []; try{ if(!S.usage) await loadBoards(); names = Object.keys(S.usage); }catch(e){ console.error(e); }
+    var names = []; try{ if(!S.usage) await loadBoards(); names = Object.keys(S.usage); var more = await allNames(); more.forEach(function(n){ if(names.indexOf(n) < 0) names.push(n); }); }catch(e){ console.error(e); }
     frame('<div class="c"><div class="k">Look up a player</div><div class="row"><input type="text" id="dpName" list="dpList" placeholder="username" autocomplete="off" maxlength="40"><button id="dpGo">Look up</button></div>' +
-      '<datalist id="dpList">' + names.map(function(n){ return '<option value="' + esc(n) + '">'; }).join('') + '</datalist><p class="hint">Type a username exactly as it is written on the site. Suggestions are players seen since tracking began.</p></div>');
+      '<datalist id="dpList">' + names.map(function(n){ return '<option value="' + esc(n) + '">'; }).join('') + '</datalist><p class="hint">Type a username exactly as it is written on the site. Capital letters do not matter.</p></div>');
     var inp = $('dpName'), go = function(){ var v = inp.value.trim(); if(v) open(v); };
     $('dpGo').onclick = go; inp.onkeydown = function(e){ if(e.key === 'Enter') go(); };
   }
