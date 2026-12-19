@@ -5,7 +5,7 @@
 // The same rules as the Lichess report run on the games (script_83 analyseNorm), so the two reports read alike.
 (function(){
   'use strict';
-  var API = 'https://api.chess.com/pub/player/', MAXG = 300, MAXMONTHS = 12;
+  var API = 'https://api.chess.com/pub/player/', MAXG = 1000, MAXMONTHS = 6, MINMONTHS = 3;      // the last 3 months (up to 6 if there are few games), newest 1000 games
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function me(){ try{ return ME && ME.username ? ME.username : null; }catch(e){ return null; } }
   function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
@@ -81,7 +81,7 @@
   }
   async function fetchGames(user, onProgress){
     var list = await getJson(API + encodeURIComponent(user.toLowerCase()) + '/games/archives'), urls = (list && list.archives || []).slice().reverse(), all = [], got = 0;
-    for(var i = 0; i < urls.length && i < MAXMONTHS && got < MAXG; i++){
+    for(var i = 0; i < urls.length && i < MAXMONTHS && got < MAXG && (i < MINMONTHS || got < 300); i++){
       var m = await getJson(urls[i]);                                                        // one at a time on purpose
       var g = (m && m.games) || []; all = all.concat(g); got = normalise(all, user).length;
       if(onProgress) onProgress(i + 1, got);
@@ -103,7 +103,7 @@
     var u = lsGet(key());
     body.innerHTML = '<div class="lg"></div>'; var box = body.firstChild;
     if(!u){
-      box.innerHTML = '<div class="c"><h3>Know your openings and your habits</h3><p>Type your Chess.com username and I will read your last ' + MAXG + ' rated standard games to show your best and worst openings, how you lose, and whether fast chess or tilt may be holding you back.</p>' +
+      box.innerHTML = '<div class="c"><h3>Know your openings and your habits</h3><p>Type your Chess.com username and I will read your rated standard games from the last 3 months to show your best and worst openings, your time controls, and whether fast chess or tilt may be holding you back.</p>' +
         '<div class="row"><input type="text" id="ccName" maxlength="40" placeholder="Chess.com username" autocomplete="off" style="padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit"><button id="ccGo">Read my games</button></div><p class="bad" id="ccErr"></p>' + note + '</div>';
       var go = function(){
         var v = box.querySelector('#ccName').value.trim();
