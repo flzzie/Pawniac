@@ -135,20 +135,21 @@
       Object.keys(R.speeds).map(function(k){ return '<i>' + svg(SPEED_ICON[k] || 'clock') + esc(k) + ' ' + R.speeds[k].n + '</i>'; }).join('') + '</div></div>';
     var weakOpen = !!((R.open.white && R.open.white.worst) || (R.open.black && R.open.black.worst));
     h += '<div class="c">' + kk('book', 'Openings') + openLine('White', R.open.white) + openLine('Black', R.open.black) + (weakOpen ? sprintOffer('Opening', 'Train your openings') : '') + '</div>';
-    h += '<div class="c">' + kk('clock', 'Time control mix') + '<p>' + pct(R.fastShare) + ' of your games are bullet.</p>';
+    h += '<div class="c">' + kk('clock', 'Time control mix') + '<p>' + pct(R.fastShare) + ' of these ' + R.n + ' games are bullet.</p>';
     if(R.fastFlag){
       var parts = Object.keys(R.speeds).filter(function(k){ return R.speeds[k].n >= MIN_SPEED; }).map(function(k){ return esc(k) + ' ' + signed(R.speeds[k].diff) + ' (' + R.speeds[k].n + ' games)'; });
-      h += tip('Slower games may help you practise calculation and positional thinking.') + (parts.length ? '<p class="hint">Rating change over these games: ' + parts.join(', ') + '.</p>' : '');
+      h += tip('Slower games may help you practise calculation and positional thinking.') + (parts.length && R.site !== 'Chess.com' ? '<p class="hint">Rating change over these games: ' + parts.join(', ') + '.</p>' : '');
     }
     h += '</div>';
-    var L = R.loss;
+    var L = R.loss, cc = R.site === 'Chess.com', hs = h.length;     // Chess.com does not say how a loss ended in a way we can trust, so that card is Lichess only
     h += '<div class="c">' + kk('flag', 'How you lose (blitz and slower)');
     if(L.n < MIN_LOSS) h += '<p class="hint">Fewer than ' + MIN_LOSS + ' losses in blitz or slower games, not enough to say.</p>';
     else{
       h += '<p>Of your ' + L.n + ' losses: checkmate ' + pct(L.mate / L.n) + ', resigned ' + pct(L.resign / L.n) + ', out of time ' + pct(L.time / L.n) + ', left the game ' + pct(L.left / L.n) + (L.other ? ', other ' + pct(L.other / L.n) : '') + '.</p>';
       if(R.timeFlag) h += tip('Many of your losses are on time. Playing a little faster in the opening may help.') + sprintOffer('Calculation', 'Train calculation');
     }
-    h += '</div><div class="c">' + kk('tilt', 'Tilt');
+    if(cc) h = h.slice(0, hs);
+    h += (cc ? '' : '</div>') + '<div class="c">' + kk('tilt', 'Tilt');
     if(R.tiltNA) return h + '<p class="hint">Not available for these games: ' + esc(R.site || 'the site') + ' did not give start times for most of them.</p></div>';
     h += R.tiltFlag ? '<p>You started ' + R.tilt + ' games within seconds of losing ' + TILT_STREAK + ' or more in a row.</p>' + tip('A short break after a few losses may help.') : '<p class="hint">No tilt pattern found in these games.</p>';
     return h + '</div>';
