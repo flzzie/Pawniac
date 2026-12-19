@@ -57,8 +57,8 @@
       var cur = area;
       function draw(){
         var n = have[cur] || 0;
-        el.innerHTML = '<div class="prc"><div class="kick">Practice</div><h3>Play a position from ' + esc(cur) + '</h3>' +
-          '<p>A position from this area against a bot of about your level (around ' + (Math.round(num(est[cur], 1200) / 50) * 50) + '). Both sides start about equal, so the better plan wins.</p>' +
+        el.innerHTML = '<div class="prc">' +
+          '<p style="margin:0 0 8px">A ' + esc(cur) + ' position against a bot of about your level (around ' + (Math.round(num(est[cur], 1200) / 50) * 50) + '). Both sides start about equal.</p>' +
           '<div class="acts"><button id="prcGo"' + (n ? '' : ' disabled') + '>Play a practice game</button>' +
           '<select id="prcArea" aria-label="Area">' + AREAS.map(function(a){ return '<option' + (a === cur ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('') + '</select></div>' +
           (n ? '' : '<p>Practice positions for this area are being added.</p>') + '</div>';

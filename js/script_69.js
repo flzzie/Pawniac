@@ -21,7 +21,9 @@
     '.lab-radar{justify-self:center;width:100%;max-width:340px}.lab-focus{font-size:clamp(28px,4.5vw,40px);letter-spacing:-1px;margin:0}.lab-rank{display:flex;flex-direction:column;gap:9px;margin-top:10px}.rk-h{display:flex;justify-content:space-between;font-size:13px;font-weight:600}' +
     '.lab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}.lab-card{border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}' +
     '.lab-sprint{display:flex;gap:16px;align-items:center}.lab-streak{display:flex;align-items:center;gap:6px;margin-top:6px}.lab-streak b{font-size:18px}.lab-streak span{color:var(--muted);font-size:13px}' +
-    '@media(max-width:700px){.lab-hero{grid-template-columns:1fr}}' +
+    '.lab-today{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;padding:22px}.lab-go{display:flex;flex-direction:column;gap:8px;align-items:flex-start}.lab-go .acts button{padding:13px 26px;font-size:16px}' +
+    '.lab-more{border:1px solid var(--line);border-radius:14px;padding:12px 16px}.lab-more summary{cursor:pointer;font-weight:600;color:var(--muted)}.lab-more[open] summary{margin-bottom:6px;color:var(--ink)}' +
+    '@media(max-width:700px){.lab-hero{grid-template-columns:1fr}.lab-today{flex-direction:column;align-items:stretch}.lab-go .acts button{width:100%}}' +
     '.ck{display:flex;flex-direction:column;gap:14px}.ck .row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}' +
     '.ckb{position:relative;width:min(100%,380px);aspect-ratio:1;border-radius:10px;overflow:hidden;border:1px solid var(--line);user-select:none;touch-action:none;cursor:pointer}' +
     '.ckb .sq{position:absolute;width:12.5%;height:12.5%}.ckb .l{background:#ecdcb8}.ckb .d{background:#b58863}' +
@@ -432,16 +434,23 @@
     var live = (tr.last === t || tr.last === yesterday()) ? num(tr.n) : 0, did = tr.last === t;
     var hist = rec.hist || {}, days = Object.keys(hist).sort().slice(-14);
     var sp = rec.sprint || {}, dayNo = Math.min(28, num(sp.days)), area = sp.area || f.a;
+    var nrep = repCount(rec), locked = ckLocked(rec) && !admin();
+    var primary = dayNo >= 28
+      ? '<button id="lbRetest">Retest this Sprint</button><button class="secondary" id="lbTrain"' + (did ? ' disabled' : '') + '>' + (did ? 'Done for today' : 'Train today') + '</button>'
+      : '<button id="lbTrain"' + (did ? ' disabled' : '') + '>' + (did ? 'Done for today' : 'Start today\'s training') + '</button>';
     el.innerHTML = '<div class="ck lab">' +
+      '<div class="lab-card lab-today"><div class="lab-sprint">' + ring(dayNo, 28) + '<div><div class="kick">Sprint, day ' + dayNo + ' of 28</div><b style="font-size:20px">' + esc(area) + '</b>' +
+      '<div class="lab-streak">' + FLAME + '<b>' + live + '</b><span>day' + (live === 1 ? '' : 's') + ' in a row</span></div></div></div>' +
+      '<div class="lab-go"><div class="acts main">' + primary + '</div><div class="hint" style="margin:0">' + (did ? 'Come back tomorrow to keep your streak.' : '5 positions, about 5 minutes.' + (nrep ? ' ' + nrep + ' to review.' : '')) + '</div></div></div>' +
       '<div class="lab-hero"><div class="lab-radar">' + radar(norm(rec.est)) + '</div><div class="lab-side"><div class="kick">Your focus right now</div><h3 class="lab-focus">' + esc(f.a) + '</h3>' +
-      '<p style="margin:0">' + esc(DESC[f.a] || '') + '</p><p class="hint" style="margin:0">Estimate ' + rngText(rec, f) + '. Ranges are approximate. New positions near your level tell us the most. Reviews count less.</p><div class="lab-rank">' +
-      r.map(function(x, i){ return '<div class="rk"><div class="rk-h"><span>' + (i + 1) + '. ' + esc(x.a) + '</span><span class="muted">' + rngText(rec, x) + sinceText(rec, x) + '</span></div><div class="bar"><span style="width:' + Math.round(x.v * 100) + '%;opacity:' + (i === 0 ? 1 : .55) + '"></span></div></div>'; }).join('') + '</div></div></div>' +
-      '<div class="lab-grid">' +
-      '<div class="lab-card"><div class="kick">Sprint, 4 weeks</div><div class="lab-sprint">' + ring(dayNo, 28) + '<div><b style="font-size:18px">' + esc(area) + '</b><div class="lab-streak">' + FLAME + '<b>' + live + '</b><span>day' + (live === 1 ? '' : 's') + ' in a row</span></div></div></div>' +
-      (repCount(rec) ? '<p class="hint" style="margin:0">' + repCount(rec) + ' missed ' + (repCount(rec) === 1 ? 'position is' : 'positions are') + ' ready to review in today\'s training.</p>' : '') +
-      '<div class="acts">' + (dayNo >= 28 ? '<button id="lbRetest">Retest this Sprint</button>' : '') + '<button' + (dayNo >= 28 ? ' class="secondary"' : '') + ' id="lbTrain"' + (did ? ' disabled' : '') + '>' + (did ? 'Done for today' : 'Start today\'s training') + '</button>' + (ckLocked(rec) && !admin() ? '<button class="secondary" disabled>Next Check-Up opens on ' + new Date(num(rec.ts) + LOCK_DAYS * 864e5).toLocaleDateString(undefined, {day:'numeric', month:'short'}) + '</button>' : '<button class="secondary" id="lbRe">Retake the Check-Up</button>') + '</div></div>' +
-      '<div class="lab-card" style="grid-column:1/-1"><div class="kick">Progress</div>' + progress(hist, tr) + '</div></div></div>';
-    try{ var _pr = document.createElement('div'); _pr.id = 'lbPractice'; var _lab = el.querySelector('.ck.lab'); if(_lab && window.ImprovePractice){ _lab.appendChild(_pr); window.ImprovePractice.mount(_pr, rec, area); } }catch(e){ console.error(e); }
+      '<p style="margin:0">' + esc(DESC[f.a] || '') + '</p><div class="lab-rank">' +
+      r.map(function(x, i){ return '<div class="rk"><div class="rk-h"><span>' + (i + 1) + '. ' + esc(x.a) + '</span><span class="muted">' + rngText(rec, x) + sinceText(rec, x) + '</span></div><div class="bar"><span style="width:' + Math.round(x.v * 100) + '%;opacity:' + (i === 0 ? 1 : .55) + '"></span></div></div>'; }).join('') + '</div>' +
+      '<p class="hint" style="margin:0">Ranges are approximate.</p></div></div>' +
+      '<div class="lab-card"><div class="kick">Progress</div>' + progress(hist, tr) + '</div>' +
+      '<details class="lab-more" id="lbPracticeBox"><summary>Practice a position against a bot</summary><div id="lbPractice"></div></details>' +
+      '<details class="lab-more"><summary>Check-Up</summary><p class="hint" style="margin:8px 0">The Check-Up measures your level in each area. Retaking it resets your estimates' + (locked ? '. Next one opens on ' + new Date(num(rec.ts) + LOCK_DAYS * 864e5).toLocaleDateString(undefined, {day:'numeric', month:'short'}) + '.' : '.') + '</p>' +
+      (locked ? '' : '<button class="secondary" id="lbRe">Retake the Check-Up</button>') + '</details></div>';
+    try{ var _pr = el.querySelector('#lbPractice'); if(_pr && window.ImprovePractice) window.ImprovePractice.mount(_pr, rec, area); else { var _pb = el.querySelector('#lbPracticeBox'); if(_pb) _pb.remove(); } }catch(e){ console.error(e); }
     var _lbRe = el.querySelector('#lbRe'); if(_lbRe) _lbRe.onclick = function(){ run(el, rec); };
     var _lbRt = el.querySelector('#lbRetest'); if(_lbRt) _lbRt.onclick = function(){ runRetest(el, rec); };
     var _lbTrain = el.querySelector('#lbTrain'); if(_lbTrain) _lbTrain.onclick = function(){ train(el, rec); };
