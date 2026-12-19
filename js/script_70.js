@@ -75,7 +75,7 @@
     var MAIN = [['train', 'Train', 'record'], ['reviews', 'Reviews', 'ask'], ['partners', 'Partners' + (S.inv ? '<i class="dot" title="You have an invitation"></i>' : ''), 'partners'], ['more', 'More', 'games']];
     var SUBS = {
       reviews: [['ask', 'Ask for a review'], ['mine', 'My tickets'], ['vol', S.rev ? 'Reviewer' : 'Volunteer']].concat((S.rev || admin()) ? [['queue', 'Queue']] : []),
-      more: [['games', 'Lichess report']].concat(admin() ? [['dash', 'Organizer']] : [])
+      more: [['games', 'Game report']].concat(admin() ? [['dash', 'Organizer']] : [])
     };
     var grp = GROUP[S.tab] || 'train', subs = SUBS[grp] || [];
     var COIN = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--gold)"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/></svg>';
@@ -89,7 +89,7 @@
   function refresh(el){ loadBase().then(function(){ shell(el); }); }
 
   function tRecord(body){ if(window.ImproveLab) window.ImproveLab.mount(body); }
-  function tGames(body){ if(window.ImproveLichess) window.ImproveLichess.mount(body); }
+  function tGames(body){ if(window.ImproveGames) window.ImproveGames.mount(body); else if(window.ImproveLichess) window.ImproveLichess.mount(body); }
   function tPartners(body){ if(window.ImprovePartners) window.ImprovePartners.mount(body); }
 
   // ---- ask for a review -----------------------------------------------------------------------
