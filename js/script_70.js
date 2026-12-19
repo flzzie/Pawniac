@@ -28,6 +28,7 @@
     '.hb .tg{display:flex;gap:6px;flex-wrap:wrap}.hb .tg button{padding:3px 10px;font-size:12px;border-radius:999px;background:transparent;border:1px solid var(--line);color:var(--ink)}.hb .tg button.on{background:var(--accent);color:#fff;border-color:var(--accent)}' +
     '.hb .grp{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:8px 0 4px}.hb .ok{color:var(--accent);font-weight:600}.hb .bad{color:#b3261e}' +
     '.hb .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.hb .kpi div{border:1px solid var(--line);border-radius:10px;padding:10px}.hb .kpi b{display:block;font-size:22px}';
+  CSS += '.hb .subtabs{display:flex;gap:18px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:0 4px}.hb .subtabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:8px 2px;color:var(--muted);font-weight:600;cursor:pointer}.hb .subtabs button.on{color:var(--ink);border-bottom-color:var(--accent)}';
   CSS += '.hb .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#d32f2f;margin-left:7px;vertical-align:middle}.hb-body{padding:28px}.hb .frm{max-width:660px;margin:0 auto;display:flex;flex-direction:column;gap:20px}' +
     '.hb .frm h3{margin:0;font-size:24px;letter-spacing:-.01em}.hb .frm .lead{margin:6px 0 0;color:var(--muted);line-height:1.6}' +
     '.hb .fld{display:flex;flex-direction:column;gap:6px}.hb .fld label{font-weight:600;font-size:15px}.hb .fld .sub{color:var(--muted);font-size:13px;line-height:1.5}' +
@@ -70,14 +71,18 @@
     }
     S.root = el;
     try{ if(window.ImproveLichess && window.ImproveLichess.tabFlag()) S.tab = 'games'; }catch(e){}     // back from the Lichess login
-    var tabs = [['record', 'My Record'], ['ask', 'Ask for a review'], ['mine', 'My tickets'], ['partners', 'Partners' + (S.inv ? '<i class="dot" title="You have an invitation"></i>' : '')], ['games', 'My games'], ['vol', S.rev ? 'Reviewer' : 'Volunteer']];
-    if(S.rev) tabs.push(['queue', 'Queue']);
-    if(admin()) tabs.push(['dash', 'Organizer']);
+    var GROUP = {record:'train', ask:'reviews', mine:'reviews', vol:'reviews', queue:'reviews', partners:'partners', games:'more', dash:'more'};
+    var MAIN = [['train', 'Train', 'record'], ['reviews', 'Reviews', 'ask'], ['partners', 'Partners' + (S.inv ? '<i class="dot" title="You have an invitation"></i>' : ''), 'partners'], ['more', 'More', 'games']];
+    var SUBS = {
+      reviews: [['ask', 'Ask for a review'], ['mine', 'My tickets'], ['vol', S.rev ? 'Reviewer' : 'Volunteer']].concat((S.rev || admin()) ? [['queue', 'Queue']] : []),
+      more: [['games', 'Lichess report']].concat(admin() ? [['dash', 'Organizer']] : [])
+    };
+    var grp = GROUP[S.tab] || 'train', subs = SUBS[grp] || [];
     var COIN = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--gold)"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/></svg>';
-    el.innerHTML = '<div class="hb"><div class="hb-top"><div class="tabs">' + tabs.map(function(t){ return '<button class="secondary' + (S.tab === t[0] ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+    el.innerHTML = '<div class="hb"><div class="hb-top"><div class="tabs">' + MAIN.map(function(t){ return '<button class="secondary' + (grp === t[0] ? ' on' : '') + '" data-main="' + t[2] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
       '<div class="coins" title="A review costs ' + COST + ' credits. You can hold up to ' + CAP + '.">' + COIN + '<b>' + S.bal + '</b><span>credits</span></div></div>' +
-      (DENIED ? '<p class="hint bad">Some data could not be read. The Firebase rules for the lab are probably not published yet.</p>' : '') + '<div id="hbBody" class="hb-body"></div></div>';
-    el.querySelector('.tabs').onclick = function(e){ var b = e.target.closest('[data-tab]'); if(!b) return; S.tab = b.getAttribute('data-tab'); S.msg = ''; shell(el); };
+      (DENIED ? '<p class="hint bad">Some data could not be read. The Firebase rules for the lab are probably not published yet.</p>' : '') + (subs.length > 1 ? '<div class="subtabs">' + subs.map(function(t){ return '<button class="' + (S.tab === t[0] ? 'on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' : '') + '<div id="hbBody" class="hb-body"></div></div>';
+    el.querySelector('.hb').onclick = function(e){ var b = e.target.closest('[data-main],[data-tab]'); if(!b || !el.querySelector('.hb').contains(b) || b.closest('#hbBody')) return; S.tab = b.getAttribute('data-main') || b.getAttribute('data-tab'); S.msg = ''; shell(el); };
     var body = el.querySelector('#hbBody');
     ({record: tRecord, ask: tAsk, mine: tMine, partners: tPartners, games: tGames, vol: tVol, queue: tQueue, dash: tDash})[S.tab](body, el);
   }
@@ -157,13 +162,18 @@
   async function tQueue(body, root){
     var u = me();
     if(WORK){ return answerForm(body, root); }
-    var all = (await get('hb/lab/tickets')) || {}, now = Date.now(), list = [];
-    Object.keys(all).forEach(function(id){ var t = all[id]; if(!t || t.by === u) return;
+    var all, now = Date.now(), list = [], hid = {own:0, other:0};
+    try{ all = (await db.ref('hb/lab/tickets').once('value')).val() || {}; }
+    catch(e){ console.error(e); body.innerHTML = '<p class="hint bad">Could not read the tickets (' + esc(e.code || 'error') + '). Your account is not allowed to read them: check that you are an approved Reviewer or an admin and that the lab rules are published.</p>'; return; }
+    Object.keys(all).forEach(function(id){ var t = all[id]; if(!t) return; if(t.by === u){ if(t.status !== 'answered') hid.own++; return; }
+      if(t.status === 'claimed' && t.claimedBy !== u && now - num(t.claimTs) <= 48 * 3600e3) hid.other++;
       if(t.status === 'open' || (t.status === 'claimed' && now - num(t.claimTs) > 48 * 3600e3) || (t.status === 'claimed' && t.claimedBy === u)) list.push(Object.assign({id:id}, t)); });
     list.sort(function(a, b){ return num(a.ts) - num(b.ts); });
     body.innerHTML = list.length ? '<p class="hint">Oldest first. Claiming holds a ticket for 48 hours, then it goes back by itself.</p>' + list.map(function(t){
       return '<div class="it"><div class="r"><b>' + esc(t.moment) + '</b><span class="hint" style="margin:0">' + esc(ago(t.ts)) + (t.claimedBy === u ? ', yours' : '') + '</span></div><div class="hint" style="margin:0">Weak areas in their Record: ' + esc((t.weak || []).join(', ') || 'unknown') + '</div>' +
         '<div><button data-claim="' + esc(t.id) + '">' + (t.claimedBy === u ? 'Continue' : 'Claim') + '</button></div></div>'; }).join('') : '<p class="hint">The queue is empty.</p>';
+    var hn = (hid.own ? hid.own + ' of your own open ticket' + (hid.own === 1 ? ' is' : 's are') + ' not shown to you. ' : '') + (hid.other ? hid.other + ' ' + (hid.other === 1 ? 'is' : 'are') + ' being reviewed by someone else.' : '');
+    if(hn) body.insertAdjacentHTML('beforeend', '<p class="hint">' + hn + '</p>');
     body.onclick = async function(e){
       var b = e.target.closest('[data-claim]'); if(!b) return; var id = b.getAttribute('data-claim'); b.disabled = true;
       var t = list.filter(function(x){ return x.id === id; })[0];
@@ -198,8 +208,8 @@
       var u = me(), ans = {c:body.querySelector('#aC').value.trim(), m:body.querySelector('#aM').value.trim(), r:body.querySelector('#aR').value.trim(), tags:S.tags.slice(), by:u, ts:firebase.database.ServerValue.TIMESTAMP};
       try{
         await db.ref('hb/lab/tickets/' + t.id).update({status:'answered', answer:ans});
-        await db.ref('hb/lab/reviewers/' + u + '/n').set(num(S.rev && S.rev.n) + 1);
-        S.rev.n = num(S.rev.n) + 1; WORK = null; S.tab = 'queue'; shell(root);
+        if(S.rev){ await db.ref('hb/lab/reviewers/' + u + '/n').set(num(S.rev.n) + 1); S.rev.n = num(S.rev.n) + 1; }
+        WORK = null; S.tab = 'queue'; shell(root);
       }catch(er){ console.error(er); msg.className = 'hint bad'; msg.textContent = 'Could not send. The ticket may have gone back to the queue.'; e.target.disabled = false; }
     };
   }
