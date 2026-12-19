@@ -47,6 +47,7 @@
         g._gid = id;
         if(g.mode === 'random' || g.mode === 'team'){ try{ await settleMyRating(g); }catch(e){ console.error('settle', e); continue; } }
         try{ await recordStats(g, id, role.side); }catch(e){ console.error('stats', e); }
+        try{ if(typeof window.pawniacRecordHistory === 'function') await window.pawniacRecordHistory(g, id); }catch(e){ console.error('history', e); }
         done[id] = true;
       }
     }catch(e){ console.error('sweep', e); }
