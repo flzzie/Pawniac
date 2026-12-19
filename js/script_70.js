@@ -74,7 +74,7 @@
     var GROUP = {record:'train', ask:'reviews', mine:'reviews', vol:'reviews', queue:'reviews', partners:'partners', games:'more', dash:'more'};
     var MAIN = [['train', 'Train', 'record'], ['reviews', 'Reviews', 'ask'], ['partners', 'Partners' + (S.inv ? '<i class="dot" title="You have an invitation"></i>' : ''), 'partners'], ['more', 'More', 'games']];
     var SUBS = {
-      reviews: [['ask', 'Ask for a review'], ['mine', 'My tickets'], ['vol', S.rev ? 'Reviewer' : 'Volunteer']].concat(S.rev ? [['queue', 'Queue']] : []),
+      reviews: [['ask', 'Ask for a review'], ['mine', 'My tickets'], ['vol', S.rev ? 'Reviewer' : 'Volunteer']].concat((S.rev || admin()) ? [['queue', 'Queue']] : []),
       more: [['games', 'Lichess report']].concat(admin() ? [['dash', 'Organizer']] : [])
     };
     var grp = GROUP[S.tab] || 'train', subs = SUBS[grp] || [];
@@ -162,13 +162,18 @@
   async function tQueue(body, root){
     var u = me();
     if(WORK){ return answerForm(body, root); }
-    var all = (await get('hb/lab/tickets')) || {}, now = Date.now(), list = [];
-    Object.keys(all).forEach(function(id){ var t = all[id]; if(!t || t.by === u) return;
+    var all, now = Date.now(), list = [], hid = {own:0, other:0};
+    try{ all = (await db.ref('hb/lab/tickets').once('value')).val() || {}; }
+    catch(e){ console.error(e); body.innerHTML = '<p class="hint bad">Could not read the tickets (' + esc(e.code || 'error') + '). Your account is not allowed to read them: check that you are an approved Reviewer or an admin and that the lab rules are published.</p>'; return; }
+    Object.keys(all).forEach(function(id){ var t = all[id]; if(!t) return; if(t.by === u){ if(t.status !== 'answered') hid.own++; return; }
+      if(t.status === 'claimed' && t.claimedBy !== u && now - num(t.claimTs) <= 48 * 3600e3) hid.other++;
       if(t.status === 'open' || (t.status === 'claimed' && now - num(t.claimTs) > 48 * 3600e3) || (t.status === 'claimed' && t.claimedBy === u)) list.push(Object.assign({id:id}, t)); });
     list.sort(function(a, b){ return num(a.ts) - num(b.ts); });
     body.innerHTML = list.length ? '<p class="hint">Oldest first. Claiming holds a ticket for 48 hours, then it goes back by itself.</p>' + list.map(function(t){
       return '<div class="it"><div class="r"><b>' + esc(t.moment) + '</b><span class="hint" style="margin:0">' + esc(ago(t.ts)) + (t.claimedBy === u ? ', yours' : '') + '</span></div><div class="hint" style="margin:0">Weak areas in their Record: ' + esc((t.weak || []).join(', ') || 'unknown') + '</div>' +
         '<div><button data-claim="' + esc(t.id) + '">' + (t.claimedBy === u ? 'Continue' : 'Claim') + '</button></div></div>'; }).join('') : '<p class="hint">The queue is empty.</p>';
+    var hn = (hid.own ? hid.own + ' of your own open ticket' + (hid.own === 1 ? ' is' : 's are') + ' not shown to you. ' : '') + (hid.other ? hid.other + ' ' + (hid.other === 1 ? 'is' : 'are') + ' being reviewed by someone else.' : '');
+    if(hn) body.insertAdjacentHTML('beforeend', '<p class="hint">' + hn + '</p>');
     body.onclick = async function(e){
       var b = e.target.closest('[data-claim]'); if(!b) return; var id = b.getAttribute('data-claim'); b.disabled = true;
       var t = list.filter(function(x){ return x.id === id; })[0];
@@ -203,8 +208,8 @@
       var u = me(), ans = {c:body.querySelector('#aC').value.trim(), m:body.querySelector('#aM').value.trim(), r:body.querySelector('#aR').value.trim(), tags:S.tags.slice(), by:u, ts:firebase.database.ServerValue.TIMESTAMP};
       try{
         await db.ref('hb/lab/tickets/' + t.id).update({status:'answered', answer:ans});
-        await db.ref('hb/lab/reviewers/' + u + '/n').set(num(S.rev && S.rev.n) + 1);
-        S.rev.n = num(S.rev.n) + 1; WORK = null; S.tab = 'queue'; shell(root);
+        if(S.rev){ await db.ref('hb/lab/reviewers/' + u + '/n').set(num(S.rev.n) + 1); S.rev.n = num(S.rev.n) + 1; }
+        WORK = null; S.tab = 'queue'; shell(root);
       }catch(er){ console.error(er); msg.className = 'hint bad'; msg.textContent = 'Could not send. The ticket may have gone back to the queue.'; e.target.disabled = false; }
     };
   }
