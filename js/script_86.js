@@ -21,7 +21,8 @@
     '#gchat .gr{margin-left:8px;font-size:11px;color:var(--muted);cursor:pointer;text-decoration:underline;background:none;border:0;padding:0}' +
     '#gchat .gn{color:var(--muted);font-size:12px;padding:2px 0}#gchat .gf{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line)}' +
     '#gchat .gf input{flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit}#gchat .gf button{padding:8px 14px}' +
-    '#gchat .ge{color:#c0392b;font-size:12px;padding:0 12px 6px}';
+    '#gchat .ge{color:#c0392b;font-size:12px;padding:0 12px 6px}#gchat .ge:empty{display:none}' +
+    '@media(min-width:900px){#screen-game .panel>#gchat{flex:1 1 190px;min-height:150px;display:flex;flex-direction:column}#gchat:not(.shut) .gp{flex:1;display:flex;flex-direction:column;min-height:0}#gchat:not(.shut) .gl{flex:1;max-height:none;min-height:60px}}';
   document.head.appendChild(st);
   // the chat lives in the game's side panel, right under the move list; the panel is redrawn often, so it is put back after each redraw
   var box = document.createElement('div'); box.id = 'gchat'; box.style.display = 'none';
