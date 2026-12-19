@@ -34,14 +34,17 @@
         else if(b && b.user && String(b.user.name).toLowerCase() === low) color = 'black';
         if(!color) return;
         var res = !j.winner ? 0.5 : (j.winner === color ? 1 : 0);
-        out.push({color:color, res:res, speed:j.speed, status:j.status, start:+j.createdAt || 0, end:+j.lastMoveAt || +j.createdAt || 0,
+        out.push({color:color, res:res, hasStart:true, speed:j.speed, status:j.status, start:+j.createdAt || 0, end:+j.lastMoveAt || +j.createdAt || 0,
           diff:+((j.players[color] || {}).ratingDiff) || 0, fam:j.opening && j.opening.name ? String(j.opening.name).split(':')[0].trim() : null});
       }catch(e){}
     });
     return out.sort(function(a, b){ return a.start - b.start; });
   }
-  function analyse(games, name){
-    var g = normalise(games, name), R = {n:g.length};
+  function analyse(games, name){ return analyseNorm(normalise(games, name)); }
+  // g: normalised games (any site). Fields: color, res, speed, status, start, end, diff, fam, hasStart
+  function analyseNorm(g){
+    g = g.slice().sort(function(a, b){ return a.end - b.end; });
+    var R = {n:g.length};
     if(g.length < MIN_GAMES){ R.few = true; return R; }
     R.from = g[0].start; R.to = g[g.length - 1].end;
     // by speed
@@ -62,12 +65,13 @@
     losses.forEach(function(x){ if(x.status === 'mate') L.mate++; else if(x.status === 'resign') L.resign++; else if(x.status === 'outoftime') L.time++; else if(x.status === 'timeout') L.left++; else L.other++; });
     R.loss = L; R.timeFlag = L.n >= MIN_LOSS && L.time / L.n >= TIME_SHARE;
     // 4. tilt: a game that starts within 40 seconds after 3 or more losses in a row
-    var streak = 0, tilt = 0;
-    for(var i = 0; i < g.length; i++){
+    var streak = 0, tilt = 0, withStart = g.filter(function(x){ return x.hasStart !== false; }).length;
+    if(withStart < g.length * 0.8) R.tiltNA = true;                          // no start times for most games: say so, do not guess
+    for(var i = 0; i < g.length && !R.tiltNA; i++){
       if(i > 0 && streak >= TILT_STREAK && g[i].start - g[i - 1].end < TILT_GAP) tilt++;
       streak = g[i].res === 0 ? streak + 1 : 0;
     }
-    R.tilt = tilt; R.tiltFlag = tilt >= TILT_MIN;
+    R.tilt = tilt; R.tiltFlag = !R.tiltNA && tilt >= TILT_MIN;
     return R;
   }
 
@@ -125,7 +129,7 @@
     }catch(e){ console.error(e); msg.textContent = ' Could not start it. Try again.'; }
   }
   function report(R){
-    if(R.few) return '<div class="c"><h3>Not enough games yet</h3><p class="hint">I found ' + R.n + ' rated standard ' + (R.n === 1 ? 'game' : 'games') + ' on Lichess. The report needs at least ' + MIN_GAMES + ' to say anything reliable.</p></div>';
+    if(R.few) return '<div class="c"><h3>Not enough games yet</h3><p class="hint">I found ' + R.n + ' rated standard ' + (R.n === 1 ? 'game' : 'games') + ' on ' + (R.site || 'Lichess') + '. The report needs at least ' + MIN_GAMES + ' to say anything reliable.</p></div>';
     var d = function(t){ return new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}); };
     var h = '<div class="c">' + kk('games', 'Your games') + '<p>' + R.n + ' rated games, ' + d(R.from) + ' to ' + d(R.to) + '.</p><div class="chips">' +
       Object.keys(R.speeds).map(function(k){ return '<i>' + svg(SPEED_ICON[k] || 'clock') + esc(k) + ' ' + R.speeds[k].n + '</i>'; }).join('') + '</div></div>';
@@ -145,6 +149,7 @@
       if(R.timeFlag) h += tip('Many of your losses are on time. Playing a little faster in the opening may help.') + sprintOffer('Calculation', 'Train calculation');
     }
     h += '</div><div class="c">' + kk('tilt', 'Tilt');
+    if(R.tiltNA) return h + '<p class="hint">Not available for these games: ' + esc(R.site || 'the site') + ' did not give start times for most of them.</p></div>';
     h += R.tiltFlag ? '<p>You started ' + R.tilt + ' games within seconds of losing ' + TILT_STREAK + ' or more in a row.</p>' + tip('A short break after a few losses may help.') : '<p class="hint">No tilt pattern found in these games.</p>';
     return h + '</div>';
   }
@@ -245,5 +250,5 @@
     }catch(e){ console.error(e); }
   })();
 
-  window.ImproveLichess = { mount: mount, tabFlag: function(){ var f = ssGet(SS_TAB); if(f) ssDel(SS_TAB); return !!f; }, analyse: analyse };
+  window.ImproveLichess = { mount: mount, tabFlag: function(){ var f = ssGet(SS_TAB); if(f) ssDel(SS_TAB); return !!f; }, analyse: analyse, analyseNorm: analyseNorm, report: report, sprintClick: sprintClick };
 })();
