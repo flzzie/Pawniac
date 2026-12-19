@@ -4,7 +4,7 @@
 (function(){
   'use strict';
   var scr = document.getElementById('screen-game'); if(!scr) return;
-  var view = null, viewCode = null, busy = false, cache = {key:'', fens:[], moves:[]};
+  var view = null, viewCode = null, lastN = -1, busy = false, cache = {key:'', fens:[], moves:[]};
 
   var st = document.createElement('style');
   st.textContent = '#screen-game .board.mv-view{pointer-events:none}#screen-game .board.mv-view .sq.last{box-shadow:none}' +
@@ -68,18 +68,22 @@
   }
   function go(k){
     var g = gm(); if(!g) return; var B = build(g), n = B.moves.length;
+    var was = view !== null;
     if(k === null || k >= n) view = null; else view = Math.max(0, k);
+    if(was && view === null){ try{ if(typeof window.drawGame === 'function') window.drawGame(); }catch(e){ console.error(e); } }   // put the live position back on the board
     enhance();
   }
   function enhance(){
     var g = gm(), c = code();
     if(!g || !c){ return; }
-    if(viewCode !== c){ viewCode = c; view = null; }
+    if(viewCode !== c){ viewCode = c; view = null; lastN = -1; }
     var wrap = scr.querySelector('.panel .movelog-wrap:not(.empty)'), board = scr.querySelector('.board');
     if(!wrap || !board) return;
     busy = true;
     try{
       var B = build(g), cells = cellsOf(wrap), n = B.moves.length;
+      if(lastN >= 0 && n > lastN) view = null;      // a new move was played: show it, never leave you looking at an old position
+      lastN = n;
       if(B.fens.length && cells.length === n){
         if(view !== null && view >= n) view = null;
         cells.forEach(function(el, i){
