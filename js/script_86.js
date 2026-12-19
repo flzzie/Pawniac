@@ -12,7 +12,7 @@
   var MAX = 200, GAP = 1600, KEEP = 120000, SEATS = ['white', 'black', 'whiteBrain', 'whiteHand', 'blackBrain', 'blackHand'], DAILY = 20;
 
   var st = document.createElement('style');
-  st.textContent = '#gchat{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:14px;overflow:hidden}' +
+  st.textContent = '#gchat{display:block;margin-top:14px;border:1px solid color-mix(in srgb,var(--ink) 20%,transparent);border-radius:12px;background:var(--card);color:var(--ink);font-size:14px;overflow:hidden}' +
     '#gchat .gh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;cursor:pointer}#gchat .gh b{font-size:14px}' +
     '#gchat .gh button{padding:4px 10px;font-size:12px}#gchat .gp{border-top:1px solid var(--line)}#gchat.shut .gp{display:none}' +
     '#gchat .gl{min-height:96px;max-height:min(260px,32vh);overflow-y:auto;padding:8px 12px;display:flex;flex-direction:column;gap:6px;scrollbar-width:thin;scrollbar-color:#6b665a transparent}' +
@@ -22,7 +22,7 @@
     '#gchat .gn{color:var(--muted);font-size:12px;padding:2px 0}#gchat .gf{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line)}' +
     '#gchat .gf input{flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit}#gchat .gf button{padding:8px 14px}' +
     '#gchat .ge{color:#c0392b;font-size:12px;padding:0 12px 6px}#gchat .ge:empty{display:none}' +
-    '@media(min-width:900px){#screen-game .panel>#gchat{flex:1 1 190px;min-height:150px;display:flex;flex-direction:column}#gchat:not(.shut) .gp{flex:1;display:flex;flex-direction:column;min-height:0}#gchat:not(.shut) .gl{flex:1;max-height:none;min-height:60px}}';
+    '@media(min-width:900px){#screen-game .panel>#gchat{flex:1 1 190px;min-height:150px;display:flex;flex-direction:column}#gchat:not(.shut) .gp{flex:1;display:flex;flex-direction:column;min-height:0}#gchat:not(.shut) .gl{flex:1;max-height:none;min-height:60px}#gchat .gl .gn:only-child{margin:auto}}';
   document.head.appendChild(st);
   // the chat lives in the game's side panel, right under the move list; the panel is redrawn often, so it is put back after each redraw
   var box = document.createElement('div'); box.id = 'gchat'; box.style.display = 'none';
@@ -35,7 +35,7 @@
     if(!panel){ box.style.display = 'none'; return; }
     var after = panel.querySelector('.movelog-wrap');
     if(box.parentNode !== panel || (after && box.previousElementSibling !== after)){ panel.appendChild(box); mounted = true; }
-    box.style.display = 'block';
+    box.style.display = '';
   }
   var mounted = false;
   (function(){
