@@ -3,11 +3,16 @@
 // The board cannot be played on while an older position is shown. Nothing is saved.
 (function(){
   'use strict';
-  var scr = document.getElementById('screen-game'); if(!scr) return;
+  var gscr = document.getElementById('screen-game'); if(!gscr) return;
+  // the screen being looked at: the game, or the live game someone is watching (#/watch/CODE)
+  function wscr(){ var w = document.getElementById('screen-watch'); return (w && w.style.display !== 'none' && window.pawniacWatch && window.pawniacWatch.game()) ? w : null; }
+  function A(){ return wscr() || gscr; }
   var view = null, viewCode = null, lastN = -1, busy = false, cache = {key:'', fens:[], moves:[]};
 
   var st = document.createElement('style');
-  st.textContent = '#screen-game .board.mv-view{pointer-events:none}#screen-game .board.mv-view .sq.last{box-shadow:none}' +
+  st.textContent = '#screen-game .board.mv-view,#screen-watch .board.mv-view{pointer-events:none}#screen-game .board.mv-view .sq.last{box-shadow:none}' +
+    '@media(min-width:900px){#screen-game .board-wrap,#screen-watch .board-wrap{align-items:stretch}#screen-game .panel,#screen-watch .panel{display:flex;flex-direction:column}#screen-game .panel>*,#screen-watch .panel>*{flex:none}' +
+    '#screen-game .panel>.movelog-wrap,#screen-watch .panel>.movelog-wrap{flex:1 1 190px;min-height:120px;max-height:none}}' +
     '.panel .movelog-wrap{max-height:min(300px,36vh);overflow-x:hidden;padding-right:4px}.movelog-wrap{scrollbar-width:thin;scrollbar-color:#6b665a transparent}.movelog-wrap::-webkit-scrollbar{width:8px}.movelog-wrap::-webkit-scrollbar-track{background:transparent}' +
     '.movelog-wrap::-webkit-scrollbar-thumb{background:#6b665a;border-radius:8px}.movelog-wrap::-webkit-scrollbar-thumb:hover{background:#8a8474}' +
     '.movelog-wrap .move-row{border-radius:6px;padding:1px 0}.movelog-wrap [data-ply]{cursor:pointer;border-radius:5px;padding:4px 8px;margin:0}.movelog-wrap [data-ply]:hover{background:rgba(127,127,127,.18)}' +
@@ -17,8 +22,8 @@
     '.mv-nav + .movelog-wrap{margin-top:6px}';
   document.head.appendChild(st);
 
-  function gm(){ try{ return gameState; }catch(e){ return null; } }
-  function code(){ try{ return currentGameId; }catch(e){ return null; } }
+  function gm(){ try{ var w = wscr(); if(w) return window.pawniacWatch.game().g; return gameState; }catch(e){ return null; } }
+  function code(){ try{ var w = wscr(); if(w) return 'w:' + window.pawniacWatch.game().id; return currentGameId; }catch(e){ return null; } }
   // every position of the game, rebuilt from its moves (same way the finished-game viewer does it)
   function build(g){
     var key = code() + '|' + (g.moveLog || []).length + '|' + (g.mvSides || '');
@@ -70,14 +75,14 @@
     var g = gm(); if(!g) return; var B = build(g), n = B.moves.length;
     var was = view !== null;
     if(k === null || k >= n) view = null; else view = Math.max(0, k);
-    if(was && view === null){ try{ if(typeof window.drawGame === 'function') window.drawGame(); }catch(e){ console.error(e); } }   // put the live position back on the board
+    if(was && view === null){ try{ if(wscr()) window.pawniacWatch.redraw(); else if(typeof window.drawGame === 'function') window.drawGame(); }catch(e){ console.error(e); } }   // put the live position back on the board
     enhance();
   }
   function enhance(){
     var g = gm(), c = code();
     if(!g || !c){ return; }
     if(viewCode !== c){ viewCode = c; view = null; lastN = -1; }
-    var wrap = scr.querySelector('.panel .movelog-wrap:not(.empty)'), board = scr.querySelector('.board');
+    var scr = A(), wrap = scr.querySelector('.panel .movelog-wrap:not(.empty)'), board = scr.querySelector('.board');
     if(!wrap || !board) return;
     busy = true;
     try{
@@ -111,10 +116,11 @@
     busy = false; mo.takeRecords();
   }
   var mo = new MutationObserver(function(){ if(!busy) enhance(); });
-  mo.observe(scr, {childList:true, subtree:true});
+  mo.observe(gscr, {childList:true, subtree:true});
+  (function(){ var w = document.getElementById('screen-watch'); if(w) mo.observe(w, {childList:true, subtree:true}); else document.addEventListener('DOMContentLoaded', function(){ var w2 = document.getElementById('screen-watch'); if(w2) mo.observe(w2, {childList:true, subtree:true}); }); })();
 
-  scr.addEventListener('click', function(e){
-    var t = e.target; if(!t || !t.closest) return;
+  document.addEventListener('click', function(e){
+    var t = e.target; if(!t || !t.closest || !t.closest('#screen-game, #screen-watch')) return;
     var b = t.closest('.mv-nav [data-a]'), g = gm();
     if(b && g){
       var n = build(g).moves.length, cur = view === null ? n : view, a = b.getAttribute('data-a');
@@ -124,7 +130,7 @@
     var p = t.closest('.movelog-wrap [data-ply]'); if(p) go(parseInt(p.getAttribute('data-ply'), 10));
   });
   document.addEventListener('keydown', function(e){
-    if(scr.style.display === 'none' || !gm() || e.ctrlKey || e.metaKey || e.altKey) return;
+    if((!wscr() && gscr.style.display === 'none') || !gm() || e.ctrlKey || e.metaKey || e.altKey) return;
     var el = document.activeElement; if(el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
     var n = build(gm()).moves.length, cur = view === null ? n : view;
     if(e.key === 'ArrowLeft'){ go(cur - 1); e.preventDefault(); }

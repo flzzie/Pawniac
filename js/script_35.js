@@ -158,7 +158,7 @@
       var co = '';
       if(f === 0) co += '<span class="coord rank">' + (8 - r) + '</span>';
       if(r === 7) co += '<span class="coord file">' + FILES[f] + '</span>';
-      h += '<div class="' + cls + '">' + co + (p ? pimg(p.color, p.type) : '') + '</div>';
+      h += '<div class="' + cls + '" data-sq="' + sq + '">' + co + (p ? pimg(p.color, p.type) : '') + '</div>';
     }
     return h + '</div>';
   }
@@ -182,6 +182,7 @@
     el('wtBack').onclick = function(){ window.renderLobby(); };
     paintSpec();
   }
+  window.pawniacWatch = {game: function(){ return (W && W.g) ? {g:W.g, id:W.gid} : null; }, redraw: function(){ draw(); }};   // the move look-back (script_87) works here too
   setInterval(function(){
     try{
       if(!W || !W.g || W.g.status !== 'active' || !W.g.clock || !(W.g.clock.initialSec > 0)) return;
