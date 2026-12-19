@@ -32,6 +32,7 @@
     });
     return o + (e ? e : '');
   }
+  window.pawniacStartFenOf = function(g){ return startFen(g); };
   function startFen(g){
     if(g && g._fen) return g._fen;                    // a bot game saved its own starting position
     if(!g || g.variant !== 'auction') return null;
