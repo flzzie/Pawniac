@@ -124,7 +124,35 @@
       await db.ref('hb').update(up);
     }catch(e){ console.error('wait counter failed', e); }
   }
+  // ---- device, browser and rough location: written once per device a month, read by admins only (hb/envStat/<user>/<device>) ----
+  var SOUTH = /America\/(Sao_Paulo|Argentina|Buenos_Aires|Bogota|Lima|Santiago|Caracas|La_Paz|Montevideo|Asuncion|Guayaquil|Guyana|Cayenne|Paramaribo|Cordoba|Manaus|Bahia|Fortaleza|Recife)/;
+  function envNow(){
+    var ua = navigator.userAgent || '', tp = navigator.maxTouchPoints || 0, d;
+    if(/iPad|Tablet/i.test(ua) || (/Macintosh/.test(ua) && tp > 1) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) d = 'tablet';
+    else if(/Mobi|iPhone|iPod|Android/i.test(ua)) d = 'mobile';
+    else d = 'desktop';
+    var b = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Other';
+    var o = /Windows/.test(ua) ? 'Windows' : /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /CrOS/.test(ua) ? 'ChromeOS' : /Macintosh/.test(ua) ? (tp > 1 ? 'iOS' : 'macOS') : /Linux/.test(ua) ? 'Linux' : 'Other';
+    var tz = ''; try{ tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; }catch(e){}
+    var ct = /^Africa\//.test(tz) ? 'Africa' : /^(Asia)\//.test(tz) ? 'Asia' : /^Europe\//.test(tz) ? 'Europe' : /^(Australia|Pacific)\//.test(tz) ? 'Oceania' : /^America\//.test(tz) ? (SOUTH.test(tz) ? 'South America' : 'North America') : /^Antarctica\//.test(tz) ? 'Antarctica' : /^(Atlantic|Indian)\//.test(tz) ? (/Reykjavik|Azores|Madeira|Canary|Faroe/.test(tz) ? 'Europe' : 'Africa') : 'Unknown';
+    var c = ''; try{ var m = /[-_]([A-Za-z]{2})$/.exec(navigator.language || ''); if(m) c = m[1].toUpperCase(); }catch(e){}
+    return {d:d, b:b, o:o, ct:ct, c:c};
+  }
+  var envDone = null;
+  async function envStat(u){
+    if(envDone === u) return; envDone = u;
+    try{
+      var e = envNow(), key = 'pawniac-env-' + u + '-' + e.d, last = Number(localStorage.getItem(key) || 0);
+      if(last && now() - last < 30 * 86400000) return;
+      var up = {b:e.b, o:e.o, ct:e.ct, t:firebase.database.ServerValue.TIMESTAMP};
+      if(e.c) up.c = e.c;
+      else { try{ var f = (await db.ref('hb/country/' + u).once('value')).val(); if(typeof f === 'string' && /^[A-Z][A-Z]$/.test(f)) up.c = f; }catch(x){} }
+      await db.ref('hb/envStat/' + u + '/' + e.d).set(up);
+      localStorage.setItem(key, String(now()));
+    }catch(err){ envDone = null; }
+  }
   setInterval(function(){ var u = me(); if(u) source(u); }, 20000);
+  setInterval(function(){ var u = me(); if(u) envStat(u); }, 25000);
   window.pawniacUsage = {
     analysed: function(){ pend.a += 1; flush(); },
     game: function(kind){ feat('g_' + kind); mark('g1'); },
