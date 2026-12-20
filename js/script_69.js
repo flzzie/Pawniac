@@ -289,7 +289,7 @@
   function ownList(){
     try{
       var a = JSON.parse(localStorage.getItem(OWN_KEY) || '[]') || [];
-      return a.filter(function(it){ return it && it.id && it.fen && it.best && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(it.best); });
+      return a.filter(function(it){ return it && it.std === true && it.id && it.fen && it.best && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(it.best); });
     }catch(e){ return []; }
   }
   function ownPosition(room){

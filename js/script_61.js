@@ -36,9 +36,20 @@
     return out;
   }
 
+  var emptyShown = false;
   function draw(){
     if(!root) return;
+    drawInner();
+    try{
+      if(window.PawniacGamePuzzles){
+        var box = document.createElement('div'); box.className = 'card'; box.id = 'gpBox'; root.insertBefore(box, root.firstChild);
+        window.PawniacGamePuzzles.mount(box);
+      }
+    }catch(e){ console.error(e); }
+  }
+  function drawInner(){
     var all = load();
+    emptyShown = !all.length;
     if(!all.length){
       root.innerHTML = '<div class="card"><h2>Puzzles from my games</h2><p class="desc">Nothing here yet. Analyse a game (yours, with your colour chosen) and your mistakes and blunders show up here as puzzles. They are kept only on this device.</p></div>';
       return;
@@ -134,6 +145,7 @@
   window.PawniacPuzzles = {
     mount: function(el){
       root = el; start();
+      try{ if(window.PawniacGamePuzzles && !window.__gpWatch){ window.__gpWatch = true; window.PawniacGamePuzzles.onChange(function(){ if(emptyShown && root && document.body.contains(root) && load().length){ ST = null; draw(); } }); } }catch(e){}
       try{
         if(window.PawniacDrag) window.PawniacDrag.enable(el, {
           src:'.sq[data-sq]', dst:'.sq[data-sq]',
@@ -156,6 +168,7 @@
       }catch(e){ console.error(e); }
     },
     count: function(){ return load().length; },
+    add: function(items){ var a = load(), have = {}; a.forEach(function(x){ have[x.id] = 1; }); save(a.concat((items || []).filter(function(x){ return x && !have[x.id]; }))); },
     _test: {load:load}
   };
 })();

@@ -288,7 +288,7 @@
       mt += (side === 'w' ? num + '. ' : (i === 0 ? num + '... ' : '')) + san + tags + ' ';
     });
     var tc = c ? (c.initialSec + '+' + (c.incrementSec || 0)) : '-';
-    return '[Event "' + (g._bot ? 'Pawniac bot game' : 'Pawniac game #' + n) + '"]\n' + (sf ? '[SetUp "1"]\n[FEN "' + sf + '"]\n' : '') + '[White "' + String(w || 'White').replace(/"/g, '') + '"]\n[Black "' + String(b || 'Black').replace(/"/g, '') +
+    return '[Event "' + (g._bot ? 'Pawniac bot game' : 'Pawniac game #' + n) + '"]\n' + (variantOf(g) !== 'std' ? '[Variant "' + (VNAME[variantOf(g)] || variantOf(g)) + '"]\n' : '') + (sf ? '[SetUp "1"]\n[FEN "' + sf + '"]\n' : '') + '[White "' + String(w || 'White').replace(/"/g, '') + '"]\n[Black "' + String(b || 'Black').replace(/"/g, '') +
       '"]\n[Result "' + res + '"]\n[TimeControl "' + tc + '"]\n\n' + mt + res;
   }
   function openAnalysis(g, n){
