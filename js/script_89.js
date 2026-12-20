@@ -294,7 +294,10 @@
       seats:{white:white, black:black}, ratingSnapshot:{white:wp.rating, black:bp.rating}, wantAuction:m.variant === 'auction', wantDouble:m.variant === 'double', tour:{id:tid}};
     if(std) game.variant = 'standard';
     var ok = await kset('hb:game:' + code, game, true);
-    return ok ? code : null;
+    if(!ok) return null;
+    // the Piece Auction and Double Move hooks rebuild the whole game document, which drops extra fields: tag it afterwards
+    try{ await db.ref('hb/game/' + code + '/tour').set({id:tid}); }catch(e){ console.error(e); try{ await db.ref('hb/game/' + code).remove(); }catch(e2){} return null; }
+    return code;
   }
   function enter(code){
     kset('hb:lastgame', {gameId:code, savedAt:Date.now()}, false);
