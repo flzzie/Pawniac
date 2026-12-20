@@ -208,6 +208,7 @@
       var u = me(), ans = {c:body.querySelector('#aC').value.trim(), m:body.querySelector('#aM').value.trim(), r:body.querySelector('#aR').value.trim(), tags:S.tags.slice(), by:u, ts:firebase.database.ServerValue.TIMESTAMP};
       try{
         await db.ref('hb/lab/tickets/' + t.id).update({status:'answered', answer:ans});
+        try{ if(window.pawniacNotify && t.by) window.pawniacNotify(t.by, 'rv_' + u, {t:'rv', x:'Your review is ready.', l:'improve'}); }catch(e){}
         if(S.rev){ await db.ref('hb/lab/reviewers/' + u + '/n').set(num(S.rev.n) + 1); S.rev.n = num(S.rev.n) + 1; }
         WORK = null; S.tab = 'queue'; shell(root);
       }catch(er){ console.error(er); msg.className = 'hint bad'; msg.textContent = 'Could not send. The ticket may have gone back to the queue.'; e.target.disabled = false; }

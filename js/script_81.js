@@ -81,6 +81,7 @@
     var ok = await kset('hb:game:' + code, game, true);
     if(!ok) return false;
     await db.ref('hb/lab/invites/' + to + '/' + u).set({code:code, fen:pos.f, area:pos.a || '', col:myCol === 'b' ? 'b' : 'w', ts:firebase.database.ServerValue.TIMESTAMP});
+    try{ if(window.pawniacNotify) window.pawniacNotify(to, 'inv_' + u, {t:'inv', x:u + ' invited you to practise' + (pos.a ? ' ' + pos.a : '') + '.', l:'improve'}); }catch(e){}
     try{ localStorage.setItem('pawniac-prc-out', JSON.stringify({code:code, to:to, ts:Date.now()})); }catch(e){}
     currentGameId = code; renderWaiting(code);
     return true;
@@ -102,6 +103,7 @@
     var after = await kget('hb:game:' + inv.code, true);
     if(!after || after.status !== 'active') return 'gone';
     try{ await db.ref('hb/lab/invites/' + u + '/' + inv.from).remove(); }catch(e){}
+    try{ if(window.pawniacNotify) window.pawniacNotify(inv.from, 'acc_' + u, {t:'acc', x:u + ' accepted your practice invite.', l:'improve'}); }catch(e){}
     currentGameId = inv.code; enterGameScreen(inv.code);
     return 'ok';
   }

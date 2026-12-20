@@ -63,7 +63,7 @@
   // =====================================================================
   //  2. the list of achievements (plain text badges)
   // =====================================================================
-  var CATS = [['games','Games'], ['rating','Rating'], ['openings','Openings'], ['analysis','Analysis'], ['streaks','Streaks'], ['variants','Variants'], ['predict','Predict'], ['fun','Fun']];
+  var CATS = [['games','Games'], ['rating','Rating'], ['openings','Openings'], ['analysis','Analysis'], ['streaks','Streaks'], ['variants','Variants'], ['predict','Predict'], ['tour','Tournaments'], ['fun','Fun']];
   var L = [];
   function def(id, cat, name, desc, g, s, tier, goal, cur, base){ L.push({id:id, cat:cat, name:name, desc:desc, g:g, s:s, tier:tier, goal:goal, cur:cur, base:base || 0}); }
 
@@ -116,6 +116,9 @@
   def('pr_mv','predict','Mind Reader','Predict the exact number of moves.','=N','MOVES',3,1,function(S){ return S.pMv; });
   def('pr5','predict','Perfect Five','Get all five calls right in one match.','5/5','PERFECT',4,1,function(S){ return S.pFive; });
 
+  def('tr1','tour','Tournament Player','Play a game in a tournament.','T','PLAYED',1,1,function(S){ return S.tEnt; });
+  def('trw','tour','Tournament Win','Win a game in a tournament.','1-0','WIN',2,1,function(S){ return S.tWin; });
+  def('trp','tour','On the Podium','Finish in the top 3 of a tournament.','TOP3','PODIUM',3,1,function(S){ return S.tPod; });
   def('fastmate','fun','Blitzkrieg','Win by checkmate in under 15 moves.','#','FAST MATE',2,1,function(S){ return S.f1; });
   def('flag5','fun','Photo Finish','Win on time with under 5 seconds left on your own clock.',':05','FLAG',3,1,function(S){ return S.f2; });
   def('comeback','fun','Houdini','Win a game after being down 5 or more points of material.','\u21BA','COMEBACK',3,1,function(S){ return S.f3; });
@@ -158,7 +161,7 @@
   async function gather(who){
     var me = who || ME.username, P = function(p){ return val(p).catch(function(){ return undefined; }); };
     var r = await Promise.all(['hb/achievements/' + me, 'hb/stats/' + me, 'hb/leaderboard/' + me, 'hb/leaderboardStd/' + me, 'hb/leaderboardAuc/' + me,
-      'hb/ktLeaderboard/' + me, 'hb/bbLeaderboard/' + me, 'hb/quizLeaderboard/' + me, 'hb/leaderboardDbl/' + me].map(P));
+      'hb/ktLeaderboard/' + me, 'hb/bbLeaderboard/' + me, 'hb/quizLeaderboard/' + me, 'hb/leaderboardDbl/' + me, 'hb/tstats/' + me].map(P));
     if(r[0] === undefined) throw new Error('rules');
     var node = r[0] || {}, c = node.c || {}, S = {}, tot = 0, won = 0, st = r[1] || {};
     ['hb', 'team', 'std'].forEach(function(k){
@@ -179,6 +182,9 @@
     S.kt = (r[5] && typeof r[5].sq === 'number') ? r[5].sq : 0;
     S.bbScore = (r[6] && +r[6].score) || 0; S.bbLevel = (r[6] && +r[6].level) || 0; S.quiz = (r[7] && +r[7].q) || 0;
     var pz = await predictStats(me); Object.keys(pz).forEach(function(k){ S[k] = pz[k]; });
+    var ts = r[9] || {}, tk = Object.keys(ts);
+    S.tEnt = tk.filter(function(k){ return (+ts[k].g || 0) > 0; }).length; S.tWin = tk.filter(function(k){ return (+ts[k].win || 0) > 0; }).length;
+    S.tPod = tk.filter(function(k){ return ts[k].rank >= 1 && ts[k].rank <= 3 && (+ts[k].g || 0) > 0; }).length;
     S.f1 = c.f1 ? 1 : 0; S.f2 = c.f2 ? 1 : 0; S.f3 = c.f3 ? 1 : 0; S.f4 = c.f4 ? 1 : 0;
     return {S:S, u:node.u || {}, pin:arr(node.pin)};
   }
