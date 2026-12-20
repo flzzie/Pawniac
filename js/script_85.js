@@ -105,8 +105,8 @@
   // ---- insights: funnel, retention, sources, players who stopped, feature use, Improve funnel, lobby wait ------------------
   var DAY = 86400000;
   async function loadIns(){
-    var r = await Promise.all([val('hb/usage'), val('hb/stats'), val('hb/profile'), val('hb/featDay'), val('hb/waitDay'), val('hb/lab/invite'), val('hb/lab/record'), val('hb/lab/tickets')]);
-    S.ins = {usage:r[0] || {}, stats:r[1] || {}, profile:r[2] || {}, feat:r[3] || {}, wait:r[4] || {}, inv:r[5] || {}, rec:r[6] || {}, tick:r[7] || {}};
+    var r = await Promise.all([val('hb/usage'), val('hb/stats'), val('hb/profile'), val('hb/featDay'), val('hb/waitDay'), val('hb/lab/invite'), val('hb/lab/record'), val('hb/lab/tickets'), val('hb/envStat').catch(function(){ return null; })]);
+    S.ins = {usage:r[0] || {}, stats:r[1] || {}, profile:r[2] || {}, feat:r[3] || {}, wait:r[4] || {}, inv:r[5] || {}, rec:r[6] || {}, tick:r[7] || {}, env:r[8] || {}, envOk:r[8] !== null};
   }
   function pct(a, b){ return b ? Math.round(100 * a / b) + '%' : '-'; }
   function bar(a, b){ return '<div style="height:6px;border-radius:3px;background:var(--line);margin-top:4px"><div style="height:6px;border-radius:3px;background:var(--accent);width:' + (b ? Math.round(100 * a / b) : 0) + '%"></div></div>'; }
@@ -164,6 +164,13 @@
     var maxN = Math.max.apply(null, hrs.map(function(x){ return x.n; }).concat([1]));
     h += '<div class="c"><div class="k">Lobby wait, last 30 days</div>' + (tcs.length ? '<table><thead><tr><th>Time control</th><th>Matches</th><th>Average wait</th></tr></thead><tbody>' + tcs.map(function(t){ return '<tr><td>' + esc(t) + '</td><td>' + byTc[t].n + '</td><td>' + Math.round(byTc[t].s / byTc[t].n) + ' s</td></tr>'; }).join('') + '</tbody></table>' +
       '<div class="hint">Matches by hour (UTC), 0 to 23</div><div class="bars">' + hrs.map(function(x, i){ return '<i title="' + i + ':00 UTC, ' + x.n + ' matches' + (x.n ? ', average ' + Math.round(x.s / x.n) + ' s' : '') + '" style="height:' + Math.max(2, Math.round(80 * x.n / maxN)) + 'px"></i>'; }).join('') + '</div>' : '<p class="hint">Nothing yet. A match is counted when someone searching is paired. Cancelled searches are not counted.</p>') + '</div>';
+
+    // 8. devices, browsers and places
+    var E = I.env || {}, eu = Object.keys(E), nd = {}, nb = {}, no = {}, nct = {}, nc = {}, rows8 = 0;
+    eu.forEach(function(u){ var P = E[u] || {}; Object.keys(P).forEach(function(d){ var x = P[d] || {}; rows8++; nd[d] = (nd[d] || 0) + 1; if(x.b) nb[x.b] = (nb[x.b] || 0) + 1; if(x.o) no[x.o] = (no[x.o] || 0) + 1; if(x.ct) nct[x.ct] = (nct[x.ct] || 0) + 1; if(x.c) nc[x.c] = (nc[x.c] || 0) + 1; }); });
+    var tbl = function(o, title, lim, fmt){ var ks = Object.keys(o).sort(function(a, b){ return o[b] - o[a]; }).slice(0, lim), tot = 0; Object.keys(o).forEach(function(k){ tot += o[k]; }); return '<table><thead><tr><th>' + title + '</th><th>Devices</th><th></th></tr></thead><tbody>' + ks.map(function(k){ return '<tr><td>' + esc(fmt ? fmt(k) : k) + '</td><td>' + o[k] + '</td><td>' + pct(o[k], tot) + '</td></tr>'; }).join('') + '</tbody></table>'; };
+    var cname = function(k){ try{ return (new Intl.DisplayNames(['en'], {type:'region'})).of(k) || k; }catch(e){ return k; } };
+    h += '<div class="c"><div class="k">Devices, browsers and places</div>' + (rows8 ? '<p class="hint">' + eu.length + ' players, ' + rows8 + ' devices. A player on a phone and a laptop counts once on each.</p>' + tbl(nd, 'Device', 5, function(k){ return k === 'desktop' ? 'Computer' : k === 'mobile' ? 'Mobile' : k === 'tablet' ? 'Tablet' : k; }) + tbl(nb, 'Browser', 8) + tbl(no, 'System', 8) + tbl(nct, 'Continent', 8) + tbl(nc, 'Country', 15, cname) + '<p class="hint">Only signed in players who opened the site after this shipped. Place comes from the browser language and time zone, so it is a good guess, not exact.</p>' : (I.envOk ? '<p class="hint">Nothing yet. Each player is counted the next time they open the site.</p>' : '<p class="bad">Could not read it. Publish the latest Firebase rules (the envStat block) and reload.</p>')) + '</div>';
     return h;
   }
 
