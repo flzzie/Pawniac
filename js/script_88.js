@@ -118,6 +118,7 @@
     function show(R, at){
       out.onclick = function(e){ var b = e.target.closest && e.target.closest('[data-sp]'); if(b) L.sprintClick(b); };
       out.innerHTML = L.report(R) + '<p class="hint">Read ' + new Date(at).toLocaleString() + '. Chess.com updates its public data about twice a day, so very recent games may be missing. Press Refresh to read again.</p>';
+      try{ var G = window.PawniacGamePuzzles; if(G && u){ G.followReport('chesscom', u); var d = document.createElement('div'); d.className = 'c'; out.appendChild(d); G.mount(d, {compact:true}); } }catch(e){ console.error(e); }
     }
     function load(){
       out.innerHTML = '<div class="c"><p class="hint" id="ccProg">Reading your games...</p></div>';

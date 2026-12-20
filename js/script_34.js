@@ -692,7 +692,7 @@
     var mt = '';
     g.log.forEach(function(san, i){ mt += (i % 2 === 0 ? (i / 2 + 1) + '. ' : '') + san + ' '; });
     var ti = g.tci || [0, 0];
-    return '[Event "Pawniac bot game"]\n[White "' + (g.me === 'w' ? 'You' : 'Bot') + '"]\n[Black "' + (g.me === 'b' ? 'You' : 'Bot') + '"]\n[Result "' + res + '"]\n' + (ti[0] > 0 ? '[TimeControl "' + ti[0] + '+' + ti[1] + '"]\n' : '') + '\n' + mt + res;
+    return '[Event "Pawniac bot game"]\n' + (g.variant && g.variant !== 'std' ? '[Variant "' + ({hb:'Hand & Brain', auction:'Piece Auction', double:'Double Move'}[g.variant] || g.variant) + '"]\n' : '') + (g.practice && g.startFen ? '[SetUp "1"]\n[FEN "' + g.startFen + '"]\n' : '') + '[White "' + (g.me === 'w' ? 'You' : 'Bot') + '"]\n[Black "' + (g.me === 'b' ? 'You' : 'Bot') + '"]\n[Result "' + res + '"]\n' + (ti[0] > 0 ? '[TimeControl "' + ti[0] + '+' + ti[1] + '"]\n' : '') + '\n' + mt + res;
   }
   function botShareLink(g){
     var ti = g.tci || [0, 0], raw = [g.me, ti[0], ti[1], g.log.join(' ')].join('|');
