@@ -111,6 +111,11 @@
   async function scan(){
     var u = S.user; if(!u || !S.loaded) return;
     try{
+      // every online player hears about an arena that is running right now (hb/tcur is a small list the admin keeps)
+      var cur = (await db.ref('hb/tcur').once('value')).val() || {}, nw = Date.now();
+      for(var c in cur){ var o = cur[c]; if(o && nw >= o.start && nw < o.end && !S.seen['t_' + c + '_a']) await put('t_' + c + '_a', o.name + ' is live. Join in.', 'tour:' + c); }
+    }catch(e){ console.error(e); }
+    try{
       var idx = (await db.ref('hb/tidx/' + u).once('value')).val() || {}, ids = Object.keys(idx).slice(-12), n = Date.now();
       for(var i = 0; i < ids.length; i++){
         var id = ids[i], m = (await db.ref('hb/tour/' + id + '/meta').once('value')).val();

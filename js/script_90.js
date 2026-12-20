@@ -154,7 +154,7 @@
       var m = {name:name, type:t, variant:$('cVar').value, tc:$('cTc').value, start:start, by:ME.username, created:now(), status:'open'};
       if(t === 'arena') m.dur = +$('cDur').value; else m.rounds = +$('cRd').value;
       var id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-      try{ await ref(id + '/meta').set(m); open(id); }catch(e){ console.error(e); $('cMsg').textContent = "Couldn't create it."; }
+      try{ await ref(id + '/meta').set(m); if(t === 'arena') await db.ref('hb/tcur/' + id).set({name:name, start:start, end:start + m.dur * 60000}); open(id); }catch(e){ console.error(e); $('cMsg').textContent = "Couldn't create it."; }
     };
   }
 
@@ -264,7 +264,7 @@
         if(open_) adm.appendChild(document.createTextNode(' ' + open_ + ' game' + (open_ === 1 ? '' : 's') + ' still open'));
       }
       if(!done && isA && ss.k === 'ended') adm.appendChild(btn('aFin', 'Finalize', function(){ finalize(T, C); }));
-      adm.appendChild(btn('aDel', 'Delete tournament', function(){ if(confirm('Delete this tournament and its results?')) ref(S.id).remove().then(drawList); }, 'ghost'));
+      adm.appendChild(btn('aDel', 'Delete tournament', function(){ if(confirm('Delete this tournament and its results?')) ref(S.id).remove().then(function(){ db.ref('hb/tcur/' + S.id).remove().catch(function(){}); drawList(); }); }, 'ghost'));
     }
   }
   function tickOne(){
