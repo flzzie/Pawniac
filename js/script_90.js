@@ -276,8 +276,8 @@
   function msg(t){ var e = $('tMsg'); if(e) e.textContent = t || ''; }
 
   // ---------------------------------------------------------------------------------------------------------------- join / leave
-  async function join(){ try{ await ref(S.id + '/players/' + ME.username).set({at:now()}); }catch(e){ console.error(e); msg("Couldn't join."); } }
-  async function leave(){ stopPairing(true); try{ await ref(S.id + '/players/' + ME.username).remove(); }catch(e){ console.error(e); msg("Couldn't leave."); } }
+  async function join(){ try{ await ref(S.id + '/players/' + ME.username).set({at:now()}); db.ref('hb/tidx/' + ME.username + '/' + S.id).set(true).catch(function(){}); }catch(e){ console.error(e); msg("Couldn't join."); } }
+  async function leave(){ stopPairing(true); try{ await ref(S.id + '/players/' + ME.username).remove(); db.ref('hb/tidx/' + ME.username + '/' + S.id).remove().catch(function(){}); }catch(e){ console.error(e); msg("Couldn't leave."); } }
 
   // ---------------------------------------------------------------------------------------------------------------- game creation
   async function busyNow(){
