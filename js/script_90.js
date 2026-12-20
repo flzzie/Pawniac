@@ -443,7 +443,9 @@
     var nav = $('navbar'); if(!nav || !ME) return;
     if(!nav.querySelector('[data-nav="' + KEY + '"]')){
       var l = document.createElement('a'); l.dataset.nav = KEY; l.textContent = 'Tournaments';
-      var help = nav.querySelector('[data-nav="help"]'); nav.insertBefore(l, help || null);
+      var playA = nav.querySelector('[data-nav="play"]'), grp = playA && playA.parentNode, panel = grp && grp.querySelector && grp.querySelector('.nd-panel');
+      if(panel){ panel.insertBefore(l, panel.firstChild); if(grp._kids) grp._kids.unshift(l); }           // first item of the Play menu, above Play bot
+      else { var help = nav.querySelector('[data-nav="help"]'); nav.insertBefore(l, help || null); }
       l.onclick = function(){ window.renderTournaments(); };
     }
   }
