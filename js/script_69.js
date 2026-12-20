@@ -51,7 +51,7 @@
       }
       el.innerHTML = '<div class="ck"><div class="row"><div class="ckb" id="ckb">' + h + '</div><div class="side">' + head(ch.turn() === 'w' ? 'White' : 'Black') + '</div></div></div>';
     }
-    function fin(ok, uci){ if(done) return; done = true; onAnswer(ok, Date.now() - t0, uci); }
+    function fin(ok, uci){ if(done) return; done = true; try{ setTimeout(function(){ if(ok){ beep(784, 0.09, 'sine', 0.18); beep(1047, 0.16, 'sine', 0.2, 0.09); } else { beep(300, 0.12, 'square', 0.12); beep(210, 0.2, 'square', 0.12, 0.11); } }, 120); }catch(e){} onAnswer(ok, Date.now() - t0, uci); }
     function sqAt(b, x, y){
       var r = b.getBoundingClientRect(), c = Math.floor(8 * (x - r.left) / r.width), w = Math.floor(8 * (y - r.top) / r.height);
       if(c < 0 || c > 7 || w < 0 || w > 7) return null;
@@ -59,7 +59,9 @@
     }
     function attempt(from, to){
       var mv = ch.moves({square:from, verbose:true}).filter(function(m){ return m.to === to; })[0]; if(!mv) return false;
-      var uci = mv.from + mv.to + (mv.promotion || ''), ok = uci === mine || (mine.length === 4 && uci.slice(0, 4) === mine) || !!(p.ok && p.ok.indexOf(uci) >= 0);
+      var uci = mv.from + mv.to + (mv.promotion || '');
+      try{ var cs = new Chess(ch.fen()); cs.move(mv); if(cs.in_check()) playCheckSound(); else if(mv.captured || /e/.test(mv.flags || '')) playCaptureSound(); else playMoveSound(); }catch(e){}
+      var ok = uci === mine || (mine.length === 4 && uci.slice(0, 4) === mine) || !!(p.ok && p.ok.indexOf(uci) >= 0);
       if(!ok){ var c = new Chess(p.f); c.move(mv); ok = c.in_checkmate(); }
       fin(ok, uci); return true;
     }
@@ -209,6 +211,7 @@
       });
     }
     function finish(){
+      try{ playWinSound(); }catch(e){}
       var est = {}, ans = {};
       AREAS.forEach(function(a){ est[a] = Math.round(state.target[a] / 10) * 10; ans[a] = state.out[a].length; });
       ckClear();
@@ -512,6 +515,7 @@
     });
   }
   async function finishRun(el, rec, res){
+    try{ playWinSound(); }catch(e){}
     var r = rec || {}, w = ranked(res.est)[0].a;
     var patch = { est: res.est, ans: res.ans, lvl: res.lvl, ts: firebase.database.ServerValue.TIMESTAMP, n: num(r.n) + 1, miss: res.miss, sprint: { area: w, start: today(), days: 0, startEst: res.est[w] } };
     if(!r.base) patch.base = { est: res.est, ts: firebase.database.ServerValue.TIMESTAMP, lvl: res.lvl };   // the first Check-Up stays as the starting point

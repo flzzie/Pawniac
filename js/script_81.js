@@ -116,6 +116,7 @@
   function box(){ var b = document.getElementById('prcN'); if(!b){ b = document.createElement('div'); b.id = 'prcN'; document.body.appendChild(b); } return b; }
   function toast(key, html, btns){
     var b = box(), old = b.querySelector('[data-k="' + key + '"]'); if(old) old.remove();
+    if(!old){ try{ playGameStartSound(); }catch(e){} }
     var d = document.createElement('div'); d.className = 'n'; d.setAttribute('data-k', key);
     d.innerHTML = '<div>' + html + '</div><div class="acts"></div>';
     btns.forEach(function(x){ var bt = document.createElement('button'); bt.textContent = x[0]; if(x[2]) bt.className = 'ghost'; bt.onclick = function(){ d.remove(); x[1](); }; d.querySelector('.acts').appendChild(bt); });
