@@ -196,6 +196,12 @@
       if(force){ var s2 = state(a); s2.done = {}; s2.found = 0; s2.finished = false; saveState(a, s2); }
       run(a);
     },
+    // the Improve report was opened for this account: link it if none is linked, or if the report's account changed since last time
+    followReport: function(site, user){
+      var k = acctKey() + '-rep', mark = site + ':' + String(user).toLowerCase(), cur = account();
+      var seen = lsGet(k); lsSet(k, mark);
+      if(!cur || (seen !== mark && !(cur.site === site && cur.user.toLowerCase() === String(user).toLowerCase()))) API.connect(site, user);
+    },
     onChange: function(f){ listeners.push(f); },
     refresh: function(){ var a = account(); if(!a || RUN.on) return; var s = state(a); s.finished = false; saveState(a, s); run(a); },
     stop: function(){ RUN.stop = true; },

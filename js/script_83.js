@@ -132,7 +132,7 @@
   function gpNote(out, site, user){
     try{
       var G = window.PawniacGamePuzzles; if(!G || !out || !user) return;
-      if(!G.account()) G.connect(site, user);
+      G.followReport(site, user);
       var d = document.createElement('div'); d.className = 'c'; out.appendChild(d); G.mount(d, {compact:true});
     }catch(e){ console.error(e); }
   }
