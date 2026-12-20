@@ -13,16 +13,21 @@
   var S = {user:null, items:[], ref:null, cb:null, seen:null, start:Date.now(), open:false, scanT:null, loaded:false};
   var st = document.createElement('style');
   st.textContent = '#ntBell{position:relative;display:inline-flex;align-items:center;margin-right:10px;vertical-align:middle}' +
-    '#ntBell>button{background:transparent;border:1px solid var(--line,#ccc);border-radius:999px;width:36px;height:36px;padding:0;cursor:pointer;color:var(--ink,inherit);display:inline-flex;align-items:center;justify-content:center}' +
-    '#ntBell svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
+    '#ntBell>button{width:36px;height:36px;padding:0;border-radius:50%;background:transparent;color:#22201b;border:1px solid #d8d1bf;display:flex;align-items:center;justify-content:center;cursor:pointer}' +
+    '#ntBell>button:hover{background:#efe9db}[data-theme=dark] #ntBell>button{border-color:#4a463b;color:#e8e4d8}[data-theme=dark] #ntBell>button:hover{background:#38352d}' +
+    '#ntBell svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
     '#ntBell .n{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#d33;color:#fff;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center;padding:0 4px}' +
-    '#ntPanel{position:absolute;right:0;top:44px;width:320px;max-width:90vw;max-height:70vh;overflow:auto;background:var(--card,#fff);color:var(--ink,#222);border:1px solid var(--line,#ccc);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.25);z-index:9500;display:none}' +
-    '#ntPanel .h{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line,#ddd);font-weight:700}' +
-    '#ntPanel .h button{background:none;border:0;color:var(--accent,#2a6);cursor:pointer;font-size:13px}' +
-    '#ntPanel .it{padding:10px 14px;border-bottom:1px solid var(--line,#eee);cursor:pointer;font-size:14px}#ntPanel .it.u{background:rgba(212,175,55,.14)}#ntPanel .it small{display:block;opacity:.65;margin-top:2px}' +
+    '#ntPanel{position:absolute;right:0;top:100%;margin-top:8px;width:320px;max-width:90vw;max-height:70vh;overflow:auto;background:#fffdf9;color:#22201b;border:1px solid #e4ddcf;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.14);z-index:9500;display:none;text-align:left}' +
+    '[data-theme=dark] #ntPanel{background:#252320;color:#e8e4d8;border-color:#3a372f}' +
+    '#ntPanel .h{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid #e4ddcf;font-weight:700}[data-theme=dark] #ntPanel .h{border-color:#3a372f}' +
+    '#ntPanel .h button{background:none;border:0;box-shadow:none;padding:0;color:#2f9e63;cursor:pointer;font-size:13px;font-weight:600}' +
+    '#ntPanel .it{padding:10px 14px;border-bottom:1px solid #eee8da;cursor:pointer;font-size:14px}[data-theme=dark] #ntPanel .it{border-color:#33302a}' +
+    '#ntPanel .it:last-child{border-bottom:0}#ntPanel .it:hover{background:#f4f1ea}[data-theme=dark] #ntPanel .it:hover{background:#2e2c27}' +
+    '#ntPanel .it.u{background:rgba(212,175,55,.14)}#ntPanel .it small{display:block;opacity:.65;margin-top:2px;font-size:12px}' +
     '#ntPanel .e{padding:18px 14px;opacity:.7;font-size:14px}' +
     '#ntToasts{position:fixed;right:14px;bottom:14px;z-index:9600;display:flex;flex-direction:column;gap:8px;max-width:320px}' +
-    '#ntToasts .t{background:var(--card,#222);color:var(--ink,#fff);border:1px solid var(--line,#555);border-radius:12px;padding:10px 14px;font-size:14px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.3)}';
+    '#ntToasts .t{background:#fffdf9;color:#22201b;border:1px solid #e4ddcf;border-radius:8px;padding:10px 14px;font-size:14px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.18)}' +
+    '[data-theme=dark] #ntToasts .t{background:#252320;color:#e8e4d8;border-color:#3a372f}';
   document.head.appendChild(st);
 
   // ---- sending (used by other scripts) -------------------------------------------------------------------------
