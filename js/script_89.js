@@ -231,6 +231,7 @@
     $('tBack').onclick = drawList;
     scr.querySelectorAll('[data-adj]').forEach(function(sel){ sel.onchange = function(){ if(sel.value) setAdj(sel.dataset.adj, sel.value); }; });
     drawActions(T, C, joined, ss, regOpen);
+    if(S.autoId === S.id){ S.autoId = null; if(isA && joined && ss.k === 'live' && !S.pairing) startPairing(); }
     tickOne();
   }
   function btn(id, label, fn, cls){ var b = document.createElement('button'); b.id = id; b.textContent = label; if(cls) b.className = cls; b.onclick = fn; return b; }
@@ -291,12 +292,12 @@
     var wp = (await kget(lbp + white, true)) || {rating:1200}, bp = (await kget(lbp + black, true)) || {rating:1200};
     var code = genCode();
     var game = {mode:'random', status:'active', fen:new Chess().fen(), turn:'w', announced:std ? 'std' : null, moveLog:[], winner:null, drawOffer:'', clock:freshClock(m.tc),
-      seats:{white:white, black:black}, ratingSnapshot:{white:wp.rating, black:bp.rating}, wantAuction:m.variant === 'auction', wantDouble:m.variant === 'double', tour:{id:tid}};
+      seats:{white:white, black:black}, ratingSnapshot:{white:wp.rating, black:bp.rating}, wantAuction:m.variant === 'auction', wantDouble:m.variant === 'double', tour:{id:tid, next:m.type}};
     if(std) game.variant = 'standard';
     var ok = await kset('hb:game:' + code, game, true);
     if(!ok) return null;
     // the Piece Auction and Double Move hooks rebuild the whole game document, which drops extra fields: tag it afterwards
-    try{ await db.ref('hb/game/' + code + '/tour').set({id:tid}); }catch(e){ console.error(e); try{ await db.ref('hb/game/' + code).remove(); }catch(e2){} return null; }
+    try{ await db.ref('hb/game/' + code + '/tour').set({id:tid, next:m.type}); }catch(e){ console.error(e); try{ await db.ref('hb/game/' + code).remove(); }catch(e2){} return null; }
     return code;
   }
   function enter(code){
@@ -380,19 +381,20 @@
     S.recorded[id] = 1;
     try{ await ref(tid + '/games/' + id).set({w:g.seats.white, b:g.seats.black, res:res}); }catch(e){ console.error(e); S.recorded[id] = 0; }
   }
-  // finishing a tournament game in the board: count it right away and offer a way back
+  // finishing a tournament game in the board: count it right away (the board's own button leads on)
+  document.addEventListener('click', async function(e){
+    var t = e.target && e.target.closest && e.target.closest('#btnTourNext'); if(!t) return;
+    var tid = t.dataset.tid, g = window.gameState, gid = currentGameId;
+    try{ if(g && g.tour && g.status === 'finished' && gid && !S.recorded[gid]) await recordGame(tid, gid, g); }catch(x){ console.error(x); }
+    try{ if(typeof stopPoll === 'function') stopPoll(); if(typeof clearLastGame === 'function') clearLastGame(); }catch(x){}
+    currentGameId = null; S.autoId = tid; window.renderTournaments(tid);
+  });
   setInterval(async function(){
     try{
       var g = window.gameState; if(!g || !g.tour || !g.tour.id || g.status !== 'finished' || !ME || !currentGameId) return;
       var key = g.tour.id + '/' + currentGameId; if(S.recorded[key]) return; S.recorded[key] = 1;
       var r = myRole(g); if(!r) return;
       await recordGame(g.tour.id, currentGameId, g);
-      var b = $('tourBanner'); if(b) b.remove();
-      b = document.createElement('div'); b.id = 'tourBanner';
-      b.innerHTML = '<span>This game counts in the tournament.</span>';
-      var go = document.createElement('button'); go.textContent = 'Back to tournament'; go.onclick = function(){ b.remove(); window.renderTournaments(g.tour.id); };
-      var x = document.createElement('button'); x.className = 'ghost'; x.textContent = 'Close'; x.onclick = function(){ b.remove(); };
-      b.appendChild(go); b.appendChild(x); document.body.appendChild(b);
     }catch(e){ console.error(e); }
   }, 3000);
 
