@@ -1687,10 +1687,16 @@
     }catch(e){ console.error('habit save failed', e); }
   }
   // ---- puzzle bank: your mistakes from every analysed game, kept on this device only (Understand / Puzzles tab)
-  var PKEY = 'pawniac-puzzles-v1', PMAX = 60;
+  var PKEY = 'pawniac-puzzles-v1', PMAX = 300;
+  function isStandardGame(A){
+    var h = A.hdr || {}; if(h.FEN || h.SetUp === '1') return false;
+    var v = String(h.Variant || '').trim().toLowerCase();
+    return !v || v === 'standard' || v === 'chess';
+  }
   function collectPuzzles(A){
     try{
       if(A.puzzSaved || A.notMine) return; A.puzzSaved = true;
+      if(!isStandardGame(A)) return;      // only normal chess from the normal starting position: no Hand & Brain, Auction, Double Move, practice positions, Chess960
       if(!ENGINE || ENGINE.kind !== 'stockfish') return;          // puzzles need the real engine's answers
       var cand = [];
       myIdx(A).forEach(function(i){
@@ -1709,7 +1715,7 @@
         items.push({id:habitKey(A) + ':' + i, fen:fen, me:A.me, best:A.ev[i].best, ok:ok, cp:pov(A, A.ev[i].cp), bestSan:bm.san,
           line:E && E.better ? E.better.line : '', better:E && E.better ? E.better.text : '',
           why:E && E.why ? E.why.map(function(w){ return String(w).replace(/<[^>]+>/g, ''); }).join(' ') : '',
-          played:A.moves[i].san, playedUci:A.stats[i].uci, label:A.stats[i].label, no:mvNo(A, i), t:Date.now(), solved:0, fails:0});
+          played:A.moves[i].san, playedUci:A.stats[i].uci, label:A.stats[i].label, no:mvNo(A, i), t:Date.now(), solved:0, fails:0, std:true});
       });
       if(!items.length) return;
       var old = []; try{ old = JSON.parse(localStorage.getItem(PKEY) || '[]'); }catch(e){}

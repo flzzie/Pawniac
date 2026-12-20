@@ -128,6 +128,14 @@
       if(r.status !== 'confirm') btn.removeAttribute('data-force');
     }catch(e){ console.error(e); msg.textContent = ' Could not start it. Try again.'; }
   }
+  // links this account to "Puzzles from my games" (once) and shows how it is going
+  function gpNote(out, site, user){
+    try{
+      var G = window.PawniacGamePuzzles; if(!G || !out || !user) return;
+      if(!G.account()) G.connect(site, user);
+      var d = document.createElement('div'); d.className = 'c'; out.appendChild(d); G.mount(d, {compact:true});
+    }catch(e){ console.error(e); }
+  }
   function report(R){
     if(R.few) return '<div class="c"><h3>Not enough games yet</h3><p class="hint">I found ' + R.n + ' rated standard ' + (R.n === 1 ? 'game' : 'games') + ' on ' + (R.site || 'Lichess') + '. The report needs at least ' + MIN_GAMES + ' to say anything reliable.</p></div>';
     var d = function(t){ return new Date(t).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}); };
@@ -197,7 +205,7 @@
     }
     box.innerHTML = '<div class="c"><div class="row"><p>Connected as <b>' + esc(u) + '</b></p><button class="secondary" id="lgRe">Refresh</button><button class="secondary" id="lgOff">Disconnect</button></div></div><div id="lgOut"><div class="c"><p class="hint">Reading your games from Lichess...</p></div></div>';
     var out = box.querySelector('#lgOut'), ck = 'pawniac-li-rep-' + u;
-    function show(R, at){ out.onclick = function(e){ var b = e.target.closest && e.target.closest('[data-sp]'); if(b) sprintClick(b); }; out.innerHTML = report(R) + '<p class="hint">Read ' + new Date(at).toLocaleString() + '. Press Refresh to read your games again.</p>'; }
+    function show(R, at){ out.onclick = function(e){ var b = e.target.closest && e.target.closest('[data-sp]'); if(b) sprintClick(b); }; out.innerHTML = report(R) + '<p class="hint">Read ' + new Date(at).toLocaleString() + '. Press Refresh to read your games again.</p>';  gpNote(out, 'lichess', u); }
     function load(){
       out.innerHTML = '<div class="c"><p class="hint">Reading your games...</p></div>';
       fetchGames(u).then(function(games){ var R = analyse(games, u), at = Date.now(); lsSet(ck, JSON.stringify({at: at, R: R})); fbPut(u, at, R); show(R, at); })
