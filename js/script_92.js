@@ -16,7 +16,7 @@
     '.pdn{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.pdn svg{width:150px;flex:0 0 150px}.pdn circle.sg{transition:stroke-width .15s;cursor:pointer}.pdn .ctr{font-size:15px;font-weight:800;fill:currentColor;text-anchor:middle}.pdn .ctr2{font-size:9px;text-anchor:middle}' +
     '.pdn .rows{flex:1;min-width:140px;display:flex;flex-direction:column;gap:2px}.pdn .rw{display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 6px;border-radius:8px;cursor:default}.pdn .rw.on{background:color-mix(in srgb,var(--ink) 10%,transparent)}' +
     '.pdn .rw i{width:10px;height:10px;border-radius:3px;flex:0 0 10px}.pdn .rw em{margin-left:auto;font-style:normal;color:var(--muted)}' +
-    '.phb{display:flex;flex-direction:column;gap:5px}.phb .r{display:grid;grid-template-columns:minmax(70px,130px) 1fr auto;gap:8px;align-items:center;font-size:13px}.phb .t{height:10px;border-radius:5px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}.phb .t i{display:block;height:100%;border-radius:5px;transition:width .5s}' +
+    '.phb{display:flex;flex-direction:column;gap:5px}.phb .r{display:grid;grid-template-columns:minmax(70px,130px) 1fr auto;gap:8px;align-items:center;font-size:13px}.phb .r a{cursor:pointer;text-decoration:underline}.phb .t{height:10px;border-radius:5px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}.phb .t i{display:block;height:100%;border-radius:5px;transition:width .5s}' +
     '.pkpi{display:flex;flex-direction:column;gap:2px}.pkpi .v{font-size:24px;font-weight:800;line-height:1.1}.pkpi .d{font-size:12px}.pkpi .up{color:#3ecf8e}.pkpi .dn{color:#e5484d}.pkpi .fl{color:var(--muted)}.pkpi svg{width:100%;height:34px;margin-top:4px}' +
     '.prange{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.prange button,#screen-dash .prange button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:5px 14px;font-size:13px;cursor:pointer}.prange button.on,#screen-dash .prange button.on{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important}';
   document.head.appendChild(st);
@@ -81,7 +81,7 @@
   function hbars(items, opt){
     opt = opt || {}; var mx = 1, tot = 0; items.forEach(function(x){ if(x.v > mx) mx = x.v; tot += x.v; });
     if(!items.length) return '<p class="hint" style="margin:0">Nothing yet.</p>';
-    return '<div class="phb">' + items.map(function(x, i){ return '<div class="r" title="' + esc(x.name) + ': ' + x.v + '"><span>' + esc(x.name) + '</span><div class="t"><i style="width:' + Math.max(2, Math.round(100 * x.v / mx)) + '%;background:' + (x.color || (opt.color || PAL[0])) + '"></i></div><b>' + (opt.pct ? Math.round(100 * x.v / (tot || 1)) + '%' : fmt(x.v)) + '</b></div>'; }).join('') + '</div>';
+    return '<div class="phb">' + items.map(function(x, i){ return '<div class="r" title="' + esc(x.name) + ': ' + (x.label || x.v) + '"><span>' + (opt.link ? '<a data-u="' + esc(x.name) + '">' + esc(x.name) + '</a>' : esc(x.name)) + '</span><div class="t"><i style="width:' + Math.max(2, Math.round(100 * x.v / mx)) + '%;background:' + (x.color || (opt.color || PAL[0])) + '"></i></div><b>' + (x.label ? esc(x.label) : opt.pct ? Math.round(100 * x.v / (tot || 1)) + '%' : fmt(x.v)) + '</b></div>'; }).join('') + '</div>';
   }
   // ---- KPI tile with sparkline and change against the period before. vals = one value per day, newest last ----
   function kpi(label, vals, opt){
