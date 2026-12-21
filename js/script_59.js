@@ -71,7 +71,7 @@
   }
   var MODES = [
     ['N','Standard','Classic chess with Pawniac ratings, clocks and quick match.'],
-    ['B','Hand & Brain','Brain calls the piece, Hand picks the move. Call the piece or the move and play it.'],
+    ['B','Hand & Brain','The Brain names a piece type. The Hand chooses which piece to move and where.'],
     ['Q','Piece Auction','Bid to win pieces and build your army before the fight starts.'],
     ['R','Double Move','Two moves per turn, no checkmate. Capture the king to win.']
   ];
@@ -79,7 +79,7 @@
     scr.innerHTML =
     '<div class="hm-hero card"><div class="hm-copy">' +
       '<span class="hm-chip">Same board. New rules.</span>' +
-      '<h1>Chess, but every<br>game is different.</h1>' +
+      '<h1>Chess beyond the ordinary.</h1>' +
       '<p>Hand &amp; Brain, Piece Auction, Double Move and standard chess, all in your browser. Every mode has its own rating, and you can review any game afterwards. No download needed.</p>' +
       '<div class="hm-btns"><button id="hmPlay">Play now, it’s free</button><button class="secondary" id="hmBot">Play a bot as a guest</button></div>' +
       '<div class="hint">Sign up takes under a minute, or continue with Discord or Google.</div>' +
