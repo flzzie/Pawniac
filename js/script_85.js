@@ -29,7 +29,7 @@
   var wrap = document.querySelector('.wrap'); if(!wrap) return;
   var scr = document.createElement('div'); scr.id = 'screen-' + KEY; scr.style.display = 'none'; wrap.appendChild(scr);
 
-  var S = {tab:'players', who:null, usage:null, stats:null, err:null, ins:null};
+  var S = {tab:'ov', range:30, ov:null, who:null, usage:null, stats:null, err:null, ins:null};
 
   // ---- leaderboards -------------------------------------------------------------------------------------------------
   async function loadBoards(){
@@ -178,11 +178,59 @@
     return h;
   }
 
+  // ---- overview: charts over time ---------------------------------------------------------------------------------------
+  async function loadOv(){
+    var P = function(p){ return val(p).catch(function(){ return null; }); };
+    var r = await Promise.all([P('hb/usageDay'), P('hb/featDay'), P('hb/profile'), P('hb/usage'), fetch('https://home.pawniac-support.workers.dev/stats').then(function(x){ return x.ok ? x.json() : null; }).catch(function(){ return null; }), P('hb/envStat')]);
+    S.ov = {ud:r[0] || {}, feat:r[1] || {}, prof:r[2] || {}, usage:r[3] || {}, site:r[4], env:r[5] || {}, at:Date.now()};
+  }
+  function dayKeys(n){ var o = []; for(var i = n - 1; i >= 0; i--) o.push(new Date(Date.now() - i * DAY).toISOString().slice(0, 10)); return o; }
+  var GNAME = {g_standard:'Standard games', g_hb:'Hand and Brain games', g_auction:'Auction games', g_double:'Double games', g_team:'Team games', g_bot:'Bot games'};
+  var FNAME = {lobby:'Find a game', leaderboard:'Leaderboard', bot:'Play a bot', watch:'Watch', quiz:'Quiz', puzzle:'Puzzles', predict:'Predict', minigames:'Mini games', analyze:'Analyze', achievements:'Achievements', improve:'Improve'};
+  function overview(O){
+    var C = window.PawniacCharts; if(!C) return '<div class="c"><p class="bad">Charts did not load. Reload the page.</p></div>';
+    var n = S.range, days = dayKeys(n), lab = days.map(function(d){ return d.slice(5); });
+    var act = days.map(function(d){ var c = 0; Object.keys(O.ud).forEach(function(u){ var x = (O.ud[u] || {})[d]; if(x && (num(x.m) > 0 || num(x.a) > 0)) c++; }); return c; });
+    var minu = days.map(function(d){ var t = 0; Object.keys(O.ud).forEach(function(u){ var x = (O.ud[u] || {})[d]; if(x) t += num(x.m); }); return t; });
+    var ana = days.map(function(d){ var t = 0; Object.keys(O.ud).forEach(function(u){ var x = (O.ud[u] || {})[d]; if(x) t += num(x.a); }); return t; });
+    var sign = days.map(function(d){ var t = 0; Object.keys(O.prof).forEach(function(u){ var j = (O.prof[u] || {}).joined; if(typeof j === 'number' && new Date(j).toISOString().slice(0, 10) === d) t++; }); return t; });
+    var gs = days.map(function(d){ var t = 0, f = O.feat[d] || {}; Object.keys(GNAME).forEach(function(k){ t += num(f[k]); }); return t; });
+    var h = '<div class="c"><div class="row" style="justify-content:space-between"><div class="prange">' + [7, 30, 90].map(function(r){ return '<button data-range="' + r + '" class="' + (S.range === r ? 'on' : '') + '">Last ' + r + ' days</button>'; }).join('') + '</div><div class="row"><span class="hint">Updated ' + esc(ago(O.at)) + '</span><button class="secondary" id="ovRefresh">Refresh</button></div></div>' +
+      '<div class="grid" style="margin-top:6px">' +
+      C.kpi('New players', sign) + C.kpi('Active players per day', act, {avg:true, fmt:function(v){ return Math.round(v * 10) / 10; }}) +
+      C.kpi('Active hours', minu.map(function(m){ return m / 60; }), {fmt:function(v){ return Math.round(v * 10) / 10; }}) + C.kpi('Games started', gs) + C.kpi('Games analysed', ana) + '</div></div>';
+    h += '<div class="c"><div class="k">Players per day</div>' + C.line({labels:lab, full:days, series:[{name:'Active players', vals:act}, {name:'New players', vals:sign}]}) + '<p class="hint">Hover for exact numbers. Click a name to hide or show a line. Days are UTC. Activity is counted from the day tracking began.</p></div>';
+    h += '<div class="c"><div class="k">Games and analysis per day</div>' + C.line({labels:lab, full:days, series:[{name:'Games started', vals:gs}, {name:'Games analysed', vals:ana}]}) + '</div>';
+    var ft = {}; days.forEach(function(d){ var f = O.feat[d] || {}; Object.keys(f).forEach(function(k){ if(FNAME[k]) ft[k] = (ft[k] || 0) + num(f[k]); }); });
+    var top = Object.keys(ft).sort(function(a, b){ return ft[b] - ft[a]; });
+    h += '<div class="c"><div class="k">What players open</div>' + (top.length ? C.line({labels:lab, full:days, h:200, series:top.slice(0, 6).map(function(k, i){ return {name:FNAME[k], vals:days.map(function(d){ return num((O.feat[d] || {})[k]); }), area:false, on:i < 4}; })}) + '<div style="margin-top:8px">' + C.hbars(top.map(function(k){ return {name:FNAME[k], v:ft[k]}; })) + '</div><p class="hint">Page opens in the last ' + n + ' days, all players together.</p>' : '<p class="hint">Nothing yet.</p>') + '</div>';
+    var W = O.site;
+    if(W && W.n){
+      var L = function(o, ren){ return Object.keys(o || {}).sort(function(a, b){ return o[b] - o[a]; }).map(function(k){ return {name:ren ? ren(k) : k, v:o[k]}; }); };
+      var cn = function(k){ if(k === '??') return 'Unknown'; try{ return (new Intl.DisplayNames(['en'], {type:'region'})).of(k) || k; }catch(e){ return k; } };
+      var dv = function(k){ return k === 'desktop' ? 'Computer' : k === 'mobile' ? 'Mobile' : k === 'tablet' ? 'Tablet' : k; };
+      var top8 = function(a){ if(a.length <= 8) return a; var t = a.slice(7).reduce(function(x, y){ return x + y.v; }, 0); return a.slice(0, 7).concat([{name:'Others', v:t}]); };
+      h += '<div class="c"><div class="k">Who visits, all visitors</div><p class="hint" style="margin:0">' + W.n + ' different visitors since ' + esc(d0(Date.parse(W.since) || O.at)) + ', each counted once.</p>' +
+        '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:6px"><div><h3>Device</h3>' + C.donut(L(W.dev, dv), {label:'visitors'}) + '</div><div><h3>Browser</h3>' + C.donut(top8(L(W.br)), {label:'visitors'}) + '</div><div><h3>Continent</h3>' + C.donut(L(W.ct), {label:'visitors'}) + '</div><div><h3>System</h3>' + C.donut(top8(L(W.os)), {label:'visitors'}) + '</div></div>' +
+        '<h3 style="margin-top:10px">Top countries</h3>' + C.hbars(L(W.c, cn).slice(0, 12), {pct:true}) + '<h3 style="margin-top:10px">Where they came from</h3>' + C.hbars(L(W.ref).slice(0, 8), {pct:true, color:C.PAL[2]}) + '</div>';
+    } else h += '<div class="c"><div class="k">Who visits</div><p class="hint">Could not read the visitor counter. Check that the worker is updated and VISIT_STATS is connected.</p></div>';
+    var cnt = {}, nd = 0; Object.keys(O.env).forEach(function(u){ Object.keys(O.env[u] || {}).forEach(function(d){ cnt[d] = (cnt[d] || 0) + 1; nd++; }); });
+    if(nd) h += '<div class="c"><div class="k">Signed in players, devices</div>' + C.donut(Object.keys(cnt).sort(function(a, b){ return cnt[b] - cnt[a]; }).map(function(k){ return {name:k === 'desktop' ? 'Computer' : k === 'mobile' ? 'Mobile' : 'Tablet', v:cnt[k]}; }), {label:'devices'}) + '</div>';
+    var tp = Object.keys(O.usage).map(function(u){ return {u:u, m:num(O.usage[u].m)}; }).filter(function(x){ return x.m > 0; }).sort(function(a, b){ return b.m - a.m; }).slice(0, 8);
+    h += '<div class="c"><div class="k">Most active players, total time</div>' + C.hbars(tp.map(function(x){ return {name:x.u, v:Math.round(x.m / 6) / 10}; }), {color:C.PAL[1]}) + '<p class="hint">Hours on the site. Click Leaderboards for the full list.</p></div>';
+    return h;
+  }
+  function wireOv(){
+    scr.querySelectorAll('[data-range]').forEach(function(b){ b.onclick = function(){ S.range = +b.getAttribute('data-range'); frame(overview(S.ov)); wireOv(); }; });
+    var rf = $('ovRefresh'); if(rf) rf.onclick = function(){ S.ov = null; draw(); };
+  }
+
   // ---- page ---------------------------------------------------------------------------------------------------------
   function frame(inner){
-    scr.innerHTML = '<div class="dp"><div class="c"><h2>Dashboard</h2><p class="hint">Staff only. Read only.</p><div class="tabs"><button data-tab="players" class="' + (S.tab === 'players' ? 'on' : 'secondary') + '">Players</button><button data-tab="boards" class="' + (S.tab === 'boards' ? 'on' : 'secondary') + '">Leaderboards</button><button data-tab="ins" class="' + (S.tab === 'ins' ? 'on' : 'secondary') + '">Insights</button></div></div>' + inner + '</div>';
+    scr.innerHTML = '<div class="dp"><div class="c"><h2>Dashboard</h2><p class="hint">Staff only. Read only.</p><div class="tabs"><button data-tab="ov" class="' + (S.tab === 'ov' ? 'on' : 'secondary') + '">Overview</button><button data-tab="players" class="' + (S.tab === 'players' ? 'on' : 'secondary') + '">Players</button><button data-tab="boards" class="' + (S.tab === 'boards' ? 'on' : 'secondary') + '">Leaderboards</button><button data-tab="ins" class="' + (S.tab === 'ins' ? 'on' : 'secondary') + '">Insights</button></div></div>' + inner + '</div>';
     scr.querySelectorAll('[data-tab]').forEach(function(b){ b.onclick = function(){ S.tab = b.getAttribute('data-tab'); S.who = null; draw(); }; });
     scr.querySelectorAll('[data-u]').forEach(function(a){ a.onclick = function(){ open(a.getAttribute('data-u')); }; });
+    if(window.PawniacCharts){ window.PawniacCharts.wire(scr); window.PawniacCharts.fit(scr); }
   }
   var NAMES = null;
   async function allNames(){
@@ -201,6 +249,12 @@
   }
   async function draw(){
     if(!admin()){ frame('<div class="c"><p>This page is only for staff.</p></div>'); return; }
+    if(S.tab === 'ov'){
+      frame('<div class="c"><p class="hint">Loading the charts...</p></div>');
+      try{ if(!S.ov) await loadOv(); frame(overview(S.ov)); wireOv(); }
+      catch(e){ console.error(e); frame('<div class="c"><p class="bad">Could not load (' + esc(e.code || 'error') + '). Publish the latest Firebase rules and reload.</p></div>'); }
+      return;
+    }
     if(S.tab === 'ins'){
       frame('<div class="c"><p class="hint">Loading...</p></div>');
       try{ if(!S.ins) await loadIns(); frame(insights(S.ins)); }
@@ -227,7 +281,7 @@
   window.renderDashboard = function(){
     if(typeof stopPoll === 'function') stopPoll();
     showScreen(KEY);
-    S.usage = null; S.stats = null; S.ins = null; S.who = null; S.tab = 'players'; draw(); window.scrollTo(0, 0);
+    S.usage = null; S.stats = null; S.ins = null; S.ov = null; S.who = null; S.tab = 'ov'; draw(); window.scrollTo(0, 0);
   };
   var prevShow = window.showScreen;
   window.showScreen = function(n){ prevShow(n); scr.style.display = (n === KEY) ? 'block' : 'none'; if(n !== KEY){ var a = document.querySelector('#navbar [data-nav="' + KEY + '"]'); if(a) a.classList.remove('active'); } else { document.querySelectorAll('#navbar [data-nav]').forEach(function(a){ a.classList.toggle('active', a.dataset.nav === KEY); }); } };
