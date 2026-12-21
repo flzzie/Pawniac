@@ -1141,7 +1141,7 @@ function drawGame(){
     }
     panelHtml += `<div class="result-banner">${resultText}${extra}</div>`;
     if(me && g.tour && g.tour.id){      // tournament game: no rematch, go on in the tournament
-      panelHtml += '<button class="full-btn" id="btnTourNext" data-tid="' + String(g.tour.id).replace(/[^A-Za-z0-9_-]/g,'') + '">' + (g.tour.next === 'swiss' ? 'Tournament standings' : 'Find next game') + '</button>';
+      panelHtml += '<button class="full-btn" id="btnTourNext" data-tid="' + String(g.tour.id).replace(/[^A-Za-z0-9_-]/g,'') + '">' + 'Back to tournament' + '</button>';
     } else if(me){
       if(g.rematchOffer==='declined'){
         panelHtml += '<div class="status-msg">Rematch declined.</div>';

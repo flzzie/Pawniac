@@ -103,6 +103,9 @@
     '#screen-tour .tp .rk{font-weight:800;width:34px}#screen-tour .tp .r1{color:#c9a227}#screen-tour .tp .r2{color:#9a9a9a}#screen-tour .tp .r3{color:#b0723a}' +
     '[data-theme=dark] #screen-tour .tp .th,[data-theme=dark] #screen-tour .tp .pod>div{border-color:#3a372f}[data-theme=dark] #screen-tour .tp .chip{border-color:#4a463b}[data-theme=dark] #screen-tour .tp .pr{border-color:#33302a}' +
     '@media(max-width:760px){#screen-tour .tp .tg{grid-template-columns:1fr}#screen-tour .tp .th h1{font-size:26px}}' +
+    '#tourBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9000;max-width:94vw;background:#fffdf9;color:#22201b;border:1px solid #e4ddcf;border-radius:12px;padding:10px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.18);font-size:14px}' +
+    '#tourBar .ti{display:flex;gap:12px;align-items:center;flex-wrap:wrap}#tourBar .ta{display:flex;gap:8px;align-items:center}#tourBar button{padding:7px 14px;font-size:13px}' +
+    '[data-theme=dark] #tourBar{background:#252320;color:#e8e4d8;border-color:#3a372f}' +
     '#screen-tour .tp .me{background:rgba(212,175,55,.12)}#screen-tour .tp .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}' +
     '#tourBanner{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9000;background:#fffdf9;color:#22201b;border:1px solid #e4ddcf;border-radius:14px;padding:12px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.35)}' +
     '#screen-tour .tp select option{background:#fffdf9;color:#22201b}' +
@@ -347,9 +350,9 @@
   }
 
   // ---------------------------------------------------------------------------------------------------------------- arena pairing
-  function startPairing(){ S.pairing = true; S.pairId = S.id; S.hb = 0; S.pairT = 0; drawActions(S.T, compute(S.T), true, statusOf(S.T.meta, S.T), true); beat(); }
+  function startPairing(){ S.pairing = true; S.pairId = S.id; S.keep = S.id; S.hb = 0; S.pairT = 0; drawActions(S.T, compute(S.T), true, statusOf(S.T.meta, S.T), true); beat(); }
   async function stopPairing(removeWait){
-    S.pairing = false;
+    S.pairing = false; if(removeWait) S.keep = null;
     if(removeWait && S.id && ME){ try{ await ref(S.id + '/wait/' + ME.username).remove(); }catch(e){} }
     if(S.view === 'one' && S.T) drawActions(S.T, compute(S.T), !!(S.T.players && S.T.players[ME.username]), statusOf(S.T.meta, S.T), true);
   }
@@ -411,7 +414,7 @@
     var tid = t.dataset.tid, g = window.gameState, gid = currentGameId;
     try{ if(g && g.tour && g.status === 'finished' && gid && !S.recorded[gid]) await recordGame(tid, gid, g); }catch(x){ console.error(x); }
     try{ if(typeof stopPoll === 'function') stopPoll(); if(typeof clearLastGame === 'function') clearLastGame(); }catch(x){}
-    currentGameId = null; S.autoId = tid; window.renderTournaments(tid);
+    currentGameId = null; S.autoId = (S.keep === tid) ? tid : null; window.renderTournaments(tid);
   });
   setInterval(async function(){
     try{
@@ -421,6 +424,50 @@
       await recordGame(g.tour.id, currentGameId, g);
     }catch(e){ console.error(e); }
   }, 3000);
+
+
+  // ---- tournament bar on the board: rank, points, time left, and the way on after a game ------------------------------------------------
+  var BAR = {tid:null, T:null, off:null, el:null, count:0, cancelled:null};
+  function barFollow(tid){
+    if(BAR.tid === tid) return;
+    if(BAR.off){ try{ BAR.off(); }catch(e){} BAR.off = null; }
+    BAR.tid = tid; BAR.T = null; BAR.count = 0; if(!tid) return;
+    var r = ref(tid), cb = r.on('value', function(sn){ BAR.T = sn.val(); }, function(){});
+    BAR.off = function(){ r.off('value', cb); };
+  }
+  function barHide(){ if(BAR.el){ BAR.el.remove(); BAR.el = null; } }
+  setInterval(function(){
+    try{
+      var g = window.gameState, gs = $('screen-game'), on = g && g.tour && g.tour.id && ME && gs && gs.style.display === 'block';
+      if(!on){ barHide(); barFollow(null); return; }
+      var tid = g.tour.id; barFollow(tid);
+      var T = BAR.T; if(!T || !T.meta) return;
+      var m = T.meta, me = ME.username, C = compute(T), n = now(), isA = m.type === 'arena', fin = g.status === 'finished';
+      var idx = -1; C.rows.forEach(function(t, i){ if(t.u === me) idx = i; });
+      var row = idx >= 0 ? C.rows[idx] : null, end = isA ? m.start + m.dur * 60000 : 0, liveA = isA && n >= m.start && n < end && m.status !== 'finished';
+      if(!BAR.el){ BAR.el = document.createElement('div'); BAR.el.id = 'tourBar'; document.body.appendChild(BAR.el); }
+      var info = '<b>' + esc(m.name) + '</b> <span>' + (row ? 'Rank ' + (idx + 1) + ' of ' + C.rows.length + ' &middot; ' + row.pts + ' pts' + (row.hot ? ' &middot; double points' : '') : 'No points yet') + '</span>' +
+        (isA ? '<span>' + (liveA ? left(end - n) + ' left' : 'Arena ended') + '</span>' : '<span>Round ' + C.rounds.length + ' of ' + m.rounds + '</span>');
+      var acts = '';
+      if(fin){
+        if(isA && liveA && S.keep === tid && BAR.cancelled !== currentGameId){
+          if(!BAR.count || BAR.gid !== currentGameId){ BAR.count = 6; BAR.gid = currentGameId; BAR.last = Date.now(); }
+          if(Date.now() - BAR.last >= 1000){ BAR.count--; BAR.last = Date.now(); }
+          if(BAR.count <= 0){ BAR.count = 0; BAR.cancelled = currentGameId; S.autoId = tid; window.renderTournaments(tid); return; }
+          acts = '<span>Next game in ' + BAR.count + '</span><button id="tbNow">Play now</button><button class="secondary" id="tbStop">Stop</button>';
+        } else if(isA && liveA) acts = '<button id="tbNow">Find next game</button>';
+        acts += '<button class="secondary" id="tbStand">Standings</button>';
+      }
+      var h = '<div class="ti">' + info + '</div>' + (acts ? '<div class="ta">' + acts + '</div>' : '');
+      if(BAR.el.getAttribute('data-h') !== h){
+        BAR.el.setAttribute('data-h', h); BAR.el.innerHTML = h;
+        var q = function(i){ return BAR.el.querySelector(i); };
+        if(q('#tbNow')) q('#tbNow').onclick = function(){ BAR.cancelled = currentGameId; S.keep = tid; S.autoId = tid; window.renderTournaments(tid); };
+        if(q('#tbStop')) q('#tbStop').onclick = function(){ BAR.cancelled = currentGameId; S.keep = null; BAR.el.removeAttribute('data-h'); };
+        if(q('#tbStand')) q('#tbStand').onclick = function(){ BAR.cancelled = currentGameId; S.autoId = null; window.renderTournaments(tid); };
+      }
+    }catch(e){ console.error(e); }
+  }, 500);
 
   // ---------------------------------------------------------------------------------------------------------------- admin: rounds, results, finalize
   async function ratingsFor(m, players){
