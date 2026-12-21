@@ -220,10 +220,13 @@
     var res = await Promise.all([get('hb/lab/tickets'), get('hb/lab/volunteers'), get('hb/lab/reviewers'), get('hb/notify')]);
     var T = res[0] || {}, V = res[1] || {}, R = res[2] || {}, N = res[3] || {}, ids = Object.keys(T), c = {open:0, claimed:0, answered:0}, wait = 0, wn = 0, tag = {};
     ids.forEach(function(id){ var t = T[id]; c[t.status] = (c[t.status] || 0) + 1; if(t.status === 'open'){ wait += Date.now() - num(t.ts); wn++; } if(t.answer) (t.answer.tags || []).forEach(function(x){ tag[x] = (tag[x] || 0) + 1; }); });
+    var rv = {}; ids.forEach(function(id){ var t = T[id], by = t && t.answer && t.answer.by; if(!by) return; var o = rv[by] || (rv[by] = {n:0, up:0, down:0}); o.n++; if(t.rated === 1) o.up++; else if(t.rated === -1) o.down++; });
+    var rvk = Object.keys(rv).sort(function(a, b){ return rv[b].n - rv[a].n; });
     var pend = Object.keys(V).filter(function(k){ return !R[k]; });
     var top = Object.keys(tag).sort(function(a, b){ return tag[b] - tag[a]; }).slice(0, 5);
     body.innerHTML = '<div class="kpi"><div><b>' + c.open + '</b>tickets waiting</div><div><b>' + (wn ? ago(Date.now() - wait / wn) : 'none') + '</b>average wait</div><div><b>' + Object.keys(R).length + '</b>reviewers</div><div><b>' + c.answered + '</b>answers sent</div><div><b>' + Object.keys(N).length + '</b>email sign-ups</div></div>' +
       '<div class="it"><b>Volunteers waiting for approval (' + pend.length + ')</b>' + (pend.length ? pend.map(function(k){ var v = V[k]; return '<div class="r"><span>' + esc(k) + ', about ' + esc(v.rating) + (v.note ? ': ' + esc(v.note) : '') + '</span><button data-ok="' + esc(k) + '">Approve</button></div>'; }).join('') : '<div class="hint" style="margin:0">None.</div>') + '</div>' +
+      '<div class="it"><b>Review quality by volunteer</b>' + (rvk.length ? rvk.map(function(k){ var o = rv[k], r = o.up + o.down; return '<div class="r"><span>' + esc(k) + ': ' + o.n + ' answered, ' + o.up + ' helpful, ' + o.down + ' not clear' + (r ? ' (' + Math.round(100 * o.up / r) + '% helpful)' : ', not rated yet') + '</span></div>'; }).join('') : '<div class="hint" style="margin:0">No answers yet.</div>') + '</div>' +
       '<div class="it"><b>Most common tags</b><div class="hint" style="margin:0">' + (top.length ? top.map(function(x){ return esc(x) + ' (' + tag[x] + ')'; }).join(', ') : 'No answers yet.') + '</div></div>';
     body.onclick = async function(e){
       var b = e.target.closest('[data-ok]'); if(!b) return; var k = b.getAttribute('data-ok'); b.disabled = true;

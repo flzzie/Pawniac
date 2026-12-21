@@ -109,7 +109,7 @@
       S.seen = {}; list.forEach(function(x){ S.seen[x.k] = 1; });
       S.items = list; S.loaded = true; drawBell(); if(S.open) drawPanel();
     }, function(){});
-    S.scanT = setInterval(scan, 60000); setTimeout(scan, 4000);
+    S.scanT = setInterval(scan, 60000); setTimeout(scan, 4000); setTimeout(dailyRemind, 6000);
   }
 
   // ---- tournaments: made by my own browser -------------------------------------------------------------------
@@ -136,6 +136,21 @@
           if(last && n - (rs[last].at || 0) < 86400000 && !S.seen['t_' + id + '_r' + last]) await put('t_' + id + '_r' + last, m.name + ': round ' + last + ' has started.', link);
         }
       }
+    }catch(e){ console.error(e); }
+  }
+  // Improve: once a day, if you have a Check-Up and have not trained today yet
+  async function dailyRemind(){
+    var u = S.user; if(!u || !S.loaded) return;
+    try{
+      var day = window.PawniacDaily ? window.PawniacDaily.dayKey(0) : new Date().toISOString().slice(0, 10), key = 'daily_' + day;
+      if(S.seen[key]) return;
+      var ls = 'pawniac-daily-remind'; try{ if(localStorage.getItem(ls) === day) return; }catch(e){}
+      var rec = (await db.ref('hb/lab/record/' + u + '/ts').once('value')).val(); if(!rec) return;       // no Check-Up yet: nothing to train
+      var tr = (await db.ref('hb/lab/record/' + u + '/train').once('value')).val() || {};
+      try{ localStorage.setItem(ls, day); }catch(e){}
+      if(tr.last === day) return;
+      var live = tr.last && (Date.parse(day) - Date.parse(tr.last)) / 864e5 <= 2 ? (+tr.n || 0) : 0;
+      await put(key, live >= 2 ? "Keep your " + live + "-day streak: today's training is ready." : "Today's training is ready.", 'improve');
     }catch(e){ console.error(e); }
   }
   async function put(k, text, link){
