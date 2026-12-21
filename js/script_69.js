@@ -1,4 +1,4 @@
-// Pawniac Improve: Check-Up, Record and Daily Training (staff preview for now).
+// Pawniac Improve: Check-Up, Record and Daily Training.
 // Bank: js/checkup_bank.js, window.PAWNIAC_CHECKUP = [{i,f,s,r,a,t}] (engine-picked, one clear best move each).
 // Saved at hb/lab/record/<username> (private: only you and staff can read it).
 (function(){
@@ -171,13 +171,14 @@
     state.seen[p.i] = 1;
   }
   async function saveSkills(patch, state){
+    var owner = me();
     var skills = {seen: state.seen, evidence: state.evidence};
     try{ await save(Object.assign({skills: skills}, patch)); }
     catch(e){
       // Older database rules can reject the new field. Keep core progress working.
-      if(e.code !== 'PERMISSION_DENIED') throw e;
+      if(owner !== me() || e.code !== "PERMISSION_DENIED") throw e;
       await save(patch);
-      try{ localStorage.setItem('pawniac-skills-' + me(), JSON.stringify(skills)); }catch(ignore){}
+      try{ localStorage.setItem('pawniac-skills-' + owner, JSON.stringify(skills)); }catch(ignore){}
     }
   }
   function ckRange(e, n){ var m = n <= 2 ? 300 : Math.max(50, Math.min(220, 380 / Math.sqrt(n))); return [Math.max(LO, Math.round((e - m) / 50) * 50), Math.min(HI, Math.round((e + m) / 50) * 50)]; }
@@ -218,7 +219,6 @@
       try{ playWinSound(); }catch(e){}
       var est = {}, ans = {};
       AREAS.forEach(function(a){ est[a] = Math.round(state.target[a] / 10) * 10; ans[a] = state.out[a].length; });
-      ckClear();
       var evidence = {};
       AREAS.forEach(function(a){
         evidence[a] = state.out[a].filter(function(x){ return x !== 'g'; }).length;
@@ -474,6 +474,22 @@
       return '<p class="hint" style="margin:0">' + bits.join(' ') + ' Level change: ' + ch.join(', ') + '.</p>';
     }catch(e){ return ''; }
   }
+  // Retry the same result without replaying the session or issuing rewards twice.
+  async function saveResult(el, patch, state){
+    var owner = me();
+    while(owner && owner === me()){
+      el.innerHTML = '<p role="status">Saving your progress…</p>';
+      try{
+        await saveSkills(patch, state);
+        return owner === me();
+      }catch(e){
+        if(owner !== me()) return false;
+        el.innerHTML = '<div role="alert">Could not save your progress. Check your connection and retry before leaving this page. <button id="lbRetry">Retry save</button></div>';
+        await new Promise(function(resolve){ el.querySelector('#lbRetry').onclick = resolve; });
+      }
+    }
+    return false;
+  }
   function train(el, rec){
     training(el, rec, async function(res){
       var t = today(), tr = rec.train || {}, gp = gapDays(tr.last || '', t), fm = tr.fm, n;
@@ -482,7 +498,7 @@
       var sp = Object.assign({}, rec.sprint || {area: a, start: t, days: 0}); if(tr.last !== t) sp.days = Math.min(28, num(sp.days) + 1);
       var patch = { est: est, sprint: sp, train: Object.assign({ last: t, n: n, best: Math.max(num(tr.best), n) }, fm ? { fm: fm } : {}) };
       patch['hist/' + t] = { c: res.good, t: res.total, a: a };
-      try{ await saveSkills(patch, res.state); }catch(e){ console.error(e); }
+      if(!await saveResult(el, patch, res.state)) return;
       try{ if(window.PawniacStreak) window.PawniacStreak.touch(); }catch(e){}
       try{ if(window.ImproveCredits && tr.last !== t) await window.ImproveCredits.add(1); }catch(e){}
       var fresh = (await load()) || rec;
@@ -497,7 +513,8 @@
       var nxt = ranked(est).filter(function(x){ return x.a !== a; })[0].a;
       var patch = { est: est, sprint: { area: nxt, start: t, days: 0, startEst: num(est[nxt], START) } };
       patch['sprints/' + Date.now().toString(36)] = { area: a, from: before, to: after, ts: firebase.database.ServerValue.TIMESTAMP };
-      try{ await saveSkills(patch, res.state); if(window.ImproveCredits) await window.ImproveCredits.add(5); }catch(e){ console.error(e); }
+      if(!await saveResult(el, patch, res.state)) return;
+      try{ if(window.ImproveCredits) await window.ImproveCredits.add(5); }catch(e){ console.error(e); }
       var d = after - before, fresh = (await load()) || rec;
       el.innerHTML = '<div class="ck"><div class="lab-card" style="align-items:center;text-align:center;gap:8px"><div class="kick">Sprint finished: ' + esc(a) + '</div>' +
         '<div style="font-size:42px;font-weight:800;letter-spacing:-1px">' + before + ' <span class="muted">to</span> <span style="color:var(--accent)">' + after + '</span></div>' +
@@ -527,7 +544,9 @@
     var state = skillState(r);
     Object.assign(state.seen, res.seen);
     state.evidence = res.evidence;
-    try{ await saveSkills(patch, state); if(window.ImproveCredits && !num(r.n)) await window.ImproveCredits.add(5); }catch(e){ console.error(e); }
+    if(!await saveResult(el, patch, state)) return;
+    ckClear();
+    try{ if(window.ImproveCredits && !num(r.n)) await window.ImproveCredits.add(5); }catch(e){ console.error(e); }
     var fresh = (await load()) || { est: res.est, ans: res.ans, miss: res.miss, sprint: patch.sprint };
     view(el, fresh);
     try{ window.dispatchEvent(new Event('improve-checkup-done')); }catch(e){}

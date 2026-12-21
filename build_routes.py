@@ -139,9 +139,9 @@ ROUTES = [
                "In a Swiss tournament everyone plays the same number of rounds and is paired against players with a similar score. Each round starts when the organizer starts it.",
                "Tournaments can be played in Standard chess, Piece Auction, Double Move or Hand and Brain, at bullet, blitz or rapid time controls. Games are rated, you can join an Arena late, and anyone can watch the games live."]),
     dict(path="improve", nav="Improve", sitemap=True, title="Pawniac | Improve at Chess with Free Feedback and a Plan",
-         desc="Rated under 2000? Take a short check-up to see what you do well and where you struggle, get free reviews from real players, and follow an automatic plan.", h="Improve at chess",
+         desc="Try the Improve public beta. Take a free Check-Up, follow daily training, find practice partners and request community reviews.", h="Improve at chess",
          text=["Improve starts with a short check-up. It looks at how you play and at your own games to show what you do well and where you struggle, in plain words.",
-               "Real chess players from the community review your games for free and write you feedback. You also get an automatic plan for what to work on, and daily training to follow it.",
+               "You can request feedback on your games when volunteer reviewers are available. You also get an automatic plan for what to work on, and daily training to follow it.",
                "It is built for players rated under 2000, from beginners up, but anyone who wants to know what to practise next can use it."]),
 ]
 

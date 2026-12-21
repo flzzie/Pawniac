@@ -1,6 +1,4 @@
 // pawniac.fun/improve  (Pawniac Improve).
-// Everyone sees "Coming soon" with an email box (hb/notify/<email key>, write only, read by staff).
-// Staff (pawniac_is_admin) see the work-in-progress board instead, with a "view as visitor" switch.
 // NOTE: this is a screen in a public static site, so the hiding is for the interface only. Nothing private is stored here.
 (function(){
   'use strict';
@@ -8,9 +6,7 @@
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function admin(){ try{ return !!(window.pawniacIsAdmin && window.pawniacIsAdmin()); }catch(e){ return false; } }
-  function emailKey(e){ return e.toLowerCase().replace(/\./g, ',').replace(/[#$\[\]\/]/g, '_'); }
-  var EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
-  var asVisitor = false, signups = null, invited = false, invites = null, invMsg = '';
+  var asVisitor = false;
 
   var css = '#screen-improve,#improvePublic{--bg:#f4f1ea;--ink:#22201b;--muted:#7a766c;--line:#d9d3c4;--accent:#1f6f5c}' +
     '[data-theme=dark] #screen-improve,[data-theme=dark] #improvePublic{--bg:#1b1a17;--ink:#e8e4d8;--muted:#a39c8c;--line:#3a372f;--accent:#4fb59a}' +
@@ -109,20 +105,9 @@
   var pub = document.createElement('div'); pub.id = 'improvePublic'; pub.style.cssText = 'display:none;position:fixed;inset:0;z-index:9000;overflow:auto;padding:24px 16px';
   document.body.appendChild(pub);
 
-  function radarSvg(){
-    var ax = ['Tactics','Calculation','Strategy','Opening','Defence','Endgame'], cx = 190, cy = 165, R = 120, g = '', l = '';
-    function P(i, v){ var a = -Math.PI / 2 + i * Math.PI / 3; return [cx + R * v * Math.cos(a), cy + R * v * Math.sin(a)]; }
-    [.33, .66, 1].forEach(function(v){ g += '<polygon class="gr" points="' + ax.map(function(_, i){ return P(i, v).map(function(n){ return n.toFixed(0); }).join(','); }).join(' ') + '"/>'; });
-    ax.forEach(function(t, i){ var e = P(i, 1.2), an = e[0] < cx - 5 ? 'end' : e[0] > cx + 5 ? 'start' : 'middle'; l += '<text x="' + e[0].toFixed(0) + '" y="' + (e[1] + 4).toFixed(0) + '" text-anchor="' + an + '">' + t + '</text>'; });
-    return '<svg class="iradar" viewBox="0 0 380 330" role="img" aria-label="A skill radar that changes as a player improves">' + g + '<path class="pol" d="M190 40 L300 108 L286 228 L190 292 L92 232 L78 112 Z"/>' + l + '</svg>';
-  }
-  function form(){
-    var me = ''; try{ me = (typeof ME !== 'undefined' && ME && ME.username) ? ME.username : ''; }catch(e){}
-    return '<div class="imp-seg" id="impSeg" role="radiogroup" aria-label="How should we reach you"><label><input type="radio" name="impKind" value="email" checked><span>Email</span></label><label><input type="radio" name="impKind" value="user"><span>Username</span></label></div>' +
-      '<form id="impForm"><input type="email" id="impMail" placeholder="you@example.com" autocomplete="email" maxlength="254" aria-label="Email address" data-me="' + esc(me) + '" required><button type="submit" id="impGo">Save my spot</button></form>' +
-      '<div id="impWho" class="hint" style="display:none"></div>' +
-      '<div id="impAuth" style="display:none"><div class="hint" style="margin-bottom:8px">Log in or sign up to register with your username.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="secondary" id="impLogin">Log in</button><button type="button" id="impSign">Sign up free</button></div></div>' +
-      '<div id="impMsg" class="hint" role="status"></div><div class="hint" id="impNote">One email when your spot opens. Nothing else.</div>';
+  function actions(){
+    if(loggedIn()) return '';
+    return '<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="impSign">Sign up free</button><button class="secondary" id="impLogin">Log in</button></div>';
   }
   // a real position where a natural-looking move (…g6) is a mistake: Black thinks, plays it, red question mark, rewind (engine: -0.5 before, +2.1 for White after)
   var FEN = 'rn1qkbnr/ppp2ppp/3p4/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R';
@@ -152,10 +137,10 @@
   function statsHtml(){ return '<div class="istats" id="impStats"></div>'; }
   function visitorHtml(note){
     return '<div class="imp wide">' + bgPieces() +
-      '<div class="itop"><span class="imp-pill">Coming soon</span><span class="imp-pill" style="border-color:var(--gold);color:var(--gold)">Invite-only start</span></div>' +
-      '<div class="ih"><div><h2>Stop repeating the <em>same mistakes</em>.</h2>' +
-      '<p class="lead">Most players play thousands of games and never get better. We are building something to change that, and opening it to a small first group. Early sign-ups go in first.</p>' +
-      form() + '</div>' + boardHtml() + '</div>' + statsHtml() +
+      '<div class="itop"><span class="imp-pill">Public beta</span></div>' +
+      '<div class="ih"><div><h2>Pawniac <em>Improve</em></h2>' +
+      '<p class="lead">Take a free Check-Up to find your strengths and build a daily training plan. Explore game reports, find training partners and request feedback from volunteers. Sign in to save your progress.</p>' +
+      actions() + '</div>' + boardHtml() + '</div>' + statsHtml() +
       (note ? '<div style="margin-top:18px;display:flex;gap:12px;align-items:center">' + note + '</div>' : '') + '</div>';
   }
   function num(path){
@@ -170,27 +155,6 @@
   }
   function bind(root){
     loadStats(root);
-    var tb = root.querySelector('#impTop'); if(tb) tb.onclick = function(){ var m = root.querySelector('#impMail'); m.scrollIntoView({behavior:'smooth', block:'center'}); setTimeout(function(){ m.focus(); }, 500); };
-    var f = root.querySelector('#impForm'); if(!f) return;
-    var kind = 'email', inp = root.querySelector('#impMail');
-    function setKind(k){
-      kind = k;
-      inp.type = k === 'email' ? 'email' : 'text';
-      inp.placeholder = k === 'email' ? 'you@example.com' : 'Your Pawniac username';
-      inp.autocomplete = k === 'email' ? 'email' : 'username';
-      inp.maxLength = k === 'email' ? 254 : 20;
-      inp.setAttribute('aria-label', k === 'email' ? 'Email address' : 'Pawniac username');
-      inp.value = '';
-      var me = inp.getAttribute('data-me') || '', who = root.querySelector('#impWho'), au = root.querySelector('#impAuth');
-      inp.style.display = k === 'user' ? 'none' : '';
-      inp.required = k !== 'user';
-      f.style.display = (k === 'user' && !me) ? 'none' : '';
-      who.style.display = (k === 'user' && me) ? '' : 'none';
-      who.innerHTML = me ? 'You will be registered as <b>' + esc(me) + '</b>.' : '';
-      au.style.display = (k === 'user' && !me) ? '' : 'none';
-      root.querySelector('#impNote').textContent = k === 'email' ? 'One email when your spot opens. Nothing else.' : 'We will tell you on Pawniac when your spot opens. No email needed.';
-      root.querySelector('#impMsg').textContent = '';
-    }
     function goAuth(mode){
       if(root.id === 'improvePublic') root.style.display = 'none';
       try{ window.PawniacHome.openAuth(mode); }catch(e){ location.href = '/'; }
@@ -198,102 +162,22 @@
     var bl = root.querySelector('#impLogin'), bs = root.querySelector('#impSign');
     if(bl) bl.onclick = function(){ goAuth('login'); };
     if(bs) bs.onclick = function(){ goAuth('signup'); };
-    root.querySelectorAll('#impSeg input').forEach(function(r){ r.onchange = function(){ if(r.checked) setKind(r.value); }; });
-    f.onsubmit = async function(ev){
-      ev.preventDefault();
-      var m = root.querySelector('#impMsg'), v = kind === 'user' ? (inp.getAttribute('data-me') || '') : inp.value.trim();
-      if(kind === 'user' && !v){ return; }
-      if(kind === 'email' && !EMAIL_RE.test(v)){ m.className = 'hint imp-err'; m.textContent = 'That does not look like an email address.'; return; }
-      if(kind === 'user' && !/^[A-Za-z0-9_]{3,20}$/.test(v)){ m.className = 'hint imp-err'; m.textContent = 'Usernames are 3 to 20 letters, numbers or underscores.'; return; }
-      root.querySelector('#impGo').disabled = true;
-      try{
-        if(kind === 'email') await db.ref('hb/notify/' + emailKey(v)).set({email:v.toLowerCase(), ts:firebase.database.ServerValue.TIMESTAMP});
-        else await db.ref('hb/notify/u_' + v.toLowerCase()).set({username:v, ts:firebase.database.ServerValue.TIMESTAMP});
-        m.className = 'hint imp-ok'; m.textContent = kind === 'email' ? 'Done. We will email you when it opens.' : 'Done. We will tell you on Pawniac when it opens.';
-        inp.value = '';
-      }catch(e){
-        // a repeat sign-up is refused by the rules (the address is already on the list): that is fine
-        var dup = e && /permission/i.test(String(e.message || e));
-        m.className = dup ? 'hint imp-ok' : 'hint imp-err';
-        m.textContent = dup ? 'You are already on the list.' : 'Could not save that. Please try again later.';
-      }
-      root.querySelector('#impGo').disabled = false;
-    };
   }
-
-  var PLAN = [
-    ['Page, Coming soon, email sign-up', true],
-    ['Check-Up: 18 positions, skill radar, ranked weaknesses (staff preview)', false],
-    ['Your Record (saved result, radar, history) (staff preview)', false],
-    ['Daily Training and 4-week Sprints (staff preview)', false],
-    ['Credits and review tickets (staff preview)', false],
-    ['Volunteers, approval, queue and written answers (staff preview)', false],
-    ['Training Partners (matching, session plan) (staff preview)', false],
-    ['Organizer dashboard (staff preview); quarterly report not yet', false]];
   function staffHtml(){
-    var n = signups ? Object.keys(signups).length : '...';
-    var list = signups ? Object.keys(signups).map(function(k){ return signups[k]; }).sort(function(a, b){ return (b.ts || 0) - (a.ts || 0); }) : [];
-    var done = PLAN.filter(function(p){ return p[1]; }).length, built = PLAN.filter(function(p){ return /staff preview/.test(p[0]); }).length;
-    return '<div class="imp wide stf"><div class="imp-bar"><span class="imp-pill">Staff view</span><button class="secondary" id="impAs">View as visitor</button></div>' +
-      '<div class="stf-hero"><div><div class="kick">Pawniac</div><h2>Improve</h2><p class="sub">Visitors see Coming soon. You see everything that is built so far.</p></div>' +
-      '<div class="stf-prog"><div class="stf-n"><b>' + (done + built) + '</b> of ' + PLAN.length + '</div><div class="hint" style="margin:0">parts built</div><div class="stf-bar"><span style="width:' + Math.round((done + built) / PLAN.length * 100) + '%"></span></div></div></div>' +
-      '<div id="impLab" class="stf-app"></div>' + inviteCard() +
-      '<div class="stf-two"><div class="imp-card"><b>Build plan</b><ul>' + PLAN.map(function(p){ var d = p[1] || /staff preview/.test(p[0]); return '<li class="' + (d ? 'imp-done' : '') + '">' + esc(p[0].replace(/ \(staff preview\)/, '')) + (d ? '' : ' <span class="hint">(next)</span>') + '</li>'; }).join('') + '</ul></div>' +
-      '<div class="imp-card"><b>Sign-ups: ' + esc(n) + '</b>' +
-      (list.length ? '<ul>' + list.slice(0, 200).map(function(x){ return '<li>' + esc(x.email || ('Username: ' + x.username)) + ' <span class="hint">' + esc(x.ts ? new Date(x.ts).toLocaleDateString() : '') + '</span></li>'; }).join('') + '</ul>' : '<div class="hint">Nobody yet.</div>') + '</div></div></div>';
-  }
-
-  function meName(){ try{ return ME && ME.username ? ME.username : null; }catch(e){ return null; } }
-  function inviteCard(){
-    var names = invites ? Object.keys(invites).sort(function(a, b){ return a.toLowerCase() < b.toLowerCase() ? -1 : 1; }) : [];
-    return '<div class="imp-card" id="impInv"><b>Invited players: ' + (invites ? names.length : '...') + '</b>' +
-      '<div class="hint" style="margin:0">Invited players open Improve at pawniac.fun/improve/ and see everything that is built. Everyone else still sees Coming soon.</div>' +
-      '<form id="impInvForm"><input type="text" id="impInvName" placeholder="Username" maxlength="30" autocomplete="off" style="flex:1 1 200px;min-width:0"><button type="submit">Add</button></form>' +
-      '<div id="impInvMsg" class="hint" style="margin:0">' + esc(invMsg) + '</div>' +
-      (names.length ? '<ul>' + names.map(function(n){ return '<li>' + esc(n) + ' <button class="secondary" data-rm="' + esc(n) + '" style="padding:2px 10px;font-size:12px">Remove</button></li>'; }).join('') + '</ul>' : '<div class="hint" style="margin:0">Nobody invited yet.</div>') + '</div>';
-  }
-  function redrawInv(){ var c = $('impInv'); if(!c) return; c.outerHTML = inviteCard(); bindInvites(); }
-  function bindInvites(){
-    var f = $('impInvForm'); if(!f) return;
-    f.onsubmit = async function(e){
-      e.preventDefault();
-      var n = $('impInvName').value.trim();
-      if(!/^[A-Za-z0-9_.\-]{2,30}$/.test(n)){ invMsg = 'Type a username (letters, numbers, dots, dashes, underscores).'; redrawInv(); return; }
-      try{
-        var acc = (await db.ref('hb/account/' + n).once('value')).val();
-        if(!acc){ invMsg = 'There is no player called ' + n + '. Check the spelling and capital letters.'; redrawInv(); return; }
-        await db.ref('hb/lab/invite/' + n).set(true);
-        invites = invites || {}; invites[n] = true; invMsg = n + ' can now open Improve.';
-      }catch(er){ console.error(er); invMsg = 'Could not save. The Firebase rules for invites are probably not published yet.'; }
-      redrawInv();
-    };
-    $('impInv').onclick = async function(e){
-      var b = e.target.closest('[data-rm]'); if(!b) return; var n = b.getAttribute('data-rm'); b.disabled = true;
-      try{ await db.ref('hb/lab/invite/' + n).remove(); if(invites) delete invites[n]; invMsg = n + ' was removed.'; }catch(er){ console.error(er); invMsg = 'Could not remove.'; }
-      redrawInv();
-    };
-  }
-  async function loadInvites(){
-    var u = meName(); invited = false;
-    if(!u) return;
-    try{ invited = (await db.ref('hb/lab/invite/' + u).once('value')).val() === true; }catch(e){ invited = false; }
-    if(admin()){ try{ invites = (await db.ref('hb/lab/invite').once('value')).val() || {}; }catch(e){ invites = {}; } }
+    return '<div class="imp wide stf"><div class="imp-bar"><span class="imp-pill">Public beta · Staff</span><button class="secondary" id="impAs">View as visitor</button></div>' +
+      '<h2>Improve</h2><div id="impLab" class="stf-app"></div></div>';
   }
   function playerHtml(){
-    return '<div class="imp wide stf"><div class="imp-bar"><span class="imp-pill">Early access</span></div>' +
-      '<div class="stf-hero"><div><div class="kick">Pawniac</div><h2>Improve</h2><p class="sub">You are one of the first players to try this. Tell me on Discord what works and what does not.</p></div></div>' +
+    return '<div class="imp wide stf"><div class="imp-bar"><span class="imp-pill">Public beta</span></div>' +
+      '<div class="stf-hero"><div><div class="kick">Pawniac</div><h2>Improve</h2><p class="sub">Start with your Check-Up to unlock daily training, partners, game reports and community reviews.</p></div></div>' +
       '<div id="impLab" class="stf-app"></div></div>';
-  }
-  async function loadSignups(){
-    try{ signups = (await db.ref('hb/notify').once('value')).val() || {}; }catch(e){ signups = {}; }
   }
   function draw(){
     if(admin() && !asVisitor){
       scr.innerHTML = staffHtml();
       var b = $('impAs'); if(b) b.onclick = function(){ asVisitor = true; draw(); };
       var lab = $('impLab'); if(lab && window.ImproveHub) window.ImproveHub.mount(lab);
-      bindInvites();
-    }else if(invited && !asVisitor){
+    }else if(loggedIn() && !asVisitor){
       scr.innerHTML = playerHtml();
       var lab2 = $('impLab'); if(lab2 && window.ImproveHub) window.ImproveHub.mount(lab2, {checkupFirst:true});
     }else{
@@ -304,19 +188,20 @@
   }
   window.renderImprove = async function(){
     if(typeof stopPoll === 'function') stopPoll();
+    if(!loggedIn()) return showPublic();
+    asVisitor = false;
     showScreen(KEY);
     ready();
     try{ PW.replace('#/improve'); }catch(e){}
-    var inv = loadInvites();
-    if(!admin()) await inv;
     draw();
-    if(admin()){ await inv; await (signups === null ? loadSignups() : 0); draw(); }
     window.scrollTo(0, 0);
   };
   var prevShow = window.showScreen;
   window.showScreen = function(n){
     prevShow(n);
     scr.style.display = (n === KEY) ? 'block' : 'none';
+    var link = document.querySelector('[data-nav="improve"]');
+    if(link) link.classList.toggle('active', n === KEY);
     if(n !== KEY) pub.style.display = 'none';
   };
 
@@ -331,11 +216,11 @@
   function check(){ if(RT.test(PW.hash()) && !loggedIn()) showPublic(); }
   document.addEventListener('DOMContentLoaded', check);
   setTimeout(check, 0);
-  var prevAfter = window.afterAuth, boot = true;
+  var prevAfter = window.afterAuth;
   window.afterAuth = async function(){
-    var h = boot ? PW.hash() : ''; boot = false; pub.style.display = 'none';
+    var h = PW.hash(); pub.style.display = 'none';
     var r = await prevAfter.apply(this, arguments);
-    try{ if(RT.test(h)) window.renderImprove(); }catch(e){ console.error(e); }
+    try{ if(RT.test(h) && loggedIn() && $('screen-game').style.display !== 'block') window.renderImprove(); }catch(e){ console.error(e); }
     return r;
   };
   window.addEventListener('hashchange', function(){
