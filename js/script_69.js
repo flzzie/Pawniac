@@ -10,6 +10,10 @@
   function me(){ try{ return ME && ME.username ? ME.username : null; }catch(e){ return null; } }
   function admin(){ try{ return !!(window.pawniacIsAdmin && window.pawniacIsAdmin()); }catch(e){ return false; } }
   function today(){ return window.PawniacDaily ? window.PawniacDaily.dayKey(0) : new Date().toISOString().slice(0, 10); }
+  function gapDays(a, b){ var x = Date.parse(a), y = Date.parse(b); return isFinite(x) && isFinite(y) ? Math.round((y - x) / 864e5) : 99; }
+  // one free missed day per week: a gap of exactly one missed day keeps the streak if the free miss was not used in the last 7 days
+  function graceOk(tr, t){ return !tr.fm || gapDays(tr.fm, t) >= 7; }
+  function streakNow(tr, t){ var g = gapDays(tr.last || '', t); return g <= 1 || (g === 2 && graceOk(tr, t)) ? num(tr.n) : 0; }
   function yesterday(){ return window.PawniacDaily ? window.PawniacDaily.dayKey(-1) : new Date(Date.now() - 864e5).toISOString().slice(0, 10); }
   function bank(){
     var src = window.PAWNIAC_CHECKUP || [], out = {};
@@ -434,7 +438,7 @@
   function view(el, rec){
     rec = clean(rec);
     var r = ranked(rec.est), f = r[0], tr = rec.train || {}, t = today();
-    var live = (tr.last === t || tr.last === yesterday()) ? num(tr.n) : 0, did = tr.last === t;
+    var live = streakNow(tr, t), did = tr.last === t;
     var hist = rec.hist || {}, days = Object.keys(hist).sort().slice(-14);
     var sp = rec.sprint || {}, dayNo = Math.min(28, num(sp.days)), area = sp.area || f.a;
     var nrep = repCount(rec), locked = ckLocked(rec) && !admin();
@@ -472,10 +476,11 @@
   }
   function train(el, rec){
     training(el, rec, async function(res){
-      var t = today(), tr = rec.train || {}, n = tr.last === yesterday() ? num(tr.n) + 1 : (tr.last === t ? num(tr.n) : 1);
+      var t = today(), tr = rec.train || {}, gp = gapDays(tr.last || '', t), fm = tr.fm, n;
+      if(gp === 0) n = num(tr.n); else if(gp === 1) n = num(tr.n) + 1; else if(gp === 2 && graceOk(tr, t)){ n = num(tr.n) + 1; fm = yesterday(); } else n = 1;
       var est = res.state.est, a = res.area;
       var sp = Object.assign({}, rec.sprint || {area: a, start: t, days: 0}); if(tr.last !== t) sp.days = Math.min(28, num(sp.days) + 1);
-      var patch = { est: est, sprint: sp, train: { last: t, n: n, best: Math.max(num(tr.best), n) } };
+      var patch = { est: est, sprint: sp, train: Object.assign({ last: t, n: n, best: Math.max(num(tr.best), n) }, fm ? { fm: fm } : {}) };
       patch['hist/' + t] = { c: res.good, t: res.total, a: a };
       try{ await saveSkills(patch, res.state); }catch(e){ console.error(e); }
       try{ if(window.PawniacStreak) window.PawniacStreak.touch(); }catch(e){}
