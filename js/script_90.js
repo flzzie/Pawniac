@@ -474,6 +474,12 @@
     }
   }
   setInterval(syncNav, 3000); setTimeout(syncNav, 800);
-  var prevAfter = window.afterAuth;
-  window.afterAuth = async function(){ var r = await prevAfter.apply(this, arguments); try{ syncNav(); }catch(e){ console.error(e); } return r; };
+  var RT = /^#\/tournaments(?:\/([A-Za-z0-9_-]+))?\/?$/i, boot = true, prevAfter = window.afterAuth;
+  window.addEventListener('hashchange', function(){ var mm = RT.exec(PW.hash()); if(mm && scr.style.display !== 'block') window.renderTournaments(mm[1]); });
+  window.afterAuth = async function(){
+    var h = boot ? PW.hash() : ''; boot = false;
+    var r = await prevAfter.apply(this, arguments);
+    try{ syncNav(); var gs = $('screen-game'); var hm = RT.exec(h); if(hm && !(gs && gs.style.display === 'block')) window.renderTournaments(hm[1]); }catch(e){ console.error(e); }
+    return r;
+  };
 })();
