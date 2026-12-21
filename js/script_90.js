@@ -85,16 +85,21 @@
   // ---------------------------------------------------------------------------------------------------------------- state
   var S = {view:'list', list:null, id:null, T:null, tick:null, unsub:[], busy:false, pairing:false, hb:0, pairT:0, joined:{}, recorded:{}};
   var st = document.createElement('style');
-  st.textContent = '#screen-tour .tp{display:flex;flex-direction:column;gap:14px}#screen-tour .tp .c{border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px}' +
-    '#screen-tour .tp h2,#screen-tour .tp h3{margin:0}#screen-tour .tp .k{color:var(--gold);font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}' +
-    '#screen-tour .tp .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}#screen-tour .tp .hint{color:var(--muted);font-size:13px;margin:0}' +
-    '#screen-tour .tp table{width:100%;border-collapse:collapse}#screen-tour .tp td,#screen-tour .tp th{padding:6px 8px;text-align:left;border-bottom:1px solid var(--line);font-size:14px}' +
-    '#screen-tour .tp .tl{border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}' +
-    '#screen-tour .tp .bg{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px}#screen-tour .tp .bg.live{border-color:#2e9b57;color:#2e9b57}' +
-    '#screen-tour .tp label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}' +
-    '#screen-tour .tp input,#screen-tour .tp select{padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit}' +
+  st.textContent = '#screen-tour .tp{display:flex;flex-direction:column;gap:14px}#screen-tour .tp .c{border:1px solid #e4ddcf;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px}' +
+    '#screen-tour .tp h2,#screen-tour .tp h3{margin:0}#screen-tour .tp .k{color:#b8892b;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}' +
+    '#screen-tour .tp .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}#screen-tour .tp .hint{color:#7a766c;font-size:13px;margin:0}' +
+    '#screen-tour .tp table{width:100%;border-collapse:collapse}#screen-tour .tp td,#screen-tour .tp th{padding:6px 8px;text-align:left;border-bottom:1px solid #e4ddcf;font-size:14px}' +
+    '#screen-tour .tp .tl{border:1px solid #e4ddcf;border-radius:12px;padding:12px 14px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}' +
+    '#screen-tour .tp .bg{display:inline-block;border:1px solid #e4ddcf;border-radius:999px;padding:2px 10px;font-size:12px}#screen-tour .tp .bg.live{border-color:#2e9b57;color:#2e9b57}' +
+    '#screen-tour .tp label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#7a766c}' +
+    '#screen-tour .tp input,#screen-tour .tp select{padding:9px 12px;border-radius:10px;border:1px solid #e4ddcf;background:transparent;color:#22201b;font:inherit}' +
     '#screen-tour .tp .me{background:rgba(212,175,55,.12)}#screen-tour .tp .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}' +
-    '#tourBanner{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9000;background:var(--card,#222);color:var(--ink,#fff);border:1px solid var(--line,#555);border-radius:14px;padding:12px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.35)}';
+    '#tourBanner{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9000;background:#fffdf9;color:#22201b;border:1px solid #e4ddcf;border-radius:14px;padding:12px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.35)}' +
+    '#screen-tour .tp select option{background:#fffdf9;color:#22201b}' +
+    '[data-theme=dark] #screen-tour .tp{color:#e8e4d8}[data-theme=dark] #screen-tour .tp .c,[data-theme=dark] #screen-tour .tp .tl,[data-theme=dark] #screen-tour .tp .bg,[data-theme=dark] #screen-tour .tp td,[data-theme=dark] #screen-tour .tp th,[data-theme=dark] #screen-tour .tp input,[data-theme=dark] #screen-tour .tp select{border-color:#3a372f}' +
+    '[data-theme=dark] #screen-tour .tp .hint,[data-theme=dark] #screen-tour .tp label{color:#a9a498}[data-theme=dark] #screen-tour .tp .k{color:#d4af37}' +
+    '[data-theme=dark] #screen-tour .tp input,[data-theme=dark] #screen-tour .tp select{color:#e8e4d8;background:#1b1a17}[data-theme=dark] #screen-tour .tp select option{background:#252320;color:#e8e4d8}' +
+    '[data-theme=dark] #tourBanner{background:#252320;color:#e8e4d8;border-color:#3a372f}';
   document.head.appendChild(st);
   var wrap = document.querySelector('.wrap'); if(!wrap) return;
   var scr = document.createElement('div'); scr.id = 'screen-' + KEY; scr.style.display = 'none'; wrap.appendChild(scr);
@@ -144,7 +149,7 @@
       '<label>Start time<input id="cStart" type="datetime-local" value="' + loc + '"></label>' +
       '<label id="cDurL">Duration (minutes)<select id="cDur"><option>30</option><option>45</option><option selected>60</option><option>90</option><option>120</option><option>180</option></select></label>' +
       '<label id="cRdL" style="display:none">Rounds<select id="cRd"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>9</option></select></label></div>' +
-      '<div class="row"><button id="cGo">Create</button><button id="cBack" class="ghost">Cancel</button></div><p class="hint" id="cMsg"></p></div>');
+      '<div class="row"><button id="cGo">Create</button><button id="cBack" class="secondary">Cancel</button></div><p class="hint" id="cMsg"></p></div>');
     $('cType').onchange = function(){ var a = $('cType').value === 'arena'; $('cDurL').style.display = a ? '' : 'none'; $('cRdL').style.display = a ? 'none' : ''; };
     $('cBack').onclick = drawList;
     $('cGo').onclick = async function(){
@@ -206,7 +211,7 @@
     if(!T || !T.meta){ frame('<div class="c"><p>This tournament is not available.</p><div class="row"><button id="tBack">Back</button></div></div>'); $('tBack').onclick = drawList; return; }
     var m = T.meta, C = compute(T), me = ME.username, joined = !!(T.players && T.players[me]), ss = statusOf(m, T), isA = m.type === 'arena';
     var done = m.status === 'finished', rc = C.rounds.length, regOpen = !done && (isA || !rc);
-    var h = '<div class="c"><div class="row" style="justify-content:space-between"><span class="k">' + (isA ? 'Arena' : 'Swiss') + '</span><button id="tBack" class="ghost">All tournaments</button></div><h2>' + esc(m.name) + '</h2>' +
+    var h = '<div class="c"><div class="row" style="justify-content:space-between"><span class="k">' + (isA ? 'Arena' : 'Swiss') + '</span><button id="tBack" class="secondary">All tournaments</button></div><h2>' + esc(m.name) + '</h2>' +
       '<p class="hint">' + esc(lab(VARS, m.variant)) + ' &middot; ' + esc(lab(TCS, m.tc)) + ' &middot; rated &middot; ' + (isA ? m.dur + ' minutes, starts ' + fmtT(m.start) : m.rounds + ' rounds') + '</p>' +
       '<div class="row"><span class="bg ' + (ss.k === 'live' ? 'live' : '') + '">' + esc(ss.t) + '</span><span id="tClock" class="hint"></span></div>' +
       '<div class="row" id="tAct"></div><p class="hint" id="tMsg"></p></div>';
@@ -245,10 +250,10 @@
           if(S.pairing) box.appendChild(btn('tStop', 'Stop looking for a game', function(){ stopPairing(true); }));
           else box.appendChild(btn('tPlay', 'Play', startPairing));
         } else if(ss.k === 'soon') box.appendChild(document.createTextNode('You are in. Play opens at the start time.'));
-        if(ss.k !== 'ended') box.appendChild(btn('tLeave', 'Leave', leave, 'ghost'));
+        if(ss.k !== 'ended') box.appendChild(btn('tLeave', 'Leave', leave, 'secondary'));
       } else {
         var mp = mePair(C);
-        if(!mp) box.appendChild(btn('tLeave', 'Leave', leave, 'ghost')), box.appendChild(document.createTextNode(' You are in. Wait for round 1.'));
+        if(!mp) box.appendChild(btn('tLeave', 'Leave', leave, 'secondary')), box.appendChild(document.createTextNode(' You are in. Wait for round 1.'));
         else if(mp.p.bye) box.appendChild(document.createTextNode('You have a bye this round (1 point).'));
         else if(pairDone(T, C, mp.R, mp.i, mp.p)) box.appendChild(document.createTextNode('Your game this round is finished. Wait for the next round.'));
         else box.appendChild(btn('tPlay', mp.p.game ? 'Join your game' : 'Play your game', function(){ swissPlay(mp); }));
@@ -264,7 +269,7 @@
         if(open_) adm.appendChild(document.createTextNode(' ' + open_ + ' game' + (open_ === 1 ? '' : 's') + ' still open'));
       }
       if(!done && isA && ss.k === 'ended') adm.appendChild(btn('aFin', 'Finalize', function(){ finalize(T, C); }));
-      adm.appendChild(btn('aDel', 'Delete tournament', function(){ if(confirm('Delete this tournament and its results?')) ref(S.id).remove().then(function(){ db.ref('hb/tcur/' + S.id).remove().catch(function(){}); drawList(); }); }, 'ghost'));
+      adm.appendChild(btn('aDel', 'Delete tournament', function(){ if(confirm('Delete this tournament and its results?')) ref(S.id).remove().then(function(){ db.ref('hb/tcur/' + S.id).remove().catch(function(){}); drawList(); }); }, 'secondary'));
     }
   }
   function tickOne(){
