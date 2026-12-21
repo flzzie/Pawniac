@@ -85,16 +85,34 @@
   // ---------------------------------------------------------------------------------------------------------------- state
   var S = {view:'list', list:null, id:null, T:null, tick:null, unsub:[], busy:false, pairing:false, hb:0, pairT:0, joined:{}, recorded:{}};
   var st = document.createElement('style');
-  st.textContent = '#screen-tour .tp{display:flex;flex-direction:column;gap:14px}#screen-tour .tp .c{border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px}' +
-    '#screen-tour .tp h2,#screen-tour .tp h3{margin:0}#screen-tour .tp .k{color:var(--gold);font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}' +
-    '#screen-tour .tp .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}#screen-tour .tp .hint{color:var(--muted);font-size:13px;margin:0}' +
-    '#screen-tour .tp table{width:100%;border-collapse:collapse}#screen-tour .tp td,#screen-tour .tp th{padding:6px 8px;text-align:left;border-bottom:1px solid var(--line);font-size:14px}' +
-    '#screen-tour .tp .tl{border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}' +
-    '#screen-tour .tp .bg{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px}#screen-tour .tp .bg.live{border-color:#2e9b57;color:#2e9b57}' +
-    '#screen-tour .tp label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}' +
-    '#screen-tour .tp input,#screen-tour .tp select{padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit}' +
+  st.textContent = '#screen-tour .tp{display:flex;flex-direction:column;gap:14px}#screen-tour .tp .c{border:1px solid #e4ddcf;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px}' +
+    '#screen-tour .tp h2,#screen-tour .tp h3{margin:0}#screen-tour .tp .k{color:#b8892b;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}' +
+    '#screen-tour .tp .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}#screen-tour .tp .hint{color:#7a766c;font-size:13px;margin:0}' +
+    '#screen-tour .tp table{width:100%;border-collapse:collapse}#screen-tour .tp td,#screen-tour .tp th{padding:6px 8px;text-align:left;border-bottom:1px solid #e4ddcf;font-size:14px}' +
+    '#screen-tour .tp .tl{border:1px solid #e4ddcf;border-radius:12px;padding:12px 14px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}' +
+    '#screen-tour .tp .bg{display:inline-block;border:1px solid #e4ddcf;border-radius:999px;padding:2px 10px;font-size:12px}#screen-tour .tp .bg.live{border-color:#2e9b57;color:#2e9b57}' +
+    '#screen-tour .tp label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#7a766c}' +
+    '#screen-tour .tp input,#screen-tour .tp select{padding:9px 12px;border-radius:10px;border:1px solid #e4ddcf;background:transparent;color:#22201b;font:inherit}' +
+    '#screen-tour .tp .th{border:1px solid #e4ddcf;border-radius:16px;padding:26px;display:flex;flex-direction:column;gap:12px;background:linear-gradient(135deg,rgba(212,175,55,.12),rgba(47,158,99,.06))}' +
+    '#screen-tour .tp .th h1{margin:0;font-size:32px;letter-spacing:-.5px}#screen-tour .tp .chips{display:flex;gap:8px;flex-wrap:wrap}' +
+    '#screen-tour .tp .chip{border:1px solid #d8d1bf;border-radius:999px;padding:4px 12px;font-size:13px}#screen-tour .tp .big{font-size:26px;font-weight:800;min-height:1em}' +
+    '#screen-tour .tp .tg{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px;align-items:start}#screen-tour .tp .col{display:flex;flex-direction:column;gap:14px;min-width:0}' +
+    '#screen-tour .tp .pr{display:flex;justify-content:space-between;gap:10px;padding:8px 6px;border-bottom:1px solid #eee8da;font-size:14px;flex-wrap:wrap}#screen-tour .tp .pr:last-child{border-bottom:0}' +
+    '#screen-tour .tp .pod{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}#screen-tour .tp .pod>div{border:1px solid #e4ddcf;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:2px;text-align:center}' +
+    '#screen-tour .tp .pod .p1{border-color:#d4af37;background:rgba(212,175,55,.14)}#screen-tour .tp .pod b{font-size:20px}#screen-tour .tp .pod small{opacity:.7}' +
+    '#screen-tour .tp .rk{font-weight:800;width:34px}#screen-tour .tp .r1{color:#c9a227}#screen-tour .tp .r2{color:#9a9a9a}#screen-tour .tp .r3{color:#b0723a}' +
+    '[data-theme=dark] #screen-tour .tp .th,[data-theme=dark] #screen-tour .tp .pod>div{border-color:#3a372f}[data-theme=dark] #screen-tour .tp .chip{border-color:#4a463b}[data-theme=dark] #screen-tour .tp .pr{border-color:#33302a}' +
+    '@media(max-width:760px){#screen-tour .tp .tg{grid-template-columns:1fr}#screen-tour .tp .th h1{font-size:26px}}' +
+    '#tourBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9000;max-width:94vw;background:#fffdf9;color:#22201b;border:1px solid #e4ddcf;border-radius:12px;padding:10px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.18);font-size:14px}' +
+    '#tourBar .ti{display:flex;gap:12px;align-items:center;flex-wrap:wrap}#tourBar .ta{display:flex;gap:8px;align-items:center}#tourBar button{padding:7px 14px;font-size:13px}' +
+    '[data-theme=dark] #tourBar{background:#252320;color:#e8e4d8;border-color:#3a372f}' +
     '#screen-tour .tp .me{background:rgba(212,175,55,.12)}#screen-tour .tp .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}' +
-    '#tourBanner{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9000;background:var(--card,#222);color:var(--ink,#fff);border:1px solid var(--line,#555);border-radius:14px;padding:12px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.35)}';
+    '#tourBanner{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9000;background:#fffdf9;color:#22201b;border:1px solid #e4ddcf;border-radius:14px;padding:12px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.35)}' +
+    '#screen-tour .tp select option{background:#fffdf9;color:#22201b}' +
+    '[data-theme=dark] #screen-tour .tp{color:#e8e4d8}[data-theme=dark] #screen-tour .tp .c,[data-theme=dark] #screen-tour .tp .tl,[data-theme=dark] #screen-tour .tp .bg,[data-theme=dark] #screen-tour .tp td,[data-theme=dark] #screen-tour .tp th,[data-theme=dark] #screen-tour .tp input,[data-theme=dark] #screen-tour .tp select{border-color:#3a372f}' +
+    '[data-theme=dark] #screen-tour .tp .hint,[data-theme=dark] #screen-tour .tp label{color:#a9a498}[data-theme=dark] #screen-tour .tp .k{color:#d4af37}' +
+    '[data-theme=dark] #screen-tour .tp input,[data-theme=dark] #screen-tour .tp select{color:#e8e4d8;background:#1b1a17}[data-theme=dark] #screen-tour .tp select option{background:#252320;color:#e8e4d8}' +
+    '[data-theme=dark] #tourBanner{background:#252320;color:#e8e4d8;border-color:#3a372f}';
   document.head.appendChild(st);
   var wrap = document.querySelector('.wrap'); if(!wrap) return;
   var scr = document.createElement('div'); scr.id = 'screen-' + KEY; scr.style.display = 'none'; wrap.appendChild(scr);
@@ -113,7 +131,7 @@
     return {k:'live', t:'Round ' + rs + ' of ' + m.rounds};
   }
   function drawList(){
-    stopAll(); S.view = 'list';
+    stopAll(); S.view = 'list'; try{ PW.replace('#/tournaments'); }catch(e){}
     frame('<div class="c"><div class="k">Tournaments</div><h2>Compete for the top of the standings</h2><p class="hint">Arena: play as many games as you can before the clock runs out. Swiss: a fixed number of rounds, one game per round. Games are rated.</p>' +
       (admin() ? '<div class="row"><button id="tnNew">Create a tournament</button></div>' : '') + '</div><div id="tnList" class="c"><p class="hint">Loading...</p></div>');
     if($('tnNew')) $('tnNew').onclick = drawCreate;
@@ -144,7 +162,7 @@
       '<label>Start time<input id="cStart" type="datetime-local" value="' + loc + '"></label>' +
       '<label id="cDurL">Duration (minutes)<select id="cDur"><option>30</option><option>45</option><option selected>60</option><option>90</option><option>120</option><option>180</option></select></label>' +
       '<label id="cRdL" style="display:none">Rounds<select id="cRd"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>9</option></select></label></div>' +
-      '<div class="row"><button id="cGo">Create</button><button id="cBack" class="ghost">Cancel</button></div><p class="hint" id="cMsg"></p></div>');
+      '<div class="row"><button id="cGo">Create</button><button id="cBack" class="secondary">Cancel</button></div><p class="hint" id="cMsg"></p></div>');
     $('cType').onchange = function(){ var a = $('cType').value === 'arena'; $('cDurL').style.display = a ? '' : 'none'; $('cRdL').style.display = a ? 'none' : ''; };
     $('cBack').onclick = drawList;
     $('cGo').onclick = async function(){
@@ -182,7 +200,7 @@
   }
   function open(id){
     stopAll(); S.view = 'one'; if(S.pairId !== id) S.pairing = false; S.id = id; S.T = null; S.lastK = null;
-    try{ window.scrollTo(0, 0); }catch(e){}
+    try{ window.scrollTo(0, 0); PW.replace('#/tournaments/' + id); }catch(e){}
     S.sig = null;
     listen(ref(id), function(s){
       var v = s.val(), c = v ? Object.assign({}, v) : v; if(c) delete c.wait;
@@ -206,27 +224,36 @@
     if(!T || !T.meta){ frame('<div class="c"><p>This tournament is not available.</p><div class="row"><button id="tBack">Back</button></div></div>'); $('tBack').onclick = drawList; return; }
     var m = T.meta, C = compute(T), me = ME.username, joined = !!(T.players && T.players[me]), ss = statusOf(m, T), isA = m.type === 'arena';
     var done = m.status === 'finished', rc = C.rounds.length, regOpen = !done && (isA || !rc);
-    var h = '<div class="c"><div class="row" style="justify-content:space-between"><span class="k">' + (isA ? 'Arena' : 'Swiss') + '</span><button id="tBack" class="ghost">All tournaments</button></div><h2>' + esc(m.name) + '</h2>' +
-      '<p class="hint">' + esc(lab(VARS, m.variant)) + ' &middot; ' + esc(lab(TCS, m.tc)) + ' &middot; rated &middot; ' + (isA ? m.dur + ' minutes, starts ' + fmtT(m.start) : m.rounds + ' rounds') + '</p>' +
-      '<div class="row"><span class="bg ' + (ss.k === 'live' ? 'live' : '') + '">' + esc(ss.t) + '</span><span id="tClock" class="hint"></span></div>' +
-      '<div class="row" id="tAct"></div><p class="hint" id="tMsg"></p></div>';
-    // swiss: my pairing
+    function resTxt(r){ return r === 'w' ? '1-0' : r === 'b' ? '0-1' : r === 'x' ? '0-0' : '1/2'; }
+    var np = Object.keys(T.players || {}).length, chips = [lab(VARS, m.variant), lab(TCS, m.tc), 'Rated', isA ? m.dur + ' min' : m.rounds + ' rounds', np + ' player' + (np === 1 ? '' : 's')];
+    var big = isA ? '' : (done ? 'Final standings' : rc ? 'Round ' + rc + ' of ' + m.rounds : 'Waiting for round 1');
+    var h = '<div class="th"><div class="row" style="justify-content:space-between"><div class="row"><span class="k">' + (isA ? 'Arena' : 'Swiss') + '</span><span class="bg ' + (ss.k === 'live' ? 'live' : '') + '">' + esc(ss.t) + '</span></div><button id="tBack" class="secondary">All tournaments</button></div>' +
+      '<h1>' + esc(m.name) + '</h1><div class="chips">' + chips.map(function(c){ return '<span class="chip">' + esc(c) + '</span>'; }).join('') + '</div>' +
+      '<div class="big" id="tClock">' + esc(big) + '</div><div class="row" id="tAct"></div><p class="hint" id="tMsg"></p></div><div class="tg"><div class="col">';
+    // swiss: this round's pairings
     if(!isA && rc && !done){
       var R = C.rounds[rc - 1];
-      h += '<div class="c"><div class="k">Round ' + rc + '</div>' + R.pairs.map(function(p, i){
+      h += '<div class="c"><div class="k">Round ' + rc + ' pairings</div>' + R.pairs.map(function(p, i){
         var mine = p.w === me || p.b === me, a = (T.adj || {})['r' + R.n + '_' + i], r = p.bye ? null : (a && a.res) || (p.game && C.byId[p.game] && C.byId[p.game].res);
         var txt = p.bye ? esc(p.w) + ' has a bye (1 point)' : esc(p.w) + ' vs ' + esc(p.b);
-        var st2 = p.bye ? '' : (r ? (r === 'w' ? '1-0' : r === 'b' ? '0-1' : r === 'x' ? '0-0' : '1/2') : p.game ? '<a href="#/watch/' + esc(p.game) + '">Watch</a>' : 'not started');
+        var st2 = p.bye ? '' : (r ? resTxt(r) : p.game ? '<a href="#/watch/' + esc(p.game) + '">Watch</a>' : 'not started');
         var adm = admin() && !p.bye && !r ? ' <select data-adj="' + i + '"><option value="">Set result</option><option value="w">White wins</option><option value="b">Black wins</option><option value="d">Draw</option><option value="x">Both lose</option></select>' : '';
-        return '<div class="row' + (mine ? ' me' : '') + '" style="justify-content:space-between">' + txt + '<span>' + st2 + adm + '</span></div>';
+        return '<div class="pr' + (mine ? ' me' : '') + '"><span>' + txt + '</span><span>' + st2 + adm + '</span></div>';
       }).join('') + '</div>';
     }
+    if(done && C.rows.length){
+      h += '<div class="pod">' + C.rows.slice(0, 3).map(function(t, i){ return '<div class="p' + (i + 1) + '"><b>' + ['1st', '2nd', '3rd'][i] + '</b><span>' + esc(t.u) + '</span><small>' + t.pts + ' pts</small></div>'; }).join('') + '</div>';
+    }
     h += '<div class="c"><div class="k">Standings</div>' + (C.rows.length ? '<table><thead><tr><th>#</th><th>Player</th><th>Pts</th><th>Games</th>' + (isA ? '' : '<th>Tie-break</th>') + '</tr></thead><tbody>' +
-      C.rows.map(function(t, i){ return '<tr class="' + (t.u === me ? 'me' : '') + '"><td>' + (i + 1) + '</td><td>' + esc(t.u) + (t.hot ? ' (double points)' : '') + '</td><td><b>' + (isA ? t.pts : t.pts) + '</b></td><td>' + t.g + '</td>' + (isA ? '' : '<td>' + t.bh + '</td>') + '</tr>'; }).join('') + '</tbody></table>' : '<p class="hint">Nobody has joined yet.</p>') + '</div>';
+      C.rows.map(function(t, i){ return '<tr class="' + (t.u === me ? 'me' : '') + '"><td class="rk r' + (i < 3 ? i + 1 : 0) + '">' + (i + 1) + '</td><td>' + esc(t.u) + (t.hot ? ' <span class="bg live">double points</span>' : '') + '</td><td><b>' + t.pts + '</b></td><td>' + t.g + '</td>' + (isA ? '' : '<td>' + t.bh + '</td>') + '</tr>'; }).join('') + '</tbody></table>' : '<p class="hint">Nobody has joined yet. Be the first.</p>') + '</div></div><div class="col">';
+    h += '<div class="c"><div class="k">How it works</div><p class="hint">' + (isA
+      ? 'Press Play and you are paired with whoever else is waiting. A win scores 2 points, a draw 1 and a loss 0. Two wins in a row make your next result count double. Play as many games as you can before the clock ends. You can join late.'
+      : 'One game per round against a player with a similar score. A win scores 1 point, a draw half a point, and a bye counts as 1. Ties are broken by Buchholz, the total score of your opponents. The organizer starts each round, and registration closes when round 1 starts.') + '</p></div>';
     var gl = T.gl || {}, ids = Object.keys(gl).sort(function(a, b){ return gl[b].at - gl[a].at; }).slice(0, 12);
     h += '<div class="c"><div class="k">Games</div>' + (ids.length ? ids.map(function(id){ var g = gl[id], r = C.byId[id];
-      return '<div class="row" style="justify-content:space-between"><span>' + esc(g.w) + ' vs ' + esc(g.b) + '</span><span>' + (r ? (r.res === 'w' ? '1-0' : r.res === 'b' ? '0-1' : '1/2') + ' ' : 'live ') + '<a href="#/watch/' + esc(id) + '">Watch</a></span></div>'; }).join('') : '<p class="hint">No games yet.</p>') + '</div>';
+      return '<div class="pr"><span>' + esc(g.w) + ' vs ' + esc(g.b) + '</span><span>' + (r ? resTxt(r.res) + ' ' : 'live ') + '<a href="#/watch/' + esc(id) + '">Watch</a></span></div>'; }).join('') : '<p class="hint">No games yet.</p>') + '</div>';
     if(admin()) h += '<div class="c"><div class="k">Admin</div><div class="row" id="tAdm"></div></div>';
+    h += '</div></div>';
     frame(h);
     $('tBack').onclick = drawList;
     scr.querySelectorAll('[data-adj]').forEach(function(sel){ sel.onchange = function(){ if(sel.value) setAdj(sel.dataset.adj, sel.value); }; });
@@ -245,10 +272,10 @@
           if(S.pairing) box.appendChild(btn('tStop', 'Stop looking for a game', function(){ stopPairing(true); }));
           else box.appendChild(btn('tPlay', 'Play', startPairing));
         } else if(ss.k === 'soon') box.appendChild(document.createTextNode('You are in. Play opens at the start time.'));
-        if(ss.k !== 'ended') box.appendChild(btn('tLeave', 'Leave', leave, 'ghost'));
+        if(ss.k !== 'ended') box.appendChild(btn('tLeave', 'Leave', leave, 'secondary'));
       } else {
         var mp = mePair(C);
-        if(!mp) box.appendChild(btn('tLeave', 'Leave', leave, 'ghost')), box.appendChild(document.createTextNode(' You are in. Wait for round 1.'));
+        if(!mp) box.appendChild(btn('tLeave', 'Leave', leave, 'secondary')), box.appendChild(document.createTextNode(' You are in. Wait for round 1.'));
         else if(mp.p.bye) box.appendChild(document.createTextNode('You have a bye this round (1 point).'));
         else if(pairDone(T, C, mp.R, mp.i, mp.p)) box.appendChild(document.createTextNode('Your game this round is finished. Wait for the next round.'));
         else box.appendChild(btn('tPlay', mp.p.game ? 'Join your game' : 'Play your game', function(){ swissPlay(mp); }));
@@ -264,7 +291,7 @@
         if(open_) adm.appendChild(document.createTextNode(' ' + open_ + ' game' + (open_ === 1 ? '' : 's') + ' still open'));
       }
       if(!done && isA && ss.k === 'ended') adm.appendChild(btn('aFin', 'Finalize', function(){ finalize(T, C); }));
-      adm.appendChild(btn('aDel', 'Delete tournament', function(){ if(confirm('Delete this tournament and its results?')) ref(S.id).remove().then(function(){ db.ref('hb/tcur/' + S.id).remove().catch(function(){}); drawList(); }); }, 'ghost'));
+      adm.appendChild(btn('aDel', 'Delete tournament', function(){ if(confirm('Delete this tournament and its results?')) ref(S.id).remove().then(function(){ db.ref('hb/tcur/' + S.id).remove().catch(function(){}); drawList(); }); }, 'secondary'));
     }
   }
   function tickOne(){
@@ -323,9 +350,9 @@
   }
 
   // ---------------------------------------------------------------------------------------------------------------- arena pairing
-  function startPairing(){ S.pairing = true; S.pairId = S.id; S.hb = 0; S.pairT = 0; drawActions(S.T, compute(S.T), true, statusOf(S.T.meta, S.T), true); beat(); }
+  function startPairing(){ S.pairing = true; S.pairId = S.id; S.keep = S.id; S.hb = 0; S.pairT = 0; drawActions(S.T, compute(S.T), true, statusOf(S.T.meta, S.T), true); beat(); }
   async function stopPairing(removeWait){
-    S.pairing = false;
+    S.pairing = false; if(removeWait) S.keep = null;
     if(removeWait && S.id && ME){ try{ await ref(S.id + '/wait/' + ME.username).remove(); }catch(e){} }
     if(S.view === 'one' && S.T) drawActions(S.T, compute(S.T), !!(S.T.players && S.T.players[ME.username]), statusOf(S.T.meta, S.T), true);
   }
@@ -387,7 +414,7 @@
     var tid = t.dataset.tid, g = window.gameState, gid = currentGameId;
     try{ if(g && g.tour && g.status === 'finished' && gid && !S.recorded[gid]) await recordGame(tid, gid, g); }catch(x){ console.error(x); }
     try{ if(typeof stopPoll === 'function') stopPoll(); if(typeof clearLastGame === 'function') clearLastGame(); }catch(x){}
-    currentGameId = null; S.autoId = tid; window.renderTournaments(tid);
+    currentGameId = null; S.autoId = (S.keep === tid) ? tid : null; window.renderTournaments(tid);
   });
   setInterval(async function(){
     try{
@@ -397,6 +424,50 @@
       await recordGame(g.tour.id, currentGameId, g);
     }catch(e){ console.error(e); }
   }, 3000);
+
+
+  // ---- tournament bar on the board: rank, points, time left, and the way on after a game ------------------------------------------------
+  var BAR = {tid:null, T:null, off:null, el:null, count:0, cancelled:null};
+  function barFollow(tid){
+    if(BAR.tid === tid) return;
+    if(BAR.off){ try{ BAR.off(); }catch(e){} BAR.off = null; }
+    BAR.tid = tid; BAR.T = null; BAR.count = 0; if(!tid) return;
+    var r = ref(tid), cb = r.on('value', function(sn){ BAR.T = sn.val(); }, function(){});
+    BAR.off = function(){ r.off('value', cb); };
+  }
+  function barHide(){ if(BAR.el){ BAR.el.remove(); BAR.el = null; } }
+  setInterval(function(){
+    try{
+      var g = window.gameState, gs = $('screen-game'), on = g && g.tour && g.tour.id && ME && gs && gs.style.display === 'block';
+      if(!on){ barHide(); barFollow(null); return; }
+      var tid = g.tour.id; barFollow(tid);
+      var T = BAR.T; if(!T || !T.meta) return;
+      var m = T.meta, me = ME.username, C = compute(T), n = now(), isA = m.type === 'arena', fin = g.status === 'finished';
+      var idx = -1; C.rows.forEach(function(t, i){ if(t.u === me) idx = i; });
+      var row = idx >= 0 ? C.rows[idx] : null, end = isA ? m.start + m.dur * 60000 : 0, liveA = isA && n >= m.start && n < end && m.status !== 'finished';
+      if(!BAR.el){ BAR.el = document.createElement('div'); BAR.el.id = 'tourBar'; document.body.appendChild(BAR.el); }
+      var info = '<b>' + esc(m.name) + '</b> <span>' + (row ? 'Rank ' + (idx + 1) + ' of ' + C.rows.length + ' &middot; ' + row.pts + ' pts' + (row.hot ? ' &middot; double points' : '') : 'No points yet') + '</span>' +
+        (isA ? '<span>' + (liveA ? left(end - n) + ' left' : 'Arena ended') + '</span>' : '<span>Round ' + C.rounds.length + ' of ' + m.rounds + '</span>');
+      var acts = '';
+      if(fin){
+        if(isA && liveA && S.keep === tid && BAR.cancelled !== currentGameId){
+          if(!BAR.count || BAR.gid !== currentGameId){ BAR.count = 6; BAR.gid = currentGameId; BAR.last = Date.now(); }
+          if(Date.now() - BAR.last >= 1000){ BAR.count--; BAR.last = Date.now(); }
+          if(BAR.count <= 0){ BAR.count = 0; BAR.cancelled = currentGameId; S.autoId = tid; window.renderTournaments(tid); return; }
+          acts = '<span>Next game in ' + BAR.count + '</span><button id="tbNow">Play now</button><button class="secondary" id="tbStop">Stop</button>';
+        } else if(isA && liveA) acts = '<button id="tbNow">Find next game</button>';
+        acts += '<button class="secondary" id="tbStand">Standings</button>';
+      }
+      var h = '<div class="ti">' + info + '</div>' + (acts ? '<div class="ta">' + acts + '</div>' : '');
+      if(BAR.el.getAttribute('data-h') !== h){
+        BAR.el.setAttribute('data-h', h); BAR.el.innerHTML = h;
+        var q = function(i){ return BAR.el.querySelector(i); };
+        if(q('#tbNow')) q('#tbNow').onclick = function(){ BAR.cancelled = currentGameId; S.keep = tid; S.autoId = tid; window.renderTournaments(tid); };
+        if(q('#tbStop')) q('#tbStop').onclick = function(){ BAR.cancelled = currentGameId; S.keep = null; BAR.el.removeAttribute('data-h'); };
+        if(q('#tbStand')) q('#tbStand').onclick = function(){ BAR.cancelled = currentGameId; S.autoId = null; window.renderTournaments(tid); };
+      }
+    }catch(e){ console.error(e); }
+  }, 500);
 
   // ---------------------------------------------------------------------------------------------------------------- admin: rounds, results, finalize
   async function ratingsFor(m, players){
@@ -430,7 +501,7 @@
   window.renderTournaments = function(id){
     if(typeof stopPoll === 'function') stopPoll();
     showScreen(KEY);
-    if(id) open(id); else { try{ PW.replace('#/tournaments'); }catch(e){} drawList(); }
+    if(id) open(id); else drawList();
   };
   window.pawniacTournamentLogic = {arenaStandings:arenaStandings, swissScores:swissScores, swissPair:swissPair, rank:rank};
   var prevShow = window.showScreen;
@@ -450,12 +521,12 @@
     }
   }
   setInterval(syncNav, 3000); setTimeout(syncNav, 800);
-  var RT = /^#\/tournaments\/?$/i, boot = true, prevAfter = window.afterAuth;
-  window.addEventListener('hashchange', function(){ if(RT.test(PW.hash()) && scr.style.display !== 'block') window.renderTournaments(); });
+  var RT = /^#\/tournaments(?:\/([A-Za-z0-9_-]+))?\/?$/i, boot = true, prevAfter = window.afterAuth;
+  window.addEventListener('hashchange', function(){ var mm = RT.exec(PW.hash()); if(mm && scr.style.display !== 'block') window.renderTournaments(mm[1]); });
   window.afterAuth = async function(){
     var h = boot ? PW.hash() : ''; boot = false;
     var r = await prevAfter.apply(this, arguments);
-    try{ syncNav(); var gs = $('screen-game'); if(RT.test(h) && !(gs && gs.style.display === 'block')) window.renderTournaments(); }catch(e){ console.error(e); }
+    try{ syncNav(); var gs = $('screen-game'); var hm = RT.exec(h); if(hm && !(gs && gs.style.display === 'block')) window.renderTournaments(hm[1]); }catch(e){ console.error(e); }
     return r;
   };
 })();
