@@ -132,6 +132,12 @@ ROUTES = [
          desc="Predict the result, opening, move count and ending of top matches while they are being played, then climb the prediction leaderboard.", h="Predict top chess matches",
          text=["Pick a top match that is being played right now, or one coming up, and predict the result, the opening, how many moves it lasts and how it ends.",
                "Points are scored automatically when the game finishes, and your predictions count toward the prediction leaderboard, so you can see who reads the top games best."]),
+    dict(path="tournaments", nav="Tournaments", sitemap=True, title="Pawniac | Free Online Chess Tournaments: Arena and Swiss",
+         desc="Join free online chess tournaments: timed Arena with double points for win streaks, or Swiss with rounds. Standard, Piece Auction, Double Move and Hand and Brain, all rated.",
+         h="Online chess tournaments",
+         text=["Pawniac runs free chess tournaments in two formats. In an Arena you play as many games as you can before the clock runs out and are paired with whoever is waiting. A win scores 2 points, a draw 1, and two wins in a row make your next result count double.",
+               "In a Swiss tournament everyone plays the same number of rounds and is paired against players with a similar score. Each round starts when the organizer starts it.",
+               "Tournaments can be played in Standard chess, Piece Auction, Double Move or Hand and Brain, at bullet, blitz or rapid time controls. Games are rated, you can join an Arena late, and anyone can watch the games live."]),
     dict(path="improve", nav="Improve", sitemap=True, title="Pawniac | Improve at Chess with Free Feedback and a Plan",
          desc="Rated under 2000? Take a short check-up to see what you do well and where you struggle, get free reviews from real players, and follow an automatic plan.", h="Improve at chess",
          text=["Improve starts with a short check-up. It looks at how you play and at your own games to show what you do well and where you struggle, in plain words.",
@@ -143,12 +149,12 @@ HOME_H = "Free chess variants and game analysis"
 HOME_TEXT = [
     "Pawniac is a free chess website built around chess variants. Play Hand and Brain (where one piece type is named before every move), Piece Auction (where you bid coins to build your own army), Double Move (where each side plays two moves per turn) and classic standard chess.",
     "Pawniac's game analysis reviews your moves, explains the idea behind each one, points out its pros and cons, and finds the mistakes you keep repeating. It then generates puzzles from the mistakes in your own games, so you practise what you get wrong.",
-    "There is also a bot to practise against, minigames, an openings quiz, leaderboards and achievements. There are no ads.",
+    "Tournaments (Arena and Swiss) run in every variant, with rated games and live standings. There is also a bot to practise against, minigames, an openings quiz, leaderboards and achievements. There are no ads.",
 ]
 
 RE_TITLE = re.compile(r"<title>.*?</title>\s*", re.I | re.S)
 RE_META = re.compile(
-    r'<meta\b[^>]*?\b(?:name|property)\s*=\s*["\'](?:description|og:title|og:description|og:url|og:image|og:image:alt|og:image:width|og:image:height|twitter:title|twitter:card|twitter:image)["\'][^>]*>\s*', re.I)
+    r'<meta\b[^>]*?\b(?:name|property)\s*=\s*["\'](?:robots|description|og:title|og:description|og:url|og:image|og:image:alt|og:image:width|og:image:height|twitter:title|twitter:card|twitter:image)["\'][^>]*>\s*', re.I)
 RE_CANON = re.compile(r'<link\b[^>]*?rel\s*=\s*["\']canonical["\'][^>]*>\s*', re.I)
 RE_CHARSET = re.compile(r"<meta\b[^>]*charset[^>]*>", re.I)
 RE_BLOCK = re.compile(re.escape(START) + r".*?" + re.escape(END) + r"\s*", re.S)
@@ -192,7 +198,11 @@ def head_tags(r):
     t, d = e(r["title"]), e(r["desc"])
     img = share_image(r)
     big = img.endswith(".png")
-    return (robots + '\n<title>%s</title>\n<meta name="description" content="%s">\n<link rel="canonical" href="%s">\n'
+    robots = robots or '<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">\n'
+    crumbs = ('<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":'
+              '[{"@type":"ListItem","position":1,"name":"Pawniac","item":"%s/"},{"@type":"ListItem","position":2,"name":"%s","item":"%s"}]}</script>\n'
+              % (DOMAIN, (r["nav"] or r["h"] or r["title"]).replace('"', ''), url)) if (r["nav"] or r["h"]) else ""
+    return (robots + crumbs + '\n<title>%s</title>\n<meta name="description" content="%s">\n<link rel="canonical" href="%s">\n'
             '<meta property="og:title" content="%s">\n<meta property="og:description" content="%s">\n'
             '<meta property="og:url" content="%s">\n<meta name="twitter:title" content="%s">\n'
             '<meta property="og:image" content="%s">\n<meta property="og:image:alt" content="%s">\n'
@@ -252,7 +262,7 @@ def main():
     urls += build_blog.build()                           # /blog/ and the articles
     lines = ['<?xml version="1.0" encoding="UTF-8"?>',
              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
-    lines += ["  <url><loc>%s</loc><lastmod>%s</lastmod></url>" % (u, today) for u in urls]
+    lines += ["  <url><loc>%s</loc></url>" % u for u in urls]
     lines.append("</urlset>\n")
     (ROOT / "sitemap.xml").write_text("\n".join(lines), encoding="utf-8")
 

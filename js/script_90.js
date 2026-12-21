@@ -430,7 +430,7 @@
   window.renderTournaments = function(id){
     if(typeof stopPoll === 'function') stopPoll();
     showScreen(KEY);
-    if(id) open(id); else drawList();
+    if(id) open(id); else { try{ PW.replace('#/tournaments'); }catch(e){} drawList(); }
   };
   window.pawniacTournamentLogic = {arenaStandings:arenaStandings, swissScores:swissScores, swissPair:swissPair, rank:rank};
   var prevShow = window.showScreen;
@@ -450,6 +450,12 @@
     }
   }
   setInterval(syncNav, 3000); setTimeout(syncNav, 800);
-  var prevAfter = window.afterAuth;
-  window.afterAuth = async function(){ var r = await prevAfter.apply(this, arguments); try{ syncNav(); }catch(e){ console.error(e); } return r; };
+  var RT = /^#\/tournaments\/?$/i, boot = true, prevAfter = window.afterAuth;
+  window.addEventListener('hashchange', function(){ if(RT.test(PW.hash()) && scr.style.display !== 'block') window.renderTournaments(); });
+  window.afterAuth = async function(){
+    var h = boot ? PW.hash() : ''; boot = false;
+    var r = await prevAfter.apply(this, arguments);
+    try{ syncNav(); var gs = $('screen-game'); if(RT.test(h) && !(gs && gs.style.display === 'block')) window.renderTournaments(); }catch(e){ console.error(e); }
+    return r;
+  };
 })();
