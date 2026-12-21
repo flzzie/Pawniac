@@ -93,6 +93,16 @@
     '#screen-tour .tp .bg{display:inline-block;border:1px solid #e4ddcf;border-radius:999px;padding:2px 10px;font-size:12px}#screen-tour .tp .bg.live{border-color:#2e9b57;color:#2e9b57}' +
     '#screen-tour .tp label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#7a766c}' +
     '#screen-tour .tp input,#screen-tour .tp select{padding:9px 12px;border-radius:10px;border:1px solid #e4ddcf;background:transparent;color:#22201b;font:inherit}' +
+    '#screen-tour .tp .th{border:1px solid #e4ddcf;border-radius:16px;padding:26px;display:flex;flex-direction:column;gap:12px;background:linear-gradient(135deg,rgba(212,175,55,.12),rgba(47,158,99,.06))}' +
+    '#screen-tour .tp .th h1{margin:0;font-size:32px;letter-spacing:-.5px}#screen-tour .tp .chips{display:flex;gap:8px;flex-wrap:wrap}' +
+    '#screen-tour .tp .chip{border:1px solid #d8d1bf;border-radius:999px;padding:4px 12px;font-size:13px}#screen-tour .tp .big{font-size:26px;font-weight:800;min-height:1em}' +
+    '#screen-tour .tp .tg{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px;align-items:start}#screen-tour .tp .col{display:flex;flex-direction:column;gap:14px;min-width:0}' +
+    '#screen-tour .tp .pr{display:flex;justify-content:space-between;gap:10px;padding:8px 6px;border-bottom:1px solid #eee8da;font-size:14px;flex-wrap:wrap}#screen-tour .tp .pr:last-child{border-bottom:0}' +
+    '#screen-tour .tp .pod{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}#screen-tour .tp .pod>div{border:1px solid #e4ddcf;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:2px;text-align:center}' +
+    '#screen-tour .tp .pod .p1{border-color:#d4af37;background:rgba(212,175,55,.14)}#screen-tour .tp .pod b{font-size:20px}#screen-tour .tp .pod small{opacity:.7}' +
+    '#screen-tour .tp .rk{font-weight:800;width:34px}#screen-tour .tp .r1{color:#c9a227}#screen-tour .tp .r2{color:#9a9a9a}#screen-tour .tp .r3{color:#b0723a}' +
+    '[data-theme=dark] #screen-tour .tp .th,[data-theme=dark] #screen-tour .tp .pod>div{border-color:#3a372f}[data-theme=dark] #screen-tour .tp .chip{border-color:#4a463b}[data-theme=dark] #screen-tour .tp .pr{border-color:#33302a}' +
+    '@media(max-width:760px){#screen-tour .tp .tg{grid-template-columns:1fr}#screen-tour .tp .th h1{font-size:26px}}' +
     '#screen-tour .tp .me{background:rgba(212,175,55,.12)}#screen-tour .tp .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}' +
     '#tourBanner{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9000;background:#fffdf9;color:#22201b;border:1px solid #e4ddcf;border-radius:14px;padding:12px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.35)}' +
     '#screen-tour .tp select option{background:#fffdf9;color:#22201b}' +
@@ -118,7 +128,7 @@
     return {k:'live', t:'Round ' + rs + ' of ' + m.rounds};
   }
   function drawList(){
-    stopAll(); S.view = 'list';
+    stopAll(); S.view = 'list'; try{ PW.replace('#/tournaments'); }catch(e){}
     frame('<div class="c"><div class="k">Tournaments</div><h2>Compete for the top of the standings</h2><p class="hint">Arena: play as many games as you can before the clock runs out. Swiss: a fixed number of rounds, one game per round. Games are rated.</p>' +
       (admin() ? '<div class="row"><button id="tnNew">Create a tournament</button></div>' : '') + '</div><div id="tnList" class="c"><p class="hint">Loading...</p></div>');
     if($('tnNew')) $('tnNew').onclick = drawCreate;
@@ -187,7 +197,7 @@
   }
   function open(id){
     stopAll(); S.view = 'one'; if(S.pairId !== id) S.pairing = false; S.id = id; S.T = null; S.lastK = null;
-    try{ window.scrollTo(0, 0); }catch(e){}
+    try{ window.scrollTo(0, 0); PW.replace('#/tournaments/' + id); }catch(e){}
     S.sig = null;
     listen(ref(id), function(s){
       var v = s.val(), c = v ? Object.assign({}, v) : v; if(c) delete c.wait;
@@ -211,27 +221,36 @@
     if(!T || !T.meta){ frame('<div class="c"><p>This tournament is not available.</p><div class="row"><button id="tBack">Back</button></div></div>'); $('tBack').onclick = drawList; return; }
     var m = T.meta, C = compute(T), me = ME.username, joined = !!(T.players && T.players[me]), ss = statusOf(m, T), isA = m.type === 'arena';
     var done = m.status === 'finished', rc = C.rounds.length, regOpen = !done && (isA || !rc);
-    var h = '<div class="c"><div class="row" style="justify-content:space-between"><span class="k">' + (isA ? 'Arena' : 'Swiss') + '</span><button id="tBack" class="secondary">All tournaments</button></div><h2>' + esc(m.name) + '</h2>' +
-      '<p class="hint">' + esc(lab(VARS, m.variant)) + ' &middot; ' + esc(lab(TCS, m.tc)) + ' &middot; rated &middot; ' + (isA ? m.dur + ' minutes, starts ' + fmtT(m.start) : m.rounds + ' rounds') + '</p>' +
-      '<div class="row"><span class="bg ' + (ss.k === 'live' ? 'live' : '') + '">' + esc(ss.t) + '</span><span id="tClock" class="hint"></span></div>' +
-      '<div class="row" id="tAct"></div><p class="hint" id="tMsg"></p></div>';
-    // swiss: my pairing
+    function resTxt(r){ return r === 'w' ? '1-0' : r === 'b' ? '0-1' : r === 'x' ? '0-0' : '1/2'; }
+    var np = Object.keys(T.players || {}).length, chips = [lab(VARS, m.variant), lab(TCS, m.tc), 'Rated', isA ? m.dur + ' min' : m.rounds + ' rounds', np + ' player' + (np === 1 ? '' : 's')];
+    var big = isA ? '' : (done ? 'Final standings' : rc ? 'Round ' + rc + ' of ' + m.rounds : 'Waiting for round 1');
+    var h = '<div class="th"><div class="row" style="justify-content:space-between"><div class="row"><span class="k">' + (isA ? 'Arena' : 'Swiss') + '</span><span class="bg ' + (ss.k === 'live' ? 'live' : '') + '">' + esc(ss.t) + '</span></div><button id="tBack" class="secondary">All tournaments</button></div>' +
+      '<h1>' + esc(m.name) + '</h1><div class="chips">' + chips.map(function(c){ return '<span class="chip">' + esc(c) + '</span>'; }).join('') + '</div>' +
+      '<div class="big" id="tClock">' + esc(big) + '</div><div class="row" id="tAct"></div><p class="hint" id="tMsg"></p></div><div class="tg"><div class="col">';
+    // swiss: this round's pairings
     if(!isA && rc && !done){
       var R = C.rounds[rc - 1];
-      h += '<div class="c"><div class="k">Round ' + rc + '</div>' + R.pairs.map(function(p, i){
+      h += '<div class="c"><div class="k">Round ' + rc + ' pairings</div>' + R.pairs.map(function(p, i){
         var mine = p.w === me || p.b === me, a = (T.adj || {})['r' + R.n + '_' + i], r = p.bye ? null : (a && a.res) || (p.game && C.byId[p.game] && C.byId[p.game].res);
         var txt = p.bye ? esc(p.w) + ' has a bye (1 point)' : esc(p.w) + ' vs ' + esc(p.b);
-        var st2 = p.bye ? '' : (r ? (r === 'w' ? '1-0' : r === 'b' ? '0-1' : r === 'x' ? '0-0' : '1/2') : p.game ? '<a href="#/watch/' + esc(p.game) + '">Watch</a>' : 'not started');
+        var st2 = p.bye ? '' : (r ? resTxt(r) : p.game ? '<a href="#/watch/' + esc(p.game) + '">Watch</a>' : 'not started');
         var adm = admin() && !p.bye && !r ? ' <select data-adj="' + i + '"><option value="">Set result</option><option value="w">White wins</option><option value="b">Black wins</option><option value="d">Draw</option><option value="x">Both lose</option></select>' : '';
-        return '<div class="row' + (mine ? ' me' : '') + '" style="justify-content:space-between">' + txt + '<span>' + st2 + adm + '</span></div>';
+        return '<div class="pr' + (mine ? ' me' : '') + '"><span>' + txt + '</span><span>' + st2 + adm + '</span></div>';
       }).join('') + '</div>';
     }
+    if(done && C.rows.length){
+      h += '<div class="pod">' + C.rows.slice(0, 3).map(function(t, i){ return '<div class="p' + (i + 1) + '"><b>' + ['1st', '2nd', '3rd'][i] + '</b><span>' + esc(t.u) + '</span><small>' + t.pts + ' pts</small></div>'; }).join('') + '</div>';
+    }
     h += '<div class="c"><div class="k">Standings</div>' + (C.rows.length ? '<table><thead><tr><th>#</th><th>Player</th><th>Pts</th><th>Games</th>' + (isA ? '' : '<th>Tie-break</th>') + '</tr></thead><tbody>' +
-      C.rows.map(function(t, i){ return '<tr class="' + (t.u === me ? 'me' : '') + '"><td>' + (i + 1) + '</td><td>' + esc(t.u) + (t.hot ? ' (double points)' : '') + '</td><td><b>' + (isA ? t.pts : t.pts) + '</b></td><td>' + t.g + '</td>' + (isA ? '' : '<td>' + t.bh + '</td>') + '</tr>'; }).join('') + '</tbody></table>' : '<p class="hint">Nobody has joined yet.</p>') + '</div>';
+      C.rows.map(function(t, i){ return '<tr class="' + (t.u === me ? 'me' : '') + '"><td class="rk r' + (i < 3 ? i + 1 : 0) + '">' + (i + 1) + '</td><td>' + esc(t.u) + (t.hot ? ' <span class="bg live">double points</span>' : '') + '</td><td><b>' + t.pts + '</b></td><td>' + t.g + '</td>' + (isA ? '' : '<td>' + t.bh + '</td>') + '</tr>'; }).join('') + '</tbody></table>' : '<p class="hint">Nobody has joined yet. Be the first.</p>') + '</div></div><div class="col">';
+    h += '<div class="c"><div class="k">How it works</div><p class="hint">' + (isA
+      ? 'Press Play and you are paired with whoever else is waiting. A win scores 2 points, a draw 1 and a loss 0. Two wins in a row make your next result count double. Play as many games as you can before the clock ends. You can join late.'
+      : 'One game per round against a player with a similar score. A win scores 1 point, a draw half a point, and a bye counts as 1. Ties are broken by Buchholz, the total score of your opponents. The organizer starts each round, and registration closes when round 1 starts.') + '</p></div>';
     var gl = T.gl || {}, ids = Object.keys(gl).sort(function(a, b){ return gl[b].at - gl[a].at; }).slice(0, 12);
     h += '<div class="c"><div class="k">Games</div>' + (ids.length ? ids.map(function(id){ var g = gl[id], r = C.byId[id];
-      return '<div class="row" style="justify-content:space-between"><span>' + esc(g.w) + ' vs ' + esc(g.b) + '</span><span>' + (r ? (r.res === 'w' ? '1-0' : r.res === 'b' ? '0-1' : '1/2') + ' ' : 'live ') + '<a href="#/watch/' + esc(id) + '">Watch</a></span></div>'; }).join('') : '<p class="hint">No games yet.</p>') + '</div>';
+      return '<div class="pr"><span>' + esc(g.w) + ' vs ' + esc(g.b) + '</span><span>' + (r ? resTxt(r.res) + ' ' : 'live ') + '<a href="#/watch/' + esc(id) + '">Watch</a></span></div>'; }).join('') : '<p class="hint">No games yet.</p>') + '</div>';
     if(admin()) h += '<div class="c"><div class="k">Admin</div><div class="row" id="tAdm"></div></div>';
+    h += '</div></div>';
     frame(h);
     $('tBack').onclick = drawList;
     scr.querySelectorAll('[data-adj]').forEach(function(sel){ sel.onchange = function(){ if(sel.value) setAdj(sel.dataset.adj, sel.value); }; });
