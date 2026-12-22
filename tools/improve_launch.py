@@ -20,9 +20,12 @@ def recipients(rows, cutoff):
         if not isinstance(row, dict) or not isinstance(row.get('ts'), (int, float)) or not 0 < row['ts'] <= cutoff:
             skipped += 1
             continue
-        user = str(row.get('username', ''))
+        if ('username' in row) == ('email' in row):
+            skipped += 1
+            continue
+        user = row.get('username', '')
         address = str(row.get('email', '')).lower()
-        if re.fullmatch(r'[a-zA-Z0-9_-]{1,64}', user) and key == 'u_' + user.lower():
+        if isinstance(user, str) and re.fullmatch(r'[a-zA-Z0-9_]{3,20}', user) and key == 'u_' + user.lower():
             players[user.lower()] = user
         elif (len(address) <= 254 and re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+", address)
               and key == re.sub(r'[#$\[\]/]', '_', address.replace('.', ','))):
@@ -84,8 +87,11 @@ def main():
         def announce():
             db.reference('hb/notif/' + user + '/improve_beta').set({
                 't': 'info', 'l': 'improve', 'from': 'Pawniac', 'ts': {'.sv': 'timestamp'},
-                'x': 'Improve is now in public beta. Start your free Check-Up.'})
+                'x': 'Improve is live! Tap to start your free Check-Up.'})
         failures += not deliver(ledger.child('players/' + user), announce)
+    if os.getenv('IMPROVE_BELL_ONLY') == 'true':
+        print('In-app only. No email will be sent.')
+        emails = set()
     if emails:
         sender = os.environ['SMTP_USER']
         with smtplib.SMTP_SSL(os.environ['SMTP_HOST'], 465, context=ssl.create_default_context(), timeout=30) as client:

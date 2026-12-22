@@ -95,17 +95,31 @@
     if(S.ref && S.cb){ try{ S.ref.off('value', S.cb); }catch(e){} }
     S.ref = S.cb = null; S.items = []; S.seen = null; S.loaded = false; if(S.scanT){ clearInterval(S.scanT); S.scanT = null; }
     var b = $('ntBell'); if(b) b.remove();
+    var box = $('ntToasts'); if(box) box.remove();
   }
   function start(u){
     S.user = u; S.start = Date.now(); mount();
     S.ref = db.ref('hb/notif/' + u).limitToLast(60);
     S.cb = S.ref.on('value', function(s){
+      if(u !== S.user || me() !== u) return;
       var v = s.val() || {}, list = Object.keys(v).map(function(k){ var o = v[k] || {}; return {k:k, t:o.t, x:o.x || '', l:o.l || '', ts:typeof o.ts === 'number' ? o.ts : Date.now(), read:!!o.read}; });
       list.sort(function(a, b){ return b.ts - a.ts; });
-      var now = Date.now(), old = list.filter(function(x, i){ return now - x.ts > KEEP_MS || i >= MAX; });
+      var now = Date.now(), old = list.filter(function(x, i){ if(x.k === 'improve_beta' && !x.read) return false;
+        return now - x.ts > KEEP_MS || i >= MAX; });
       old.forEach(function(x){ try{ db.ref('hb/notif/' + u + '/' + x.k).remove(); }catch(e){} });
       list = list.filter(function(x){ return old.indexOf(x) < 0; });
-      if(S.seen){ list.forEach(function(x){ if(!S.seen[x.k] && !x.read && x.ts >= S.start - 5000) toast(x); }); }
+      list.forEach(function(x){
+        if(x.read || (S.seen && S.seen[x.k])) return;
+        if(x.k === 'improve_beta'){
+          // Only a notice delivered to this account can trigger the launch toast.
+          var key = 'pw-improve-launch-' + u;
+          try{
+            if(localStorage.getItem(key)) return;
+            localStorage.setItem(key, '1');
+          }catch(e){}
+          toast(x);
+        }else if(S.seen && x.ts >= S.start - 5000) toast(x);
+      });
       S.seen = {}; list.forEach(function(x){ S.seen[x.k] = 1; });
       S.items = list; S.loaded = true; drawBell(); if(S.open) drawPanel();
     }, function(){});

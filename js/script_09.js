@@ -2,7 +2,7 @@
   // ---------- settings storage (this device only) ----------
   var KEY = 'pawniac-settings';
   var DEFAULTS = {
-    sound:true,
+    sound:true, sImprove:true,
     sMove:true, sCapture:true, sCheck:true, sRandomize:true, sTick:true, sStart:true, sWin:true, sLoss:true, sDraw:true,
     coords:true, dots:true, lastMove:true,
     autoQueen:false, confirmDraw:false, autoDecline:false,
@@ -21,7 +21,17 @@
   applyClasses();
 
   // ---------- sounds: gate every existing sound function ----------
+  window.playImproveAnswer = function(ok){
+    if(ok !== false){
+      beep(784, 0.09, 'sine', 0.15);
+      beep(1047, 0.16, 'sine', 0.16, 0.09);
+    }else{
+      beep(330, 0.12, 'sine', 0.14);
+      beep(247, 0.18, 'sine', 0.12, 0.1);
+    }
+  };
   var SOUND_FN = {
+    playImproveAnswer:'sImprove',
     playMoveSound:'sMove', playCaptureSound:'sCapture', playCheckSound:'sCheck', playRandomizeSound:'sRandomize',
     playLowTimeTick:'sTick', playGameStartSound:'sStart', playWinSound:'sWin', playLossSound:'sLoss', playDrawSound:'sDraw'
   };
@@ -107,6 +117,7 @@
         row('sRandomize', 'Randomize piece', 'The roll in random-button mode', 'playRandomizeSound', dim) +
         row('sStart', 'Game start', '', 'playGameStartSound', dim) +
         row('sTick', 'Low-time ticking', 'Ticks each second when your clock is low', 'playLowTimeTick', dim) +
+        row('sImprove', 'Improve answers', 'Correct and incorrect moves', 'playImproveAnswer', dim) +
         row('sWin', 'You win', '', 'playWinSound', dim) +
         row('sLoss', 'You lose', '', 'playLossSound', dim) +
         row('sDraw', 'Draw', '', 'playDrawSound', dim) +
