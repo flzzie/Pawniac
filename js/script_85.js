@@ -1,5 +1,5 @@
 // Admin Dashboard (staff only): look up any player, and leaderboards of time on the site, games analysed, active days and games played.
-// Read only. Data: hb/usage, hb/usageDay (script_84.js, counts from the day it shipped) plus what already exists (stats, history, ratings, achievements).
+// Analytics and community awards. Data: hb/usage, hb/usageDay (script_84.js, counts from the day it shipped) plus what already exists (stats, history, ratings, achievements).
 (function(){
   'use strict';
   var KEY = 'dash';
@@ -233,7 +233,7 @@
 
   // ---- page ---------------------------------------------------------------------------------------------------------
   function frame(inner){
-    scr.innerHTML = '<div class="dp"><div class="c"><h2>Dashboard</h2><p class="hint">Staff only. Read only.</p><div class="tabs"><button data-tab="ov" class="' + (S.tab === 'ov' ? 'on' : 'secondary') + '">Overview</button><button data-tab="players" class="' + (S.tab === 'players' ? 'on' : 'secondary') + '">Players</button><button data-tab="boards" class="' + (S.tab === 'boards' ? 'on' : 'secondary') + '">Leaderboards</button><button data-tab="ins" class="' + (S.tab === 'ins' ? 'on' : 'secondary') + '">Insights</button></div></div>' + inner + '</div>';
+    scr.innerHTML = '<div class="dp"><div class="c"><h2>Dashboard</h2><p class="hint">Staff only.</p><div class="tabs"><button data-tab="ov" class="' + (S.tab === 'ov' ? 'on' : 'secondary') + '">Overview</button><button data-tab="players" class="' + (S.tab === 'players' ? 'on' : 'secondary') + '">Players</button><button data-tab="boards" class="' + (S.tab === 'boards' ? 'on' : 'secondary') + '">Leaderboards</button><button data-tab="ins" class="' + (S.tab === 'ins' ? 'on' : 'secondary') + '">Insights</button><button data-tab="awards" class="' + (S.tab === 'awards' ? 'on' : 'secondary') + '">Award achievements</button></div></div>' + inner + '</div>';
     scr.querySelectorAll('[data-tab]').forEach(function(b){ b.onclick = function(){ S.tab = b.getAttribute('data-tab'); S.who = null; draw(); }; });
     scr.querySelectorAll('[data-u]').forEach(function(a){ a.onclick = function(){ open(a.getAttribute('data-u')); }; });
     if(window.PawniacCharts){ window.PawniacCharts.wire(scr); window.PawniacCharts.fit(scr); }
@@ -255,22 +255,27 @@
   }
   async function draw(){
     if(!admin()){ frame('<div class="c"><p>This page is only for staff.</p></div>'); return; }
+    if(S.tab === 'awards'){
+      frame('<div class="c" id="dpAwards"></div>');
+      communityAwards.admin($('dpAwards'));
+      return;
+    }
     if(S.tab === 'ov'){
       frame('<div class="c"><p class="hint">Loading the charts...</p></div>');
-      try{ if(!S.ov) await loadOv(); frame(overview(S.ov)); wireOv(); }
-      catch(e){ console.error(e); frame('<div class="c"><p class="bad">Could not load (' + esc(e.code || 'error') + '). Publish the latest Firebase rules and reload.</p></div>'); }
+      try{ if(!S.ov) await loadOv(); if(S.tab !== 'ov') return; frame(overview(S.ov)); wireOv(); }
+      catch(e){ if(S.tab === 'awards') return; console.error(e); frame('<div class="c"><p class="bad">Could not load (' + esc(e.code || 'error') + '). Publish the latest Firebase rules and reload.</p></div>'); }
       return;
     }
     if(S.tab === 'ins'){
       frame('<div class="c"><p class="hint">Loading...</p></div>');
-      try{ if(!S.ins) await loadIns(); frame(insights(S.ins)); }
-      catch(e){ console.error(e); frame('<div class="c"><p class="bad">Could not load (' + esc(e.code || 'error') + '). Publish the latest Firebase rules and reload.</p></div>'); }
+      try{ if(!S.ins) await loadIns(); if(S.tab !== 'ins') return; frame(insights(S.ins)); }
+      catch(e){ if(S.tab === 'awards') return; console.error(e); frame('<div class="c"><p class="bad">Could not load (' + esc(e.code || 'error') + '). Publish the latest Firebase rules and reload.</p></div>'); }
       return;
     }
     if(S.tab === 'boards'){
       frame('<div class="c"><p class="hint">Loading...</p></div>');
-      try{ if(!S.usage || !S.stats) await loadBoards(); frame(boards()); }
-      catch(e){ console.error(e); frame('<div class="c"><p class="bad">Could not load (' + esc(e.code || 'error') + '). Publish the latest Firebase rules and reload.</p></div>'); }
+      try{ if(!S.usage || !S.stats) await loadBoards(); if(S.tab !== 'boards') return; frame(boards()); }
+      catch(e){ if(S.tab === 'awards') return; console.error(e); frame('<div class="c"><p class="bad">Could not load (' + esc(e.code || 'error') + '). Publish the latest Firebase rules and reload.</p></div>'); }
       return;
     }
     if(S.who){
@@ -279,6 +284,7 @@
       return;
     }
     var names = []; try{ if(!S.usage) await loadBoards(); names = Object.keys(S.usage); var more = await allNames(); more.forEach(function(n){ if(names.indexOf(n) < 0) names.push(n); }); }catch(e){ console.error(e); }
+    if(S.tab === 'awards') return;
     frame('<div class="c"><div class="k">Look up a player</div><div class="row"><input type="text" id="dpName" list="dpList" placeholder="username" autocomplete="off" maxlength="40"><button id="dpGo">Look up</button></div>' +
       '<datalist id="dpList">' + names.map(function(n){ return '<option value="' + esc(n) + '">'; }).join('') + '</datalist><p class="hint">Type a username exactly as it is written on the site. Capital letters do not matter.</p></div>');
     var inp = $('dpName'), go = function(){ var v = inp.value.trim(); if(v) open(v); };

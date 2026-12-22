@@ -73,6 +73,7 @@
     try{
       if(!l) return;
       if(l.indexOf('tour:') === 0 && window.renderTournaments) window.renderTournaments(l.slice(5));
+      else if(l === 'achievements') document.querySelector('#navbar [data-nav="achievements"]').click();
       else if(l === 'improve' && window.renderImprove) window.renderImprove();
     }catch(e){ console.error(e); }
   }
@@ -104,7 +105,7 @@
       if(u !== S.user || me() !== u) return;
       var v = s.val() || {}, list = Object.keys(v).map(function(k){ var o = v[k] || {}; return {k:k, t:o.t, x:o.x || '', l:o.l || '', ts:typeof o.ts === 'number' ? o.ts : Date.now(), read:!!o.read}; });
       list.sort(function(a, b){ return b.ts - a.ts; });
-      var now = Date.now(), old = list.filter(function(x, i){ if(x.k === 'improve_beta' && !x.read) return false;
+      var now = Date.now(), old = list.filter(function(x, i){ if((x.k === 'improve_beta' || x.k.startsWith('zz_og_')) && !x.read) return false;
         return now - x.ts > KEEP_MS || i >= MAX; });
       old.forEach(function(x){ try{ db.ref('hb/notif/' + u + '/' + x.k).remove(); }catch(e){} });
       list = list.filter(function(x){ return old.indexOf(x) < 0; });
