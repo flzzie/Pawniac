@@ -8,6 +8,11 @@ on:
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
+    inputs:
+      improve_bell_only:
+        description: 'Send Improve is live to waitlisted usernames only (no email)'
+        type: boolean
+        default: false
 
 # Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
@@ -55,7 +60,7 @@ jobs:
 
   announce-improve:
     needs: deploy
-    if: github.ref == 'refs/heads/main' && vars.IMPROVE_LAUNCH_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && (inputs.improve_bell_only || vars.IMPROVE_LAUNCH_ENABLED == 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -69,6 +74,7 @@ jobs:
       - run: python -m pip install firebase-admin==6.9.0
       - name: Notify Improve signups once after public launch
         env:
+          IMPROVE_BELL_ONLY: ${{ inputs.improve_bell_only }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           SMTP_HOST: ${{ vars.SMTP_HOST }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
