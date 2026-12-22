@@ -14,6 +14,7 @@
   function now(){ try{ return serverNow(); }catch(e){ return Date.now(); } }
   function lab(list, k){ for(var i = 0; i < list.length; i++) if(list[i][0] === k) return list[i][1]; return k; }
   function fmtT(t){ return new Date(t).toLocaleString(undefined, {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}); }
+  function durationLabel(minutes){ return minutes === 1440 ? '24 hours' : minutes + ' min'; }
   function left(ms){ var s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? h + ' h ' + m + ' min' : m + ' min ' + (s % 60) + ' s'; }
 
   // ---------------------------------------------------------------------------------------------------------------- scoring (pure)
@@ -140,7 +141,7 @@
       ids.sort(function(a, b){ return v[b].meta.start - v[a].meta.start; });
       var h = ids.map(function(id){
         var m = v[id].meta, ss = statusOf(m, v[id]), np = Object.keys(v[id].players || {}).length;
-        return '<div class="tl" data-id="' + esc(id) + '"><div><b>' + esc(m.name) + '</b><br><span class="hint">' + (m.type === 'arena' ? 'Arena, ' + m.dur + ' min' : 'Swiss, ' + m.rounds + ' rounds') + ' &middot; ' + esc(lab(TCS, m.tc)) + ' &middot; ' + esc(lab(VARS, m.variant)) + '</span></div>' +
+        return '<div class="tl" data-id="' + esc(id) + '"><div><b>' + esc(m.name) + '</b><br><span class="hint">' + (m.type === 'arena' ? 'Arena, ' + durationLabel(m.dur) : 'Swiss, ' + m.rounds + ' rounds') + ' &middot; ' + esc(lab(TCS, m.tc)) + ' &middot; ' + esc(lab(VARS, m.variant)) + '</span></div>' +
           '<div style="text-align:right"><span class="bg ' + (ss.k === 'live' ? 'live' : '') + '">' + esc(ss.t) + '</span><br><span class="hint">' + np + ' player' + (np === 1 ? '' : 's') + '</span></div></div>';
       }).join('');
       var box = $('tnList'); if(!box) return;
@@ -160,10 +161,25 @@
       '<label>Game type<select id="cVar">' + VARS.map(function(v){ return '<option value="' + v[0] + '">' + v[1] + '</option>'; }).join('') + '</select></label>' +
       '<label>Time control<select id="cTc">' + TCS.map(function(v){ return '<option value="' + v[0] + '"' + (v[0] === '3+2' ? ' selected' : '') + '>' + v[1] + '</option>'; }).join('') + '</select></label>' +
       '<label>Start time<input id="cStart" type="datetime-local" value="' + loc + '"></label>' +
-      '<label id="cDurL">Duration (minutes)<select id="cDur"><option>30</option><option>45</option><option selected>60</option><option>90</option><option>120</option><option>180</option></select></label>' +
+      '<label id="cDurL">Duration<select id="cDur">' +
+        [30, 45, 60, 90, 120, 180, 1440].map(function(minutes){
+          return '<option value="' + minutes + '"' + (minutes === 60 ? ' selected' : '') + '>' + durationLabel(minutes) + '</option>';
+        }).join('') + '</select></label>' +
       '<label id="cRdL" style="display:none">Rounds<select id="cRd"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>9</option></select></label></div>' +
+      '<p class="hint" id="cSchedule" aria-live="polite"></p>' +
       '<div class="row"><button id="cGo">Create</button><button id="cBack" class="secondary">Cancel</button></div><p class="hint" id="cMsg"></p></div>');
-    $('cType').onchange = function(){ var a = $('cType').value === 'arena'; $('cDurL').style.display = a ? '' : 'none'; $('cRdL').style.display = a ? 'none' : ''; };
+    function updateSchedule(){
+      var arena = $('cType').value === 'arena';
+      $('cDurL').style.display = arena ? '' : 'none';
+      $('cRdL').style.display = arena ? 'none' : '';
+      var start = new Date($('cStart').value).getTime();
+      var zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if(zone === 'Asia/Calcutta' || zone === 'Asia/Kolkata') zone = 'IST';
+      $('cSchedule').textContent = 'Local time (' + zone + ')' +
+        (arena && isFinite(start) ? ' · Ends ' + fmtT(start + Number($('cDur').value) * 60000) : '');
+    }
+    $('cType').onchange = $('cDur').onchange = $('cStart').oninput = updateSchedule;
+    updateSchedule();
     $('cBack').onclick = drawList;
     $('cGo').onclick = async function(){
       var name = $('cName').value.trim(), t = $('cType').value, start = new Date($('cStart').value).getTime();
@@ -225,7 +241,7 @@
     var m = T.meta, C = compute(T), me = ME.username, joined = !!(T.players && T.players[me]), ss = statusOf(m, T), isA = m.type === 'arena';
     var done = m.status === 'finished', rc = C.rounds.length, regOpen = !done && (isA || !rc);
     function resTxt(r){ return r === 'w' ? '1-0' : r === 'b' ? '0-1' : r === 'x' ? '0-0' : '1/2'; }
-    var np = Object.keys(T.players || {}).length, chips = [lab(VARS, m.variant), lab(TCS, m.tc), 'Rated', isA ? m.dur + ' min' : m.rounds + ' rounds', np + ' player' + (np === 1 ? '' : 's')];
+    var np = Object.keys(T.players || {}).length, chips = [lab(VARS, m.variant), lab(TCS, m.tc), 'Rated', isA ? durationLabel(m.dur) : m.rounds + ' rounds', np + ' player' + (np === 1 ? '' : 's')];
     var big = isA ? '' : (done ? 'Final standings' : rc ? 'Round ' + rc + ' of ' + m.rounds : 'Waiting for round 1');
     var h = '<div class="th"><div class="row" style="justify-content:space-between"><div class="row"><span class="k">' + (isA ? 'Arena' : 'Swiss') + '</span><span class="bg ' + (ss.k === 'live' ? 'live' : '') + '">' + esc(ss.t) + '</span></div><button id="tBack" class="secondary">All tournaments</button></div>' +
       '<h1>' + esc(m.name) + '</h1><div class="chips">' + chips.map(function(c){ return '<span class="chip">' + esc(c) + '</span>'; }).join('') + '</div>' +
