@@ -132,6 +132,12 @@ ROUTES = [
          desc="Predict the result, opening, move count and ending of top matches while they are being played, then climb the prediction leaderboard.", h="Predict top chess matches",
          text=["Pick a top match that is being played right now, or one coming up, and predict the result, the opening, how many moves it lasts and how it ends.",
                "Points are scored automatically when the game finishes, and your predictions count toward the prediction leaderboard, so you can see who reads the top games best."]),
+    # Serve the shared arena URL directly for link previews that cannot run 404.html.
+    dict(path="tournaments/tmxy842di9gh", nav=None, sitemap=False, noindex=True,
+         title="Pawniac | 24-Hour Marathon Arena", h="24-Hour Marathon Arena",
+         desc="Play 5+3 Blitz in Pawniac’s 24-hour arena. Sign in to see the tournament and standings.",
+         text=["Sign in to view this arena and its standings."]),
+
     dict(path="tournaments", nav="Tournaments", sitemap=True, title="Pawniac | Free Online Chess Tournaments: Arena and Swiss",
          desc="Join free online chess tournaments: timed Arena with double points for win streaks, or Swiss with rounds. Standard, Piece Auction, Double Move and Hand and Brain, all rated.",
          h="Online chess tournaments",
