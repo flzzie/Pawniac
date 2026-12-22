@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path='/usr/bin/chromium')
-    p = browser.new_page(viewport={'width': 375, 'height': 760})
+    p = browser.new_page(has_touch=True, viewport={'width': 375, 'height': 760})
     p.on('dialog', lambda dialog: dialog.accept())
     p.set_content('<main></main><aside></aside>')
     p.add_script_tag(path=str(Path('js/community_awards.js')))
@@ -28,7 +28,7 @@ with sync_playwright() as pw:
         p.evaluate("""async () => {
           const host=document.querySelector('aside');
           host.replaceChildren();
-          await communityAwards.display(host,'Alice',false);
+          await communityAwards.display(host,'Alice');
         }""")
         return p.inner_text('aside')
     assert 'Insta OG' in display() and 'YouTube' not in display()
@@ -80,7 +80,19 @@ with sync_playwright() as pw:
     assert p.locator('.ac-chip').count() == 3
     p.evaluate("async () => {ME.username='Viewer';await openProfile('Alice');ME.username='Alice'}")
     assert p.locator("#pfAch .ac-chip .og-medal").count() == 2
-    assert p.locator("#pfAch .og-award button").count() == 0
+    assert p.locator("#pfAch .og-award").count() == 0
+    chip = p.locator('#pfAch .ac-chip').filter(has_text='Insta OG')
+    tip = chip.locator('[role=tooltip]')
+    assert tip.is_hidden()
+    chip.hover()
+    assert tip.is_visible() and 'Instagram launch reel' in tip.inner_text()
+    p.mouse.move(0, 0)
+    chip.tap()
+    assert tip.is_visible()
+    chip.press('Escape')
+    assert tip.is_hidden()
+    p.locator('#pfAch .ac-chip').last.focus()
+    assert 'YouTube launch video' in p.inner_text('#pfAch [role=tooltip]:visible')
     p.locator('.og-award button').first.click()
     assert p.evaluate('record.pin') == ['g1','og_youtube']
     browser.close()

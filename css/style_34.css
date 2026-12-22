@@ -98,3 +98,12 @@
   .og-medal:after{animation:og-glint 6s ease-in-out infinite}
   @keyframes og-glint{0%,77%{background-position:100% 0}100%{background-position:0 0}}
 }
+
+#pfAch .ac-chip{position:relative;cursor:help}
+#pfAch .ac-chip [role=tooltip]{
+  position:absolute;top:calc(100% + 6px);z-index:10;pointer-events:none;
+  box-sizing:border-box;width:max-content;max-width:min(240px, 100vw - 20px);
+  padding:8px 11px;border-radius:8px;background:#201e1c;color:#fff;
+  font:normal 13px/1.4 system-ui;white-space:normal;box-shadow:0 3px 14px #0004;
+}
+#pfAch .ac-chip [role=tooltip].above{top:auto;bottom:calc(100% + 6px)}

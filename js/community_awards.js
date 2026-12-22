@@ -20,7 +20,7 @@ window.communityAwards = (function(){
       ? '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="white" stroke="none"/>'
       : '<path fill="white" stroke="none" d="M7 5L19 12L7 19Z"/>';
     badges['og_'+id] = {
-      name:event.name, desc:'Limited Edition · '+event.name,
+      name:event.name, desc:'Liked and commented on Pawniac’s '+event.post+' within 72 hours.',
       html:'<span class="og-medal og-'+id+'" aria-hidden="true"><img src="/images/favicon.svg" alt=""><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">'+symbol+'</svg></span>'
     };
   }
@@ -28,17 +28,17 @@ window.communityAwards = (function(){
     try{ return await read(base+'grants/'+user) || {}; }
     catch(e){ console.warn('Cannot verify community awards', e.code); return null; }
   }
-  async function display(host, user, profile, grants, pins = [], toggle){
+  async function display(host, user, grants, pins = [], toggle){
     const box = document.createElement('section');
     host.prepend(box);
     try{
       if(grants === undefined) grants = await grantsFor(user);
       if(!grants) return;
-      const starts = profile ? null : await read(base+'starts');
+      const starts = await read(base+'starts');
       if(!box.isConnected) return;
       for(const [id, event] of Object.entries(events)){
         const owned = !!grants?.[id], start = starts?.[id];
-        if(!owned && (profile || (!start && id === 'youtube'))) continue;
+        if(!owned && !start && id === 'youtube') continue;
         const item = document.createElement('div');
         const key = 'og_'+id;
         item.className = 'card og-award';
@@ -54,7 +54,7 @@ window.communityAwards = (function(){
         const body = document.createElement('div');
         body.append(title, detail);
         item.append(body);
-        if(owned && !profile && toggle){
+        if(owned && toggle){
           const button = document.createElement('button');
           button.className = 'secondary';
           const pinned = pins.includes(key);

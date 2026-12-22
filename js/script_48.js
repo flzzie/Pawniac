@@ -324,7 +324,7 @@
         (pins.length ? '<div class="ac-chips" style="margin-top:6px;">' + pins.map(function(id){ var a = BYID[id]; return '<span class="ac-chip">' + badgeHtml(a, false, true) + esc(a.name) + '</span>'; }).join('') + '</div>' : '<div class="hint" style="margin-top:4px;">None yet. Unlock a badge and press Pin on it.</div>') +
         '</div></div></div>' +
       '<div class="ac-tabs">' + tabs + '</div>' + note + '<div class="ac-grid">' + items.map(cardHtml).join('') + '</div>';
-    if(V.tab === 'all') communityAwards.display(scrA, ME.username, false, V.grants, pins, togglePin);
+    if(V.tab === 'all') communityAwards.display(scrA, ME.username, V.grants, pins, togglePin);
     scrA.querySelectorAll('[data-tab]').forEach(function(t){ t.onclick = function(){ V.tab = t.dataset.tab; renderAch(); }; });
     scrA.querySelectorAll('[data-pin]').forEach(function(b){ b.onclick = function(){ togglePin(b.dataset.pin); }; });
   }
@@ -827,12 +827,30 @@ a.pn-badge{cursor:pointer;text-decoration:none}
     var c = document.createElement('div');
     c.className = 'card'; c.id = 'pfAch';
     c.innerHTML = '<h2>Achievements <span class="hint" style="font-weight:500;">' + have + ' / ' + L.length + '</span></h2>' +
-      (pin.length ? '<div class="ac-chips">' + pin.map(function(id){ var a = BYID[id]; return '<span class="ac-chip" title="' + esc(a.desc) + '">' + badgeHtml(a, false, true) + esc(a.name) + '</span>'; }).join('') + '</div>'
+      (pin.length ? '<div class="ac-chips">' + pin.map(function(id){
+        var a = BYID[id];
+        return '<span class="ac-chip" tabindex="0" aria-describedby="pin-tip-'+id+'">' +
+          badgeHtml(a, false, true) + esc(a.name) +
+          '<span role="tooltip" id="pin-tip-'+id+'" hidden>'+esc(a.desc)+'</span></span>';
+      }).join('') + '</div>'
                   : '<p class="desc" style="margin:0;">No pinned badges.</p>') +
       (name === ME.username ? '<div style="margin-top:12px;"><span class="backlink" id="pfAchAll">View all achievements</span></div>' : '');
     var first = scr.querySelector('.card');
     if(first) first.after(c); else scr.appendChild(c);
-    communityAwards.display(c, name, true, grants);
+    c.querySelectorAll('.ac-chip').forEach(function(chip){
+      var tip = chip.querySelector('[role="tooltip"]');
+      function show(){
+        c.querySelectorAll('[role="tooltip"]').forEach(function(el){ el.hidden = el !== tip; });
+        var rect = chip.getBoundingClientRect();
+        var x = rect.left + rect.width / 2 - tip.offsetWidth / 2;
+        tip.style.left = Math.max(8, Math.min(x, innerWidth - tip.offsetWidth - 8)) - rect.left + 'px';
+        tip.classList.toggle('above', rect.bottom + tip.offsetHeight + 10 > innerHeight);
+      }
+      chip.onmouseenter = chip.onfocus = show;
+      chip.onclick = function(){ chip.focus(); show(); };
+      chip.onmouseleave = chip.onblur = function(){ tip.hidden = true; };
+      chip.onkeydown = function(e){ if(e.key === 'Escape') tip.hidden = true; };
+    });
     var all = $('pfAchAll'); if(all) all.onclick = openPage;
     if(isAdmin()){
       var s = document.createElement('div');
