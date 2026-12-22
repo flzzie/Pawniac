@@ -2,8 +2,8 @@
 window.communityAwards = (function(){
   'use strict';
   const events = {
-    insta: {name:'Insta OG', post:'Instagram launch reel', icon:'📸'},
-    youtube: {name:'YouTube OG', post:'YouTube launch video', icon:'▶️'}
+    insta: {name:'Insta OG', post:'Instagram launch reel'},
+    youtube: {name:'YouTube OG', post:'YouTube launch video'}
   };
   const base = 'hb/communityAwards/', duration = 72 * 3600000;
   const read = async path => (await db.ref(path).once('value')).val();
@@ -14,26 +14,56 @@ window.communityAwards = (function(){
       'Closes ' + date(start + duration) : 'Closed ' + date(start + duration));
   }
 
-  async function display(host, user, profile){
+  const badges = Object.create(null);
+  for(const [id,event] of Object.entries(events)){
+    const symbol = id === 'insta'
+      ? '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="white" stroke="none"/>'
+      : '<path fill="white" stroke="none" d="M7 5L19 12L7 19Z"/>';
+    badges['og_'+id] = {
+      name:event.name, desc:'Limited Edition · '+event.name,
+      html:'<span class="og-medal og-'+id+'" aria-hidden="true"><img src="/images/favicon.svg" alt=""><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">'+symbol+'</svg></span>'
+    };
+  }
+  async function grantsFor(user){
+    try{ return await read(base+'grants/'+user) || {}; }
+    catch(e){ console.warn('Cannot verify community awards', e.code); return null; }
+  }
+  async function display(host, user, profile, grants, pins = [], toggle){
     const box = document.createElement('section');
     host.prepend(box);
     try{
-      const [starts, grants] = await Promise.all([read(base+'starts'), read(base+'grants/'+user)]);
+      if(grants === undefined) grants = await grantsFor(user);
+      if(!grants) return;
+      const starts = profile ? null : await read(base+'starts');
       if(!box.isConnected) return;
       for(const [id, event] of Object.entries(events)){
         const owned = !!grants?.[id], start = starts?.[id];
         if(!owned && (profile || (!start && id === 'youtube'))) continue;
         const item = document.createElement('div');
-        item.className = 'card';
+        const key = 'og_'+id;
+        item.className = 'card og-award';
+        item.innerHTML = badges[key].html;
         item.style.cssText = 'border:1px solid #c69c46;margin:10px 0;padding:14px';
         const title = document.createElement('strong');
-        title.textContent = event.icon+' '+event.name+' · Limited Edition';
+        title.textContent = event.name+' · Limited Edition';
         const detail = document.createElement('div');
         detail.className = 'hint';
         detail.textContent = owned ? 'Earned for supporting Pawniac’s '+event.post+' in its first 72 hours.' :
           (start ? period(start) : 'Coming soon')+' · Like and comment on Pawniac’s '+event.post+
           ' with your Pawniac username within 72 hours of publication. Awards are verified manually.';
-        item.append(title, detail);
+        const body = document.createElement('div');
+        body.append(title, detail);
+        item.append(body);
+        if(owned && !profile && toggle){
+          const button = document.createElement('button');
+          button.className = 'secondary';
+          const pinned = pins.includes(key);
+          button.textContent = pinned ? 'Unpin' : 'Pin';
+          button.disabled = !pinned && pins.length >= 3;
+          if(button.disabled) button.title = 'Unpin another achievement first (3 maximum)';
+          button.onclick = () => toggle(key);
+          item.append(button);
+        }
         box.append(item);
       }
     }catch(e){ console.warn('Community awards unavailable', e.code); }
@@ -127,5 +157,5 @@ window.communityAwards = (function(){
       }finally{ controls.forEach(x=>x.disabled=false); }
     };
   }
-  return {admin, display};
+  return {admin, display, badges, grantsFor};
 })();

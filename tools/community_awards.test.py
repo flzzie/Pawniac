@@ -46,4 +46,41 @@ with sync_playwright() as pw:
     assert 'Earned' in display()
     p.select_option('select','youtube')
     assert p.is_visible('.awardSetup button') and p.is_hidden('form')
+    # Use the real Achievements screen and its saved pins, including a forged unlock.
+    p.set_default_timeout(3500)
+    p.route("https://example.test/images/favicon.svg", lambda r: r.fulfill(path="images/favicon.svg"))
+    p.set_content('<base href="https://example.test/"><nav id="navbar"></nav><div class="wrap"></div>')
+    p.add_style_tag(path="css/style_34.css")
+    p.evaluate("""() => {
+      window.ME={username:'Alice'};
+      window.showScreen=window.stopPoll=()=>{};
+      window.record={u:{g1:1,og_youtube:1},pin:['g1','og_youtube']};
+      window.grants={insta:1};
+      window.db={ref:path=>({
+        once:async()=>{
+          const v=({'hb/achievements/Alice':record,'hb/communityAwards/grants/Alice':grants})[path];
+          return {val:()=>v,exists:()=>!!v};
+        },
+        set:async pins=>{if(path!=='hb/achievements/Alice/pin')throw Error(path); record.pin=pins}
+      })};
+    }""")
+    p.evaluate("""() => {window.openProfile=async()=>{document.body.insertAdjacentHTML("beforeend",'<div id="screen-profile" style="display:block"><div class="card"><div class="pf-name">Alice</div></div></div>')}}""")
+    p.add_script_tag(path="js/script_48.js")
+    nav = '#navbar [data-nav=achievements]'
+    p.click(nav)
+    p.click('.og-award button')
+    assert p.evaluate("record.pin") == ['g1','og_insta']
+    assert p.locator('.ac-chip .og-insta').count() == 1
+    assert p.locator('.og-youtube').count() == 0
+    p.evaluate('grants.youtube=1')
+    p.click(nav)
+    p.locator('.og-award button').nth(1).click()
+    assert p.evaluate('record.pin') == ['g1','og_insta','og_youtube']
+    p.click(nav)
+    assert p.locator('.ac-chip').count() == 3
+    p.evaluate("async () => {ME.username='Viewer';await openProfile('Alice');ME.username='Alice'}")
+    assert p.locator("#pfAch .ac-chip .og-medal").count() == 2
+    assert p.locator("#pfAch .og-award button").count() == 0
+    p.locator('.og-award button').first.click()
+    assert p.evaluate('record.pin') == ['g1','og_youtube']
     browser.close()
