@@ -5,12 +5,13 @@ const vm = require('node:vm');
 const read = file => fs.readFileSync(__dirname + '/../js/' + file, 'utf8');
 const storage = new Map();
 const writes = [];
-let legacy = false;
+let legacy = false, offline = false;
 const context = vm.createContext({
   window: {}, ME: {username: 'test'},
   document: {createElement: () => ({}), head: {appendChild(){}}},
   localStorage: {setItem: (k,v) => storage.set(k,v), getItem: k => storage.get(k)},
   db: {ref: () => ({async update(data){
+    if(offline) throw Error("offline");
     if(legacy && data.skills) throw {code: 'PERMISSION_DENIED'};
     writes.push(data);
   }})}
@@ -18,7 +19,7 @@ const context = vm.createContext({
 vm.runInContext(read('checkup_bank.js'), context);
 vm.runInContext(read('script_69.js').replace('window.ImproveLab =', `
   board = function(el, p, callback){ callback(true); };
-  window.api = {skillState, scorePosition, training, retest, ckRange, saveSkills, clean};
+  window.api = {skillState, scorePosition, training, retest, ckRange, saveSkills, saveResult, clean};
   window.ImproveLab =`), context);
 const api = context.window.api;
 const rec = {est:{Tactics:1300, Endgame:1300}, ans:{Tactics:3},
@@ -55,5 +56,16 @@ assert.equal(rec.est.Tactics,1300);
   await api.saveSkills(patch,state);
   assert.equal(writes.at(-1),patch);
   assert.equal(api.clean({}).skills.evidence.Tactics,4);
+  offline = true;
+  const button = {}, el = {querySelector: () => button};
+  const before = writes.length;
+  const saving = api.saveResult(el,patch,state);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(el.innerHTML,/Retry save/);
+  assert.equal(writes.length,before);
+  offline = false;
+  button.onclick();
+  assert.equal(await saving,true);
+  assert.equal(writes.length,before+1);
   console.log('Improve rating checks passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });

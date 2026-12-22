@@ -56,7 +56,19 @@
     g._kids = kids; groups.push(g); return g;
   }
   var gp = group(play, [bot, mini]);
-  var gl = group(null, [puz, quiz, art], 'Learn');
+  var improve = document.createElement('a');
+  improve.href = '/improve/';
+  improve.dataset.nav = 'improve';
+  improve.textContent = 'Improve (Beta)';
+  improve.onclick = function(e){
+    if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    var game = document.getElementById('screen-game');
+    if(game && game.style.display === 'block' && typeof gameState !== 'undefined' && gameState && gameState.status === 'active' &&
+       !confirm('Your clock keeps running while you are away. Leave the game view?')) return;
+    window.renderImprove();
+  };
+  var gl = group(null, [improve, puz, quiz, art], 'Learn');
   if(art) art.textContent = 'Articles';
   document.addEventListener('click', function(e){ if(!e.target.closest('.nd')) groups.forEach(function(g){ g.classList.remove('open','on'); }); });
   window.addEventListener('scroll', function(){ groups.forEach(function(g){ g.classList.remove('open','on'); }); }, {passive:true});
