@@ -188,12 +188,12 @@
     var table;
     if(m.type === 'arena'){
       var extra = {}; results.forEach(function(r){ [r.w, r.b].forEach(function(u){ if(u && players.indexOf(u) < 0 && !extra[u]){ extra[u] = 1; } }); });
-      table = arenaStandings(players, results.filter(function(r){ return players.indexOf(r.w) >= 0 || players.indexOf(r.b) >= 0; }));
+      table = arenaStandings(players, results.filter(function(r){ return r.res !== 'a' && (players.indexOf(r.w) >= 0 || players.indexOf(r.b) >= 0); }));
     } else {
       var adj = T.adj || {}, rounds = normRounds(T.rounds);
       table = swissScores(players, rounds, function(R, i, p){
         var a = adj['r' + R.n + '_' + i]; if(a && a.res) return a.res;
-        if(p.game && byId[p.game]) return byId[p.game].res; return null;
+        if(p.game && byId[p.game] && byId[p.game].res !== 'a') return byId[p.game].res; return null;
       });
     }
     return {rows:rank(table), table:table, results:results, byId:byId, rounds:normRounds(T.rounds)};
@@ -217,14 +217,14 @@
   }
   function pairDone(T, C, R, i, p){
     if(p.bye) return true; var a = (T.adj || {})['r' + R.n + '_' + i]; if(a && a.res) return true;
-    return !!(p.game && C.byId[p.game]);
+    return !!(p.game && C.byId[p.game] && C.byId[p.game].res !== 'a');
   }
   function drawOne(){
     var T = S.T; if(S.view !== 'one') return;
     if(!T || !T.meta){ frame('<div class="c"><p>This tournament is not available.</p><div class="row"><button id="tBack">Back</button></div></div>'); $('tBack').onclick = drawList; return; }
     var m = T.meta, C = compute(T), me = ME.username, joined = !!(T.players && T.players[me]), ss = statusOf(m, T), isA = m.type === 'arena';
     var done = m.status === 'finished', rc = C.rounds.length, regOpen = !done && (isA || !rc);
-    function resTxt(r){ return r === 'w' ? '1-0' : r === 'b' ? '0-1' : r === 'x' ? '0-0' : '1/2'; }
+    function resTxt(r){ return r === 'w' ? '1-0' : r === 'b' ? '0-1' : r === 'x' ? '0-0' : r === 'a' ? 'aborted' : '1/2'; }
     var np = Object.keys(T.players || {}).length, chips = [lab(VARS, m.variant), lab(TCS, m.tc), 'Rated', isA ? m.dur + ' min' : m.rounds + ' rounds', np + ' player' + (np === 1 ? '' : 's')];
     var big = isA ? '' : (done ? 'Final standings' : rc ? 'Round ' + rc + ' of ' + m.rounds : 'Waiting for round 1');
     var h = '<div class="th"><div class="row" style="justify-content:space-between"><div class="row"><span class="k">' + (isA ? 'Arena' : 'Swiss') + '</span><span class="bg ' + (ss.k === 'live' ? 'live' : '') + '">' + esc(ss.t) + '</span></div><button id="tBack" class="secondary">All tournaments</button></div>' +
@@ -234,10 +234,10 @@
     if(!isA && rc && !done){
       var R = C.rounds[rc - 1];
       h += '<div class="c"><div class="k">Round ' + rc + ' pairings</div>' + R.pairs.map(function(p, i){
-        var mine = p.w === me || p.b === me, a = (T.adj || {})['r' + R.n + '_' + i], r = p.bye ? null : (a && a.res) || (p.game && C.byId[p.game] && C.byId[p.game].res);
+        var mine = p.w === me || p.b === me, a = (T.adj || {})['r' + R.n + '_' + i], r = p.bye ? null : (a && a.res) || (p.game && C.byId[p.game] && C.byId[p.game].res), ab = r === 'a'; if(ab) r = null;
         var txt = p.bye ? esc(p.w) + ' has a bye (1 point)' : esc(p.w) + ' vs ' + esc(p.b);
-        var st2 = p.bye ? '' : (r ? resTxt(r) : p.game ? '<a href="#/watch/' + esc(p.game) + '">Watch</a>' : 'not started');
-        var adm = admin() && !p.bye && !r ? ' <select data-adj="' + i + '"><option value="">Set result</option><option value="w">White wins</option><option value="b">Black wins</option><option value="d">Draw</option><option value="x">Both lose</option></select>' : '';
+        var st2 = p.bye ? '' : (r ? resTxt(r) : ab ? 'game aborted' : p.game ? '<a href="#/watch/' + esc(p.game) + '">Watch</a>' : 'not started');
+        var adm = admin() && !p.bye && !r ? ' <select data-adj="' + i + '"><option value="">Set result</option><option value="w">White wins</option><option value="b">Black wins</option><option value="d">Draw</option><option value="x">Both lose</option>' + (p.game ? '<option value="replay">Replay the game</option>' : '') + '</select>' : '';
         return '<div class="pr' + (mine ? ' me' : '') + '"><span>' + txt + '</span><span>' + st2 + adm + '</span></div>';
       }).join('') + '</div>';
     }
@@ -278,6 +278,7 @@
         if(!mp) box.appendChild(btn('tLeave', 'Leave', leave, 'secondary')), box.appendChild(document.createTextNode(' You are in. Wait for round 1.'));
         else if(mp.p.bye) box.appendChild(document.createTextNode('You have a bye this round (1 point).'));
         else if(pairDone(T, C, mp.R, mp.i, mp.p)) box.appendChild(document.createTextNode('Your game this round is finished. Wait for the next round.'));
+        else if(mp.p.game && C.byId[mp.p.game] && C.byId[mp.p.game].res === 'a') box.appendChild(document.createTextNode('Your game was aborted. The organizer will set it up again.'));
         else box.appendChild(btn('tPlay', mp.p.game ? 'Join your game' : 'Play your game', function(){ swissPlay(mp); }));
       }
     }
@@ -404,7 +405,7 @@
     finally{ recBusy = false; }
   }
   async function recordGame(tid, id, g){
-    var res = g.winner === 'draw' ? 'd' : g.winner; if(res !== 'w' && res !== 'b' && res !== 'd') return;
+    var res = g.winner === 'draw' ? 'd' : g.winner === 'abort' ? 'a' : g.winner; if(res !== 'w' && res !== 'b' && res !== 'd' && res !== 'a') return;
     S.recorded[id] = 1;
     try{ await ref(tid + '/games/' + id).set({w:g.seats.white, b:g.seats.black, res:res}); }catch(e){ console.error(e); S.recorded[id] = 0; }
   }
@@ -484,6 +485,7 @@
   }
   async function setAdj(i, val){
     var C = compute(S.T), R = C.rounds[C.rounds.length - 1]; if(!R) return;
+    if(val === 'replay'){ try{ await ref(S.id + '/rounds/' + R.n + '/pairs/' + i + '/game').remove(); }catch(e){ console.error(e); msg("Couldn't reset it."); } return; }
     try{ await ref(S.id + '/adj/r' + R.n + '_' + i).set({res:val, rd:R.n, by:ME.username}); }catch(e){ console.error(e); msg("Couldn't save it."); }
   }
   async function finalize(T, C){
