@@ -4,14 +4,14 @@ from playwright.sync_api import sync_playwright
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path='/usr/bin/chromium')
-    p = browser.new_page(has_touch=True, viewport={'width': 375, 'height': 760})
+    p = browser.new_page(timezone_id="Asia/Kolkata", locale="en-US", has_touch=True, viewport={'width': 375, 'height': 760})
     p.on('dialog', lambda dialog: dialog.accept())
     p.set_content('<main></main><aside></aside>')
     p.add_script_tag(path=str(Path('js/community_awards.js')))
     p.evaluate("""() => {
       window.serverNow = Date.now;
       window.firebase = {database:{ServerValue:{TIMESTAMP:1}}};
-      const data = {'hb/accountLower/alice':'123','hb/usernameByUid/123':'Alice'};
+      const data = window.awardData = {'hb/accountLower/alice':'123','hb/usernameByUid/123':'Alice'};
       window.updates = [];
       window.db = {ref: key => ({
         once: async () => ({val:()=>data[key]}),
@@ -35,6 +35,20 @@ with sync_playwright() as pw:
     p.fill('input[type=datetime-local]', '2025-01-01T10:00')
     p.click('.awardSetup button')
     assert 'Closed' in p.inner_text('.awardSetup')
+    p.evaluate("""() => {
+      const saved=Date.parse('2025-01-01T20:40:00+05:30');
+      awardData['hb/communityAwards/starts']={insta:saved, youtube:saved};
+      awardData['hb/communityAwards/starts/insta']=saved;
+      window.serverNow=()=>Date.parse('2025-01-04T21:59:59+05:30');
+    }""")
+    assert 'Closes Jan 4, 2025, 10:00 PM' in display()
+    assert 'Closed Jan 4, 2025, 8:40 PM' in display()
+    p.evaluate("serverNow=()=>Date.parse('2025-01-04T22:00:00+05:30')")
+    assert 'Closed Jan 4, 2025, 10:00 PM' in display()
+    p.select_option('select','youtube')
+    p.select_option('select','insta')
+    assert 'Jan 1, 2025, 8:40 PM' in p.inner_text('.awardSetup')
+    assert 'Jan 4, 2025, 10:00 PM' in p.inner_text('.awardSetup')
     for _ in range(2):
         p.fill('textarea','@alice, ALICE\nmissing\nbad/name')
         p.check('input[type=checkbox]')
