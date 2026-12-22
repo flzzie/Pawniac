@@ -69,15 +69,13 @@ ROUTES = [
          text=["Warm up or practise without waiting for an opponent. Choose standard chess, Hand and Brain, Piece Auction or Double Move, then a time control, your colour and a bot level: Beginner, Easy, Medium, Hard or Expert.",
                "The bot is the Stockfish engine running on your own device (Double Move uses a built-in search made for two-move turns). Bot games are timed but never rated and never saved, so they are a safe place to try new ideas."]),
     dict(path="analyze", nav="Game Analysis", sitemap=True,
-         title="Pawniac | Free Chess Game Analysis That Explains Your Mistakes",
-         desc="Free chess game analysis: explains the ideas behind your moves, their pros and cons, and the mistakes you repeat, then makes puzzles from your own games.",
-         h="Chess game analysis that explains your moves and your mistakes",
-         text=["Most analysis tools show an evaluation bar and leave you to work out why. Pawniac's analysis explains your moves like a coach would.",
-               "Paste a PGN or upload a .pgn file, choose whether you played White or Black, and press Analyze. A Stockfish engine runs inside your browser, so the game is not uploaded anywhere. Every move is rated from best, excellent and good down to inaccuracy, mistake and blunder, and book moves are marked as known opening theory.",
-               "Each important move comes with the idea behind it, what was good about it and what was wrong with it, so you learn why a move works and not only that it was rated well or badly.",
-               "Pawniac also looks for recurring mistakes. After a few of your games it shows the patterns you keep repeating, for example the kind of move or the phase of the game where you lose the most, and these habits are kept on your own device.",
-               "Then it turns your mistakes into puzzles. Practice mode builds puzzles from the positions in your own games where you went wrong, so you practise exactly what you keep getting wrong instead of random puzzles.",
-               "The report shows your accuracy, what went well, what to work on, your opening, time per move and highlights, and you can download it as a PDF."]),
+         title="Free Chess Analysis with Stockfish & Game Review | Pawniac",
+         desc="Analyse a chess game with Stockfish. Import a PGN, understand your mistakes, compare better moves and practise puzzles from your own mistakes.",
+         h="Free chess analysis with Stockfish",
+         text=["See where your game turned, why a move worked and what you could have played instead. Pawniac turns missed chances into puzzles you can try again.",
+               "Paste your moves in PGN format or upload a .pgn file from Chess.com or Lichess. Choose your colour and press Analyze.",
+               "Stockfish runs in your browser. Step through the game to compare your moves with the engine’s choices and see your accuracy, opening and key mistakes.",
+               "Replay positions from your games as puzzles. As you review more games, look for mistakes that keep coming up and decide what to practise next."]),
     dict(path="minigames", nav="Minigames", sitemap=True,
          title="Pawniac | Chess Minigames: Knight's Tour & Blindfold",
          desc="Train your board vision and memory with chess minigames: visit every square with a knight, or rebuild a position from memory.",
@@ -176,6 +174,42 @@ def nav_html():
     return " &middot; ".join(items)
 
 
+def analysis_intro(route):
+    """Render the public Game Review screen in the initial HTML."""
+    pieces = {"g8": "bK", "e1": "wR", "g1": "wK"}
+    for file in "fgh":
+        pieces[file + "7"] = "bP"
+        pieces[file + "2"] = "wP"
+    squares = []
+    for i in range(64):
+        square = "abcdefgh"[i % 8] + str(8 - i // 8)
+        colour = "ld"[(i // 8 + i % 8) % 2]
+        img = f'<img src="/images/{pieces[square]}.svg" alt="">' if square in pieces else ""
+        squares.append(f'<div class="{colour}" data-square="{square}">{img}</div>')
+    intro, *steps = route["text"]
+    cards = "".join(f'<div class="card hm-mode"><h3>{title}</h3><p>{e(text)}</p></div>'
+                    for title, text in zip(["1. Import your game", "2. Review each move", "3. Practise your mistakes"], steps))
+    return f"""<main id="analysis-intro">
+      <section class="hm-hero card">
+        <div class="hm-copy">
+          <span class="hm-chip">Pawniac Game Review</span>
+          <h1>{e(route["h"])}</h1>
+          <p>{e(intro)}</p>
+          <div class="hm-btns"><button id="review-login">Log in to analyse</button>
+            <button class="secondary" id="review-signup">Sign up free</button></div>
+          <a href="/">Back to Pawniac</a>
+        </div>
+        <figure class="review-example">
+          <div class="hm-grid" role="img" aria-label="White rook on e1, kings on g1 and g8, pawns on f2, g2, h2, f7, g7 and h7">{"".join(squares)}</div>
+          <figcaption aria-live="polite">White to move. Can you find mate in one?</figcaption>
+          <button id="review-example-move" class="secondary">Show the move</button>
+        </figure>
+      </section>
+      <h2 class="hm-h">How to review your game</h2>
+      <div class="hm-modes">{cards}</div>
+    </main>"""
+
+
 def seo_block(heading, paras):
     if not heading:
         return ""
@@ -237,6 +271,8 @@ def make_shell(base, r):
     s = s[: m.end()] + head_tags(r) + s[m.end():]
     s = RE_ASSET.sub(r"\1/\2/", s)                       # css/x.css -> /css/x.css so it works in a subfolder
     s = re.sub(r"(<!DOCTYPE[^>]*>)", r"\1\n<!-- " + MARK + ": do not edit -->", s, count=1, flags=re.I)
+    if r["path"] == "analyze":
+        return insert_block(s, analysis_intro(r))
     return insert_block(s, seo_block(r["h"], r["text"]))
 
 

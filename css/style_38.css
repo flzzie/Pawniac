@@ -45,3 +45,11 @@ body.hm-modal #screen-auth .card{margin:0;box-shadow:0 18px 48px rgba(0,0,0,.35)
 [data-theme=dark] .hm-chip{background:#1f3a33;color:#8fd3bc;}
 [data-theme=dark] .hm-stat b,[data-theme=dark] .hm-mode a{color:#4fb59a;}
 [data-theme=dark] .hm-grid{border-color:#3a372f;}
+
+/* Public Game Review */
+#analysis-intro{max-width:1060px;margin:0 auto;padding-bottom:20px}
+#analysis-intro .hm-hero{margin-bottom:28px}
+#analysis-intro .review-example{flex:1 1 290px;max-width:330px;margin:0 auto;display:grid;gap:12px;justify-items:center}
+#analysis-intro figcaption{font-size:14px;line-height:1.5;text-align:center}
+#analysis-intro .hm-h{margin-bottom:16px}
+#analysis-intro .hm-copy a{align-self:flex-start;font-size:14px;color:inherit;text-decoration:underline;text-underline-offset:3px}
