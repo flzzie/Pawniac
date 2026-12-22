@@ -58,6 +58,7 @@
     if(!confirm('Abort this game? No rating change for either player.')) return;
     endGame(currentGameId, function(c){
       if(c.variant === 'auction') return false;   // Piece Auction games cannot be aborted once the pieces are picked
+      if(c.tour) return false;                    // tournament games cannot be aborted
       if((c.moveLog || []).length >= 2) return false;
       markAborted(c, 'game aborted');
     });
@@ -156,7 +157,7 @@
     var n = (g.moveLog || []).length, text, showBtns = false;
     if(n < 2 && g.variant !== 'auction'){
       var left = Math.max(0, Math.ceil((firstMoveMs(g) - (serverNow() - (g.moveAt || serverNow()))) / 1000));
-      text = "Your opponent isn't connected. If the game doesn't get going, it is aborted in " + left + "s (no rating change)." + (g.variant === 'auction' ? '' : ' You can also abort it yourself.');
+      text = g.tour ? "Your opponent isn't connected. If they do not move in " + left + "s, they lose the game." : "Your opponent isn't connected. If the game doesn't get going, it is aborted in " + left + "s (no rating change)." + (g.variant === 'auction' ? '' : ' You can also abort it yourself.');
     } else {
       var wait = (g.variant === 'auction' ? Math.min(15000, claimDelayMs(g.clock)) : claimDelayMs(g.clock)) - (Date.now() - PRES.absentSince);
       if(wait > 0){
@@ -201,7 +202,9 @@
       var who = g.turn === 'w' ? 'White' : 'Black';
       endGame(gid, function(c){
         if((c.moveLog || []).length >= 2 || serverNow() - (c.moveAt || 0) <= firstMoveMs(c)) return false;
-        markAborted(c, 'game aborted - ' + who + ' did not move in time');
+        if(c.tour){   // tournament games are never aborted: the player who did not move loses
+          c.status = 'finished'; c.winner = c.turn === 'w' ? 'b' : 'w'; c.statusNote = 'lost - ' + who + ' did not move in time'; c.drawOffer = '';
+        } else markAborted(c, 'game aborted - ' + who + ' did not move in time');
       }).then(function(){ setTimeout(function(){ busy = false; }, 3000); });
     } else if((n >= 2 || g.variant === 'auction') && !hasClock && idle > IDLE_MS){
       busy = true;
@@ -258,7 +261,7 @@
       }
     }
     // before both sides have moved: "Abort" replaces Offer draw / Resign (same as Lichess)
-    if(g.status === 'active' && me && g.variant !== 'auction' && (g.moveLog || []).length < 2){
+    if(g.status === 'active' && me && g.variant !== 'auction' && !g.tour && (g.moveLog || []).length < 2){
       var acts = document.querySelector('#screen-game .game-actions');
       if(acts && !document.getElementById('btnAbort')){
         var o = document.getElementById('btnOfferDraw'), r = document.getElementById('btnResign');
