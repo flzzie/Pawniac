@@ -315,6 +315,7 @@
         (pins.length ? '<div class="ac-chips" style="margin-top:6px;">' + pins.map(function(id){ var a = BYID[id]; return '<span class="ac-chip">' + badgeHtml(a, false, true) + esc(a.name) + '</span>'; }).join('') + '</div>' : '<div class="hint" style="margin-top:4px;">None yet. Unlock a badge and press Pin on it.</div>') +
         '</div></div></div>' +
       '<div class="ac-tabs">' + tabs + '</div>' + note + '<div class="ac-grid">' + items.map(cardHtml).join('') + '</div>';
+    if(V.tab === 'all') communityAwards.display(scrA, ME.username, false);
     scrA.querySelectorAll('[data-tab]').forEach(function(t){ t.onclick = function(){ V.tab = t.dataset.tab; renderAch(); }; });
     scrA.querySelectorAll('[data-pin]').forEach(function(b){ b.onclick = function(){ togglePin(b.dataset.pin); }; });
   }
@@ -330,6 +331,7 @@
   }
 
   function renderAchievements(){
+    V.tab = 'all';
     showScreen('achievements');
     renderAch();
     evalAll();
@@ -813,6 +815,7 @@ a.pn-badge{cursor:pointer;text-decoration:none}
       (name === ME.username ? '<div style="margin-top:12px;"><span class="backlink" id="pfAchAll">View all achievements</span></div>' : '');
     var first = scr.querySelector('.card');
     if(first) first.after(c); else scr.appendChild(c);
+    communityAwards.display(c, name, true);
     var all = $('pfAchAll'); if(all) all.onclick = openPage;
     if(isAdmin()){
       var s = document.createElement('div');
