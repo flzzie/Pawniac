@@ -66,21 +66,6 @@
     return (a.f === b.f && Math.abs(a.r - b.r) === 2) || (a.r === b.r && Math.abs(a.f - b.f) === 2);
   }
   function hasQueen(B){ var q = false; each(B, function(p){ if(p.t === 'q') q = true; }); return q; }
-  function reach(B, r, f, enemy){   // can an enemy knight (2 hops) or a same-coloured bishop reach this square?
-    var hit = false;
-    each(B, function(p, pr, pf){
-      if(p.c !== enemy) return;
-      if(p.t === 'b' && (pr + pf) % 2 === (r + f) % 2) hit = true;
-      if(p.t === 'n'){
-        KN.forEach(function(k){
-          var r1 = pr + k[0], f1 = pf + k[1];
-          if(r1 === r && f1 === f) hit = true;
-          KN.forEach(function(k2){ if(r1 + k2[0] === r && f1 + k2[1] === f) hit = true; });
-        });
-      }
-    });
-    return hit;
-  }
   function lineMat(fen, ucis, n, col){
     var c = new Chess(fen), B0 = parse(fen), oc = col === 'w' ? 'b' : 'w', base = mat(B0, col) - mat(B0, oc), d = [], cap = [];
     for(var k = 0; k < Math.min(n, ucis.length); k++){
@@ -343,18 +328,34 @@
       if(count(BB, col, 'b') === 2 && mb < 2 && ob === 2) bad('You gave up the bishop pair in an open position, where two bishops are strong.', 'They gave up the bishop pair, which helps you in this open position.');
       if(count(BB, oc, 'b') === 2 && ob < 2 && mb === 2 && !C.capsFor(fenA, oc).some(function(x){ return x.to === m.to && x.captured; })) good('You keep the bishop pair in an open position: a lasting advantage.', 'They took a bishop and keep the bishop pair in this open position.');
     });
-    // ---- creates a weakness (hole)
+    // Only mark a single, newly lost pawn control. Legal access is not a safety verdict.
     T(function(){
-      if(m.piece !== 'p' || m.promotion || S.loss < 5 || S.label === 'book') return;
-      var f0 = FL.indexOf(m.from[0]), r0 = +m.from[1] - 1, dir = col === 'w' ? 1 : -1;
-      [-1, 1].forEach(function(s){
-        var f = f0 + s, r = r0 + dir; if(f < 0 || f > 7 || r < 0 || r > 7) return;
-        var rel = relR(r, col); if(rel < 3 || rel > 5 || BA[r][f]) return;
-        var guard = false;
-        for(var rr = 0; rr < 8; rr++) [-1, 1].forEach(function(d2){ var q = at(BA, rr, f + d2); if(q && q.t === 'p' && q.c === col && relR(rr, col) < rel) guard = true; });
-        if(guard || !reach(BA, r, f, oc)) return;
-        bad('Creates a weakness: this pawn move leaves a hole on ' + sqn(r, f) + ', where an enemy knight or bishop could settle with no pawn able to chase it away.', 'Their pawn move leaves a hole on ' + sqn(r, f) + ': a good square for your pieces.');
+      if(m.piece !== 'p' || m.promotion || !Number.isFinite(S.loss) || S.loss < 5 || S.label === 'book') return;
+      var game = new Chess(fenB), played = game.move({from:m.from, to:m.to});
+      if(!played || played.color !== col || played.piece !== 'p' || game.fen() !== fenA ||
+         game.in_check() || game.game_over()) return;
+      var f0 = FL.indexOf(m.from[0]), r = +m.from[1] - 1 + sg;
+      if(relR(r, col) < 3 || relR(r, col) > 5) return;
+      var replies = game.moves({verbose:true});
+      var targets = [f0 - 1, f0 + 1].filter(function(f){
+        if(f < 0 || f > 7 || BB[r][f] || BA[r][f]) return false;
+        // Even a pawn further back on either adjacent file could later cover it.
+        for(var rr = r - sg; rr >= 0 && rr < 8; rr -= sg){
+          for(var d = -1; d <= 1; d += 2){
+            var q = at(BA, rr, f + d);
+            if(q && q.t === 'p' && q.c === col) return false;
+          }
+        }
+        return replies.some(function(x){
+          return x.to === sqn(r, f) && (x.piece === 'n' || x.piece === 'b');
+        });
       });
+      if(targets.length !== 1) return;
+      var square = sqn(r, targets[0]);
+      var note = 'Moving the pawn from ' + m.from + ' gives up pawn control of ' + square +
+        '. No ' + (col === 'w' ? 'white' : 'black') + ' pawn now attacks that square.';
+      bad(note, note);
+      o.pawnControl = {square:square, note:note, fen:fenA};
     });
     // ---- same piece twice
     T(function(){
@@ -626,6 +627,17 @@
     wrap.innerHTML = h ? '<h4>More from the coach</h4>' + h : '';
     if(!h) wrap.style.display = 'none';
     p.appendChild(wrap);
+    var mark = o.pawnControl;
+    if(mark && mark.fen === A.fens[A.sel] && wrap.textContent.indexOf(mark.note) !== -1){
+      var cell = document.querySelector('#anBoard .sq[data-sq="' + mark.square + '"]');
+      if(cell && !cell.querySelector('.piece-img, .an-pawn-control')){
+        var badge = document.createElement('span');
+        badge.className = 'an-pawn-control';
+        badge.textContent = mark.square;
+        badge.title = mark.note;
+        cell.appendChild(badge);
+      }
+    }
     if(mine) ensureAlts(A, i);
   }
   function patchReport(){
