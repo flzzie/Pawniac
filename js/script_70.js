@@ -49,12 +49,19 @@
     S.bal = res[0]; S.rev = res[1];
     try{ S.inv = window.ImprovePlay ? (await window.ImprovePlay.inbox()).length : 0; }catch(e){ S.inv = 0; }
     if(S.gate) S.hasRec = !!(res[2] && Object.keys(res[2]).length);
-    if(S.bal === null || S.bal === undefined){ S.bal = START_BAL; try{ await db.ref('hb/lab/credits/' + u).set({bal:START_BAL}); }catch(e){ console.error(e); } }
+    if(S.bal === null || S.bal === undefined){ S.bal = START_BAL; try{ await db.ref('hb/lab/credits/' + u + '/bal').set(START_BAL); }catch(e){ console.error(e); } }
     S.bal = num(S.bal);
   }
-  async function addCredits(n){
-    var u = me(); S.bal = Math.max(0, Math.min(CAP, num(S.bal) + n));
-    try{ await db.ref('hb/lab/credits/' + u + '/bal').set(S.bal); }catch(e){ console.error(e); }
+  // Submit a unique claim with the balance. The rules check both atomically.
+  async function addCredits(n, event, kind){
+    var u = me(), ref = db.ref('hb/lab/credits/' + u);
+    var current = (await ref.child('bal').once('value')).val();
+    if(u !== me() || typeof current !== 'number') throw Error('Balance unavailable');
+    var update = {bal:Math.min(CAP, current + n), event:event};
+    update['claims/' + event] = firebase.database.ServerValue.TIMESTAMP;
+    if(kind) update[kind] = firebase.database.ServerValue.TIMESTAMP;
+    await ref.update(update);
+    if(u === me()) S.bal = update.bal;
   }
 
   function mount(el, opts){
@@ -115,6 +122,8 @@
       up['lab/tickets/' + id] = {by:u, ts:firebase.database.ServerValue.TIMESTAMP, game:g, moment:m, think:t, weak:weak, status:'open'};
       up['lab/mine/' + u + '/' + id] = true;
       up['lab/credits/' + u + '/bal'] = S.bal - COST;
+      up['lab/credits/' + u + '/event'] = id;
+      up['lab/credits/' + u + '/claims/pay_' + id] = firebase.database.ServerValue.TIMESTAMP;
       try{ await db.ref('hb').update(up); S.bal -= COST; S.tab = 'mine'; shell(root); }
       catch(e){ console.error(e); msg.className = 'hint bad'; msg.textContent = 'Could not send that. Try again.'; this.disabled = false; }
     };
@@ -134,7 +143,7 @@
     body.onclick = async function(e){
       var b = e.target.closest('[data-rate],[data-rate0]'); if(!b) return; var good = b.hasAttribute('data-rate'), id = b.getAttribute(good ? 'data-rate' : 'data-rate0');
       b.disabled = true;
-      try{ await db.ref('hb/lab/tickets/' + id + '/rated').set(good ? 1 : -1); if(good) await addCredits(2); }catch(er){ console.error(er); }
+      try{ await db.ref('hb/lab/tickets/' + id + '/rated').set(good ? 1 : -1); if(good) await addCredits(2, id); }catch(er){ console.error(er); }
       shell(root);
     };
   }
@@ -236,9 +245,9 @@
     };
   }
   // earning: called by the Check-Up and Daily Training code (+5 for the first Check-Up, +1 for a day's training)
-  window.ImproveCredits = { add: async function(n){
+  window.ImproveCredits = { add: async function(n, event, kind){
     if(S.bal === null || S.bal === undefined) return;
-    await addCredits(n);
+    await addCredits(n, event, kind);
     var h = document.querySelector('.hb .coins b'); if(h) h.textContent = S.bal;
   } };
   window.addEventListener('improve-checkup-done', function(){

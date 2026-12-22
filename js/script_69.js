@@ -500,7 +500,7 @@
       patch['hist/' + t] = { c: res.good, t: res.total, a: a };
       if(!await saveResult(el, patch, res.state)) return;
       try{ if(window.PawniacStreak) window.PawniacStreak.touch(); }catch(e){}
-      try{ if(window.ImproveCredits && tr.last !== t) await window.ImproveCredits.add(1); }catch(e){}
+      try{ if(window.ImproveCredits && tr.last !== t) await window.ImproveCredits.add(1, t, "daily"); }catch(e){}
       var fresh = (await load()) || rec;
       el.innerHTML = '<div class="ck"><h3>Training done</h3><p>' + res.good + ' of ' + res.total + ' correct overall.' + (res.rn ? ' Review: fixed ' + res.rgood + ' of ' + res.rn + ' missed ' + (res.rn === 1 ? 'position' : 'positions') + '.' : '') + ' Streak ' + n + (n === 1 ? ' day' : ' days') + '.</p>' + mixNote(res) + '<div class="acts"><button id="lbBack">Back to my Record</button></div></div>';
       var _lbBack = el.querySelector('#lbBack'); if(_lbBack) _lbBack.onclick = function(){ view(el, fresh); };
@@ -512,9 +512,10 @@
       var est = res.state.est;
       var nxt = ranked(est).filter(function(x){ return x.a !== a; })[0].a;
       var patch = { est: est, sprint: { area: nxt, start: t, days: 0, startEst: num(est[nxt], START) } };
-      patch['sprints/' + Date.now().toString(36)] = { area: a, from: before, to: after, ts: firebase.database.ServerValue.TIMESTAMP };
+      var sprintId = Date.now().toString(36);
+      patch['sprints/' + sprintId] = { area: a, from: before, to: after, ts: firebase.database.ServerValue.TIMESTAMP };
       if(!await saveResult(el, patch, res.state)) return;
-      try{ if(window.ImproveCredits) await window.ImproveCredits.add(5); }catch(e){ console.error(e); }
+      try{ if(window.ImproveCredits) await window.ImproveCredits.add(5, sprintId, "sprint"); }catch(e){ console.error(e); }
       var d = after - before, fresh = (await load()) || rec;
       el.innerHTML = '<div class="ck"><div class="lab-card" style="align-items:center;text-align:center;gap:8px"><div class="kick">Sprint finished: ' + esc(a) + '</div>' +
         '<div style="font-size:42px;font-weight:800;letter-spacing:-1px">' + before + ' <span class="muted">to</span> <span style="color:var(--accent)">' + after + '</span></div>' +
@@ -546,7 +547,7 @@
     state.evidence = res.evidence;
     if(!await saveResult(el, patch, state)) return;
     ckClear();
-    try{ if(window.ImproveCredits && !num(r.n)) await window.ImproveCredits.add(5); }catch(e){ console.error(e); }
+    try{ if(window.ImproveCredits && !num(r.n)) await window.ImproveCredits.add(5, "first"); }catch(e){ console.error(e); }
     var fresh = (await load()) || { est: res.est, ans: res.ans, miss: res.miss, sprint: patch.sprint };
     view(el, fresh);
     try{ window.dispatchEvent(new Event('improve-checkup-done')); }catch(e){}

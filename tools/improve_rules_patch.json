@@ -1,0 +1,79 @@
+{
+  "notify/$key/.write": [
+    "68f3cc186b3d704d6c00fef032d5bf1e8e1bc46a8ed4427df6e799aea699c697",
+    false
+  ],
+  "lab/credits/$username": [
+    "62228481545ba6a9e29de57aa1e9090e4343e9c610896f596cffe4c49c7a01b7",
+    {
+      ".read": "auth != null && (root.child('hb/usernameByUid').child(auth.uid).val() === $username || root.child('hb/admins').child(auth.uid).val() === true)",
+      "bal": {
+        ".write": "auth != null && root.child('hb/usernameByUid').child(auth.uid).val() === $username && newData.exists()",
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30"
+      },
+      "$other": {
+        ".validate": false
+      },
+      "event": {
+        ".write": "auth != null && root.child('hb/usernameByUid').child(auth.uid).val() === $username && newData.exists()",
+        ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9_-]{1,64}$/)"
+      },
+      "claims": {
+        "$key": {
+          ".write": "auth != null && root.child('hb/usernameByUid').child(auth.uid).val() === $username && !data.exists() && newData.val() === now && (newData.parent().parent().child('event').val() === $key || 'pay_' + newData.parent().parent().child('event').val() === $key)"
+        }
+      },
+      "daily": {
+        ".write": "auth != null && root.child('hb/usernameByUid').child(auth.uid).val() === $username && newData.val() === now"
+      },
+      "sprint": {
+        ".write": "auth != null && root.child('hb/usernameByUid').child(auth.uid).val() === $username && newData.val() === now"
+      },
+      ".validate": "(!data.exists() && newData.child('bal').val() === 10 && !newData.child('event').exists()) || (data.exists() && newData.child('event').isString() && newData.child('claims').child((newData.child('bal').val() < data.child('bal').val() ? 'pay_' + newData.child('event').val() : newData.child('event').val())).val() === now && !data.child('claims').child((newData.child('bal').val() < data.child('bal').val() ? 'pay_' + newData.child('event').val() : newData.child('event').val())).exists() && ( (newData.child('event').val() === 'first' && root.child('hb/lab/record').child($username).child('n').val() === 1 && root.child('hb/lab/record').child($username).child('base').exists() && newData.child('bal').val() === (data.child('bal').val() + 5 > 30 ? 30 : data.child('bal').val() + 5)) || (newData.child('event').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && root.child('hb/lab/record').child($username).child('train/last').val() === newData.child('event').val() && root.child('hb/lab/record').child($username).child('hist').child(newData.child('event').val()).child('t').val() > 0 && newData.child('daily').val() === now && (!data.child('daily').exists() || data.child('daily').val() < now - ((now + 19800000) % 86400000)) && newData.child('bal').val() === (data.child('bal').val() + 1 > 30 ? 30 : data.child('bal').val() + 1)) || (root.child('hb/lab/record').child($username).child('sprints').child(newData.child('event').val()).child('ts').isNumber() && root.child('hb/lab/record').child($username).child('sprints').child(newData.child('event').val()).child('ts').val() >= now - 300000 && root.child('hb/lab/record').child($username).child('sprints').child(newData.child('event').val()).child('ts').val() <= now && newData.child('sprint').val() === now && (!data.child('sprint').exists() || data.child('sprint').val() < now - ((now + 19800000) % 86400000) - 2332800000) && newData.child('bal').val() === (data.child('bal').val() + 5 > 30 ? 30 : data.child('bal').val() + 5)) || (root.child('hb/lab/tickets').child(newData.child('event').val()).child('by').val() === $username && root.child('hb/lab/tickets').child(newData.child('event').val()).child('status').val() === 'answered' && root.child('hb/lab/tickets').child(newData.child('event').val()).child('rated').val() === 1 && newData.child('bal').val() === (data.child('bal').val() + 2 > 30 ? 30 : data.child('bal').val() + 2)) || (!root.child('hb/lab/tickets').child(newData.child('event').val()).exists() && newData.parent().parent().child('tickets').child(newData.child('event').val()).child('by').val() === $username && newData.child('bal').val() === data.child('bal').val() - 10) ))"
+    }
+  ],
+  "lab/record/$username/skills": [
+    "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    {
+      "seen": {
+        "$id": {
+          ".validate": "$id.matches(/^[A-Za-z0-9_-]{1,64}$/) && newData.val() === 1"
+        }
+      },
+      "evidence": {
+        "Tactics": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "Calculation": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "Strategy": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "Opening": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "King and defence": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "Endgame": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "$other": {
+          ".validate": false
+        }
+      },
+      "$other": {
+        ".validate": false
+      }
+    }
+  ],
+  "lab/record/$username/sprints/$k/.validate": [
+    "8134f31502e4769592c97c310cf0c524842157b61c99e862c3dc33ddc01fa968",
+    "newData.hasChildren(['area','from','to','ts']) && (data.exists() ? newData.child('ts').val() === data.child('ts').val() : (newData.child('ts').val() === now && data.parent().parent().child('sprint/days').val() === 28 && data.parent().parent().child('sprint/area').val() === newData.child('area').val()))"
+  ],
+  "lab/tickets/$id/.write": [
+    "74af808269d70efcc1b9af83120b330f7fc410c36295238f641a1081a054a531",
+    "auth != null && (root.child('hb/admins').child(auth.uid).val() === true || (!data.exists() && newData.parent().parent().child('credits').child(newData.child('by').val()).child('event').val() === $id && newData.parent().parent().child('credits').child(newData.child('by').val()).child('claims').child('pay_' + $id).val() === now && newData.parent().parent().child('credits').child(newData.child('by').val()).child('bal').val() === root.child('hb/lab/credits').child(newData.child('by').val()).child('bal').val() - 10 && newData.child('by').val() === root.child('hb/usernameByUid').child(auth.uid).val() && newData.child('status').val() === 'open') || (data.child('status').val() === 'open' && newData.child('status').val() === 'claimed' && root.child('hb/lab/reviewers').child(root.child('hb/usernameByUid').child(auth.uid).val()).exists() && newData.child('claimedBy').val() === root.child('hb/usernameByUid').child(auth.uid).val()) || (data.child('status').val() === 'claimed' && newData.child('status').val() === 'open' && (data.child('claimedBy').val() === root.child('hb/usernameByUid').child(auth.uid).val() || now > data.child('claimTs').val() + 172800000)) || (data.child('status').val() === 'claimed' && newData.child('status').val() === 'claimed' && root.child('hb/lab/reviewers').child(root.child('hb/usernameByUid').child(auth.uid).val()).exists() && now > data.child('claimTs').val() + 172800000 && newData.child('claimedBy').val() === root.child('hb/usernameByUid').child(auth.uid).val()) || (data.child('status').val() === 'claimed' && data.child('claimedBy').val() === root.child('hb/usernameByUid').child(auth.uid).val() && newData.child('status').val() === 'answered' && newData.child('answer/by').val() === root.child('hb/usernameByUid').child(auth.uid).val()) || (data.child('by').val() === root.child('hb/usernameByUid').child(auth.uid).val() && data.child('status').val() === 'answered' && !data.child('rated').exists() && newData.child('rated').exists()))"
+  ]
+}
