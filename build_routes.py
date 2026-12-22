@@ -176,10 +176,11 @@ def nav_html():
 
 def analysis_intro(route):
     """Render the public Game Review screen in the initial HTML."""
-    pieces = {"g8": "bK", "e1": "wR", "g1": "wK"}
-    for file in "fgh":
-        pieces[file + "7"] = "bP"
-        pieces[file + "2"] = "wP"
+    # Morphy's Opera Game after 15...Nxd7.
+    pieces = {"e8": "bK", "f8": "bB", "h8": "bR", "d7": "bN", "e6": "bQ",
+              "e5": "bP", "g5": "wB", "e4": "wP", "b3": "wQ", "c1": "wK", "d1": "wR"}
+    pieces.update({file + "2": "wP" for file in "abcfgh"})
+    pieces.update({file + "7": "bP" for file in "afgh"})
     squares = []
     for i in range(64):
         square = "abcdefgh"[i % 8] + str(8 - i // 8)
@@ -200,10 +201,26 @@ def analysis_intro(route):
           <a href="/">Back to Pawniac</a>
         </div>
         <figure class="review-example">
-          <div class="hm-grid" role="img" aria-label="White rook on e1, kings on g1 and g8, pawns on f2, g2, h2, f7, g7 and h7">{"".join(squares)}</div>
-          <figcaption aria-live="polite">White to move. Can you find mate in one?</figcaption>
-          <button id="review-example-move" class="secondary">Show the move</button>
+          <div class="hm-grid" role="img" aria-label="Opera Game after 15...Nxd7. White to move.">{"".join(squares)}</div>
+          <figcaption aria-live="polite">White to move. Can you find Morphy’s mate in two?</figcaption>
+          <button id="review-example-move" class="secondary">Show first move</button>
         </figure>
+      </section>
+      <section class="opera-preview" aria-label="Sample game review">
+        <h2 class="hm-h">Inside a Pawniac Game Review</h2>
+        <p>Paul Morphy’s Opera Game · Paris, 1858</p>
+        <div class="opera-choices">
+          <button type="button" aria-pressed="true" aria-controls="opera-report">Game report</button>
+          <button type="button" aria-pressed="false" aria-controls="opera-move" class="secondary">Move explanation</button>
+        </div>
+        <a id="opera-report" href="/images/opera-report.png" target="_blank" rel="noopener">
+          <img loading="lazy" width="1428" height="697" src="/images/opera-report.png" alt="Pawniac rates Morphy’s accuracy at 98% with 11 best moves. Open full-size report.">
+          <span>Open full-size screenshot ↗</span>
+        </a>
+        <a id="opera-move" href="/images/opera-move.png" target="_blank" rel="noopener" hidden>
+          <img loading="lazy" width="1428" height="904" src="/images/opera-move.png" alt="Game Review shows why Qb8+ forces mate. Open full-size board and explanation.">
+          <span>Open full-size screenshot ↗</span>
+        </a>
       </section>
       <h2 class="hm-h">How to review your game</h2>
       <div class="hm-modes">{cards}</div>

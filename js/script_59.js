@@ -9,20 +9,45 @@
     scr.appendChild(intro);
     intro.querySelector('#review-login').onclick = function(){ openAuth('login'); };
     intro.querySelector('#review-signup').onclick = function(){ openAuth('signup'); };
-    var start = intro.querySelector('[data-square="e1"]');
-    var end = intro.querySelector('[data-square="e8"]');
     var caption = intro.querySelector('figcaption'), question = caption.textContent;
     var grid = intro.querySelector('.hm-grid'), position = grid.getAttribute('aria-label');
+    var initial = grid.innerHTML, step = 0;
+    var line = [
+      ['b3', 'b8', '16. Qb8+! The queen lures the knight away from d7.', 'Show reply'],
+      ['d7', 'b8', '16...Nxb8 is forced. The d-file is open for White’s rook.', 'Show mate'],
+      ['d1', 'd8', '17. Rd8# The bishop on g5 protects the rook on d8.', 'Try again']
+    ];
     intro.querySelector('#review-example-move').onclick = function(){
-      var reveal = !!start.firstChild;
-      if(reveal) end.appendChild(start.firstChild);
-      else start.appendChild(end.firstChild);
-      start.classList.toggle('h', reveal);
-      end.classList.toggle('h', reveal);
-      grid.setAttribute('aria-label', reveal ? position.replace('e1', 'e8') : position);
-      caption.textContent = reveal ? 'Re8# — The rook covers the back rank. Black’s own pawns block every escape.' : question;
-      this.textContent = reveal ? 'Try again' : 'Show the move';
+      if(step === line.length){
+        step = 0;
+        grid.innerHTML = initial;
+        grid.setAttribute('aria-label', position);
+        caption.textContent = question;
+        this.textContent = 'Show first move';
+        return;
+      }
+      var move = line[step++];
+      var from = grid.querySelector('[data-square="' + move[0] + '"]');
+      var to = grid.querySelector('[data-square="' + move[1] + '"]');
+      grid.querySelectorAll('.h').forEach(function(el){ el.classList.remove('h'); });
+      to.replaceChildren(from.firstElementChild);
+      from.classList.add('h');
+      to.classList.add('h');
+      caption.textContent = move[2];
+      grid.setAttribute('aria-label', move[2]);
+      this.textContent = move[3];
     };
+    var choices = intro.querySelectorAll('.opera-choices button');
+    choices.forEach(function(button){
+      button.onclick = function(){
+        choices.forEach(function(item){
+          var active = item === button;
+          item.setAttribute('aria-pressed', String(active));
+          item.classList.toggle('secondary', !active);
+          intro.querySelector('#' + item.getAttribute('aria-controls')).hidden = !active;
+        });
+      };
+    });
   }
   var modalOn = false;
   var IMG = function(c, t){ return '/images/' + c + t + '.svg'; };

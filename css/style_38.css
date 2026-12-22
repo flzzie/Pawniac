@@ -53,3 +53,10 @@ body.hm-modal #screen-auth .card{margin:0;box-shadow:0 18px 48px rgba(0,0,0,.35)
 #analysis-intro figcaption{font-size:14px;line-height:1.5;text-align:center}
 #analysis-intro .hm-h{margin-bottom:16px}
 #analysis-intro .hm-copy a{align-self:flex-start;font-size:14px;color:inherit;text-decoration:underline;text-underline-offset:3px}
+#analysis-intro .opera-preview{margin:32px 0}
+#analysis-intro .opera-preview .hm-h{margin-bottom:6px}
+#analysis-intro .opera-choices{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+#analysis-intro .opera-choices button{font-size:14px;padding:10px 14px}
+#analysis-intro .opera-preview img{display:block;width:100%;height:auto;border-radius:12px;cursor:zoom-in}
+#analysis-intro .opera-preview [hidden]{display:none}
+#analysis-intro .opera-preview a{display:block;text-align:right;font-size:14px;color:inherit}#analysis-intro .opera-preview span{display:inline-block;margin-top:8px}
