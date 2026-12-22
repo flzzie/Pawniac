@@ -17,6 +17,7 @@ class AnalysisRouteTest(unittest.TestCase):
         self.assertIn('<h1>Free chess analysis with Stockfish</h1>', html)
         self.assertIn('rel="canonical" href="https://pawniac.fun/analyze/"', html)
         self.assertEqual(html.count('data-square="'), 64)
+        self.assertIn('aria-pressed="true" aria-controls="opera-move"', html)
         for view in ("move", "report"):
             path = f"images/opera-{view}.png"
             self.assertIn(f'src="/{path}"', html)

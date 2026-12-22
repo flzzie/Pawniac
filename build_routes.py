@@ -210,15 +210,16 @@ def analysis_intro(route):
         <h2 class="hm-h">Inside a Pawniac Game Review</h2>
         <p>Paul Morphy’s Opera Game · Paris, 1858</p>
         <div class="opera-choices">
-          <button type="button" aria-pressed="true" aria-controls="opera-report">Game report</button>
-          <button type="button" aria-pressed="false" aria-controls="opera-move" class="secondary">Move explanation</button>
+          <button type="button" aria-pressed="true" aria-controls="opera-move">Pros &amp; cons</button>
+          <button type="button" aria-pressed="false" aria-controls="opera-report" class="secondary">Game report</button>
         </div>
-        <a id="opera-report" href="/images/opera-report.png" target="_blank" rel="noopener">
+        <a id="opera-report" href="/images/opera-report.png" target="_blank" rel="noopener" hidden>
           <img loading="lazy" width="1428" height="697" src="/images/opera-report.png" alt="Pawniac rates Morphy’s accuracy at 98% with 11 best moves. Open full-size report.">
           <span>Open full-size screenshot ↗</span>
         </a>
-        <a id="opera-move" href="/images/opera-move.png" target="_blank" rel="noopener" hidden>
-          <img loading="lazy" width="1428" height="904" src="/images/opera-move.png" alt="Game Review shows why Qb8+ forces mate. Open full-size board and explanation.">
+        <a id="opera-move" href="/images/opera-move.png" target="_blank" rel="noopener">
+          <strong style="display:block;text-align:left;margin-bottom:8px">10…cxb5 · Black takes the knight on b5. What’s the downside?</strong>
+          <img loading="lazy" width="921" height="316" src="/images/opera-move.png" alt="Black gains material in the exchange but leaves d5 weak. A white knight or bishop could settle there without being chased away by a pawn. Open full-size review.">
           <span>Open full-size screenshot ↗</span>
         </a>
       </section>
