@@ -8,10 +8,18 @@ window.communityAwards = (function(){
   const base = 'hb/communityAwards/', duration = 72 * 3600000;
   const read = async path => (await db.ref(path).once('value')).val();
   const date = ms => new Date(ms).toLocaleString(undefined, {dateStyle:'medium', timeStyle:'short'});
-  function period(start){
+  function deadline(id, start){
+    const end = start + duration;
+    if(id !== 'insta') return end;
+    // Keep the original cutoff's calendar date in India, regardless of viewer timezone.
+    const indiaDate = new Date(end + 330 * 60000).toISOString().slice(0, 10);
+    return Date.parse(indiaDate+'T22:00:00+05:30');
+  }
+  function period(id, start){
+    const end = deadline(id, start);
     const now = serverNow();
-    return (now < start ? 'Opens ' + date(start) : now < start + duration ?
-      'Closes ' + date(start + duration) : 'Closed ' + date(start + duration));
+    return (now < start ? 'Opens ' + date(start) : now < end ?
+      'Closes ' + date(end) : 'Closed ' + date(end));
   }
 
   const badges = Object.create(null);
@@ -20,7 +28,7 @@ window.communityAwards = (function(){
       ? '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="white" stroke="none"/>'
       : '<path fill="white" stroke="none" d="M7 5L19 12L7 19Z"/>';
     badges['og_'+id] = {
-      name:event.name, desc:'Liked and commented on Pawniac’s '+event.post+' within 72 hours.',
+      name:event.name, desc:'Liked and commented on Pawniac’s '+event.post+(id === 'insta' ? ' before the deadline.' : ' within 72 hours.'),
       html:'<span class="og-medal og-'+id+'" aria-hidden="true"><img src="/images/favicon.svg" alt=""><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">'+symbol+'</svg></span>'
     };
   }
@@ -48,9 +56,9 @@ window.communityAwards = (function(){
         title.textContent = event.name+' · Limited Edition';
         const detail = document.createElement('div');
         detail.className = 'hint';
-        detail.textContent = owned ? 'Earned for supporting Pawniac’s '+event.post+' in its first 72 hours.' :
-          (start ? period(start) : 'Coming soon')+' · Like and comment on Pawniac’s '+event.post+
-          ' with your Pawniac username within 72 hours of publication. Awards are verified manually.';
+        detail.textContent = owned ? 'Earned for supporting Pawniac’s '+event.post+(id === 'insta' ? ' before the deadline.' : ' in its first 72 hours.') :
+          (start ? period(id, start) : 'Coming soon')+' · Like and comment on Pawniac’s '+event.post+
+          ' with your Pawniac username '+(id === 'insta' ? 'before the deadline.' : 'within 72 hours of publication.')+' Awards are verified manually.';
         const body = document.createElement('div');
         body.append(title, detail);
         item.append(body);
@@ -75,9 +83,9 @@ window.communityAwards = (function(){
       <label>Limited edition <select><option value="insta">Insta OG</option><option value="youtube">YouTube OG</option></select></label>
       <div class="awardSetup" style="margin:14px 0"></div>
       <form hidden>
-        <p>Check the likes and comments on the original post. Include only players who participated within the first 72 hours. You can award them later.</p>
+        <p>Check the likes and comments on the original post. Include only players who participated before the displayed deadline. You can award them later.</p>
         <label>Pawniac usernames<textarea required rows="5" style="display:block;width:100%;box-sizing:border-box" placeholder="One per line or separated by commas"></textarea></label>
-        <p><label><input required type="checkbox"> I verified these players and the 72-hour deadline.</label></p>
+        <p><label><input required type="checkbox"> I verified these players and the displayed deadline.</label></p>
         <button>Award</button>
       </form>
       <p role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></p>`;
@@ -94,10 +102,10 @@ window.communityAwards = (function(){
       try{
         const start = (await ref.once('value')).val();
         if(start){
-          setup.textContent = 'Published '+date(start)+' · '+period(start)+' · Local time';
+          setup.textContent = 'Published '+date(start)+' · '+period(id, start)+' · Local time';
           form.hidden = false;
         }else{
-          setup.innerHTML = '<label>Original publication time (local) <input type="datetime-local" step="1"></label> <button>Set 72-hour window</button>';
+          setup.innerHTML = '<label>Original publication time (local) <input type="datetime-local" step="1"></label> <button>Set award window</button>';
           const field = setup.querySelector('input');
           setup.querySelector('button').onclick = async function(){
             const ms = field.valueAsNumber;
@@ -105,7 +113,7 @@ window.communityAwards = (function(){
             if(!Number.isFinite(ms) || start <= 0 || start > serverNow()){
               status.textContent = 'Enter the time of an already published post.'; return;
             }
-            if(!confirm(events[id].name+' · '+date(start)+' to '+date(start+duration)+'\nThis publishes the window permanently. Continue?')) return;
+            if(!confirm(events[id].name+' · '+date(start)+' to '+date(deadline(id, start))+'\nThis publishes the window permanently. Continue?')) return;
             this.disabled = select.disabled = true;
             try{ await ref.set(start); await load(); }
             catch(e){ status.textContent = 'Could not save. Check admin permissions and refresh.'; this.disabled = select.disabled = false; }
