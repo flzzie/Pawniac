@@ -57,6 +57,15 @@ body.hm-modal #screen-auth .card{margin:0;box-shadow:0 18px 48px rgba(0,0,0,.35)
 #analysis-intro .opera-preview .hm-h{margin-bottom:6px}
 #analysis-intro .opera-choices{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
 #analysis-intro .opera-choices button{font-size:14px;padding:10px 14px}
-#analysis-intro .opera-preview img{display:block;width:100%;height:auto;border-radius:12px;cursor:zoom-in}
+#analysis-intro .opera-preview a img{display:block;width:100%;height:auto;border-radius:12px;cursor:zoom-in}
 #analysis-intro .opera-preview [hidden]{display:none}
 #analysis-intro .opera-preview a{display:block;text-align:right;font-size:14px;color:inherit}#analysis-intro .opera-preview span{display:inline-block;margin-top:8px}
+
+#analysis-intro #opera-move{display:grid;grid-template-columns:36% 1fr;align-items:center;gap:24px}
+#opera-move .hm-grid{justify-self:center}
+#opera-move .weak-square{margin:auto;display:grid;place-items:center;width:82%;aspect-ratio:1;border-radius:50%;background:#8c302c;color:white;font-size:14px}
+#opera-move h3{margin:0}
+#opera-move p{margin:8px 0 16px;line-height:1.45}
+@media(max-width:760px){
+  #analysis-intro #opera-move{grid-template-columns:1fr;gap:16px}
+}

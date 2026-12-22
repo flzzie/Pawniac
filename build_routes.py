@@ -174,6 +174,22 @@ def nav_html():
     return " &middot; ".join(items)
 
 
+def review_board(pieces, recapture=False):
+    attribute = "position" if recapture else "square"
+    squares = []
+    for i in range(64):
+        square = "abcdefgh"[i % 8] + str(8 - i // 8)
+        colour = "ld"[(i // 8 + i % 8) % 2]
+        img = f'<img src="/images/{pieces[square]}.svg" alt="">' if square in pieces else ""
+        if recapture:
+            if square in ("c6", "b5"):
+                colour += " h"
+            if square == "d5":
+                img = '<b class="weak-square">d5</b>'
+        squares.append(f'<div class="{colour}" data-{attribute}="{square}">{img}</div>')
+    return "".join(reversed(squares) if recapture else squares)
+
+
 def analysis_intro(route):
     """Render the public Game Review screen in the initial HTML."""
     # Morphy's Opera Game after 15...Nxd7.
@@ -181,12 +197,11 @@ def analysis_intro(route):
               "e5": "bP", "g5": "wB", "e4": "wP", "b3": "wQ", "c1": "wK", "d1": "wR"}
     pieces.update({file + "2": "wP" for file in "abcfgh"})
     pieces.update({file + "7": "bP" for file in "afgh"})
-    squares = []
-    for i in range(64):
-        square = "abcdefgh"[i % 8] + str(8 - i // 8)
-        colour = "ld"[(i // 8 + i % 8) % 2]
-        img = f'<img src="/images/{pieces[square]}.svg" alt="">' if square in pieces else ""
-        squares.append(f'<div class="{colour}" data-square="{square}">{img}</div>')
+    # After 10...cxb5, before White plays Bxb5+.
+    earlier = dict(pieces, a8="bR", b8="bN", e7="bQ", f6="bN", b5="bP",
+                   a1="wR", e1="wK", h1="wR", c4="wB")
+    for square in ("d7", "e6", "c1", "d1"):
+        del earlier[square]
     intro, *steps = route["text"]
     cards = "".join(f'<div class="card hm-mode"><h3>{title}</h3><p>{e(text)}</p></div>'
                     for title, text in zip(["1. Import your game", "2. Review each move", "3. Practise your mistakes"], steps))
@@ -201,7 +216,7 @@ def analysis_intro(route):
           <a href="/">Back to Pawniac</a>
         </div>
         <figure class="review-example">
-          <div class="hm-grid" role="img" aria-label="Opera Game after 15...Nxd7. White to move.">{"".join(squares)}</div>
+          <div class="hm-grid" role="img" aria-label="Opera Game after 15...Nxd7. White to move.">{review_board(pieces)}</div>
           <figcaption aria-live="polite">White to move. Can you find Morphy’s mate in two?</figcaption>
           <button id="review-example-move" class="secondary">Show first move</button>
         </figure>
@@ -217,11 +232,17 @@ def analysis_intro(route):
           <img loading="lazy" width="1428" height="697" src="/images/opera-report.png" alt="Pawniac rates Morphy’s accuracy at 98% with 11 best moves. Open full-size report.">
           <span>Open full-size screenshot ↗</span>
         </a>
-        <a id="opera-move" href="/images/opera-move.png" target="_blank" rel="noopener">
-          <strong style="display:block;text-align:left;margin-bottom:8px">10…cxb5 · Black takes the knight on b5. What’s the downside?</strong>
-          <img loading="lazy" width="921" height="316" src="/images/opera-move.png" alt="Black gains material in the exchange but leaves d5 weak. A white knight or bishop could settle there without being chased away by a pawn. Open full-size review.">
-          <span>Open full-size screenshot ↗</span>
-        </a>
+        <div id="opera-move">
+          <div class="hm-grid" role="img" aria-label="After 10…cxb5 from Black’s side. The pawn moved from c6 to b5, leaving d5 weak.">{review_board(earlier, recapture=True)}</div>
+          <div>
+            <h3>10…cxb5 · Black takes the knight</h3>
+            <p>Black wins material on b5, but moving the pawn from c6 leaves d5 weak. A white piece can settle there without being chased away by a pawn.</p>
+            <a href="/images/opera-move.png" target="_blank" rel="noopener">
+              <img loading="lazy" width="921" height="316" src="/images/opera-move.png" alt="Pawniac’s review of the recapture and the weakness on d5.">
+              <span>Open full-size screenshot ↗</span>
+            </a>
+          </div>
+        </div>
       </section>
       <h2 class="hm-h">How to review your game</h2>
       <div class="hm-modes">{cards}</div>
