@@ -124,7 +124,15 @@
   def('comeback','fun','Houdini','Win a game after being down 5 or more points of material.','\u21BA','COMEBACK',3,1,function(S){ return S.f3; });
   def('knightpromo','fun','Underpromoter','Promote a pawn to a knight.','=N','PROMO',2,1,function(S){ return S.f4; });
 
-  var BYID = {}; L.forEach(function(a){ BYID[a.id] = a; });
+  var BYID = Object.assign(Object.create(null), communityAwards.badges);
+  function verifiedPins(ids, unlocked, grants){
+    return Array.from(new Set(ids)).filter(function(id){
+      if(typeof id !== 'string' || !BYID[id]) return false;
+      if(communityAwards.badges[id]) return !!(grants && grants[id.slice(3)]);
+      return !!unlocked[id];
+    }).slice(0, 3);
+  }
+  L.forEach(function(a){ BYID[a.id] = a; });
 
   // =====================================================================
   //  3. state, reading and unlocking
@@ -205,9 +213,9 @@
     busy = true;
     var me = ME.username;
     try{
-      var d = await gather();
+      var [d, grants] = await Promise.all([gather(), communityAwards.grantsFor(me)]);
       if(!ME || ME.username !== me) return;
-      V.S = d.S; V.U = d.u; V.pin = d.pin; V.err = null; V.user = me;
+      V.S = d.S; V.U = d.u; V.grants = grants; V.pin = d.pin; V.err = null; V.user = me;
       var got = [];
       var fresh = L.filter(function(a){ return !d.u[a.id] && a.cur(d.S) >= a.goal; });
       for(var i = 0; i < fresh.length; i++){
@@ -230,6 +238,7 @@
   //  4. pop-up
   // =====================================================================
   function badgeHtml(a, locked, small){
+    if(a.html) return a.html;
     var gl = String(a.g);
     return '<div class="ac-badge ac-t' + a.tier + (locked ? ' locked' : '') + (small ? ' sm' : '') + '"><span class="ac-g l' + Math.min(gl.length, 5) + '">' + esc(gl) + '</span><span class="ac-s">' + esc(a.s || '') + '</span></div>';
   }
@@ -284,7 +293,7 @@
   function cardHtml(a){
     var U = V.U, S = V.S, have = !!U[a.id];
     if(have){
-      var pinned = V.pin.indexOf(a.id) >= 0, full = V.pin.filter(function(id){ return U[id]; }).length >= 3;
+      var pinned = V.pin.indexOf(a.id) >= 0, full = verifiedPins(V.pin, U, V.grants).length >= 3;
       var dt = typeof U[a.id] === 'number' ? new Date(U[a.id]).toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric'}) : '';
       return '<div class="ac-card">' + badgeHtml(a, false) + '<div class="ac-body"><div class="ac-name">' + esc(a.name) + '</div><div class="ac-desc">' + esc(a.desc) + '</div>' +
         '<div class="ac-meta"><span>Unlocked ' + esc(dt) + '</span><button class="secondary" data-pin="' + a.id + '"' + (!pinned && full ? ' disabled title="You can pin 3 badges"' : '') + '>' + (pinned ? 'Unpin' : 'Pin') + '</button></div></div></div>';
@@ -300,7 +309,7 @@
     if(V.err){ scrA.innerHTML = card('Achievements', 'Could not load right now. Try again in a moment.'); return; }
     if(!V.S){ scrA.innerHTML = card('Achievements', 'Loading...'); return; }
     var U = V.U, total = L.length, have = L.filter(function(a){ return U[a.id]; }).length;
-    var pins = V.pin.filter(function(id){ return U[id] && BYID[id]; }).slice(0, 3);
+    var pins = verifiedPins(V.pin, U, V.grants);
     var tabs = '<div class="ac-tab' + (V.tab === 'all' ? ' active' : '') + '" data-tab="all">All<small>' + have + '/' + total + '</small></div>' + CATS.map(function(c){
       var list = L.filter(function(a){ return a.cat === c[0]; }), h = list.filter(function(a){ return U[a.id]; }).length;
       return '<div class="ac-tab' + (V.tab === c[0] ? ' active' : '') + '" data-tab="' + c[0] + '">' + c[1] + '<small>' + h + '/' + list.length + '</small></div>';
@@ -315,19 +324,27 @@
         (pins.length ? '<div class="ac-chips" style="margin-top:6px;">' + pins.map(function(id){ var a = BYID[id]; return '<span class="ac-chip">' + badgeHtml(a, false, true) + esc(a.name) + '</span>'; }).join('') + '</div>' : '<div class="hint" style="margin-top:4px;">None yet. Unlock a badge and press Pin on it.</div>') +
         '</div></div></div>' +
       '<div class="ac-tabs">' + tabs + '</div>' + note + '<div class="ac-grid">' + items.map(cardHtml).join('') + '</div>';
-    if(V.tab === 'all') communityAwards.display(scrA, ME.username, false);
+    if(V.tab === 'all') communityAwards.display(scrA, ME.username, false, V.grants, pins, togglePin);
     scrA.querySelectorAll('[data-tab]').forEach(function(t){ t.onclick = function(){ V.tab = t.dataset.tab; renderAch(); }; });
     scrA.querySelectorAll('[data-pin]').forEach(function(b){ b.onclick = function(){ togglePin(b.dataset.pin); }; });
   }
 
   async function togglePin(id){
-    if(!ME || !V.U[id]) return;
-    var p = V.pin.filter(function(x){ return V.U[x]; });
+    if(!ME || V.user !== ME.username || V.saving) return;
+    if(!V.grants && V.pin.some(function(key){ return communityAwards.badges[key]; })){
+      alert('Could not verify your limited editions. Please reload before changing pins.'); return;
+    }
+    if(!verifiedPins([id], V.U, V.grants).length) return;
+    var state = V, previous = V.pin;
+    var p = verifiedPins(V.pin, V.U, V.grants);
     var i = p.indexOf(id);
     if(i >= 0) p.splice(i, 1); else if(p.length < 3) p.push(id); else return;
-    V.pin = p; renderAch();
+    V.saving = true; V.pin = p; renderAch();
     try{ await db.ref('hb/achievements/' + ME.username + '/pin').set(p.length ? p : null); }
-    catch(e){ console.error('pin failed', e); }
+    catch(e){
+      state.pin = previous;
+      if(state === V){ renderAch(); alert('Could not save your pins. Please try again.'); }
+    }finally{ state.saving = false; }
   }
 
   function renderAchievements(){
@@ -802,10 +819,10 @@ a.pn-badge{cursor:pointer;text-decoration:none}
       var host = scr.querySelector('.pf-status') || scr.querySelector('.pf-name');
       if(host.classList.contains('pf-status')) host.appendChild(b); else host.after(b);
     }
-    var node = null;
-    try{ node = await val('hb/achievements/' + name); }catch(e){ node = null; }
+    var node = null, grants = null;
+    try{ [node, grants] = await Promise.all([val('hb/achievements/' + name), communityAwards.grantsFor(name)]); }catch(e){ node = null; }
     if(!stillOn(name) || scr.querySelector('#pfAch')) return;
-    var u = (node && node.u) || {}, pin = arr(node && node.pin).filter(function(id){ return u[id] && BYID[id]; }).slice(0, 3);
+    var u = (node && node.u) || {}, pin = verifiedPins(arr(node && node.pin), u, grants);
     var have = L.filter(function(a){ return u[a.id]; }).length;
     var c = document.createElement('div');
     c.className = 'card'; c.id = 'pfAch';
@@ -815,7 +832,7 @@ a.pn-badge{cursor:pointer;text-decoration:none}
       (name === ME.username ? '<div style="margin-top:12px;"><span class="backlink" id="pfAchAll">View all achievements</span></div>' : '');
     var first = scr.querySelector('.card');
     if(first) first.after(c); else scr.appendChild(c);
-    communityAwards.display(c, name, true);
+    communityAwards.display(c, name, true, grants);
     var all = $('pfAchAll'); if(all) all.onclick = openPage;
     if(isAdmin()){
       var s = document.createElement('div');

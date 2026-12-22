@@ -77,3 +77,24 @@
 .sg-flag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:9px;background:#fff0d6;color:#8a5a00;margin:2px 4px 2px 0;}
 [data-theme=dark] .sg-flag{background:#4a3a1c;color:#f0c670;}
 .sg-ok{opacity:.65;}
+
+.og-award{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.og-award>div{flex:1 1 165px}
+.og-award .hint{margin-top:5px;line-height:1.45}
+.og-award button{margin-left:auto}
+.og-medal{
+  position:relative;display:inline-grid;place-items:center;flex:none;width:64px;aspect-ratio:1;border-radius:50%;
+  background:conic-gradient(from 15deg,#ffe399,#bd781f,#fff9df,#c1852e,#fff1bd,#fcb65a,#fff9df,#ffe399);
+  box-shadow:0 2px 7px #160d2040,0 0 14px #e59f4133;
+}
+.og-medal:before,.og-medal:after{content:"";position:absolute;inset:5%;border-radius:50%}
+.og-medal:before{background:radial-gradient(ellipse at 35% 20%,#7d4770,#311e37 56%,#140d1a);box-shadow:inset 0 0 0 1px #662842}
+.og-medal img{position:absolute;width:74%;height:74%;left:10%;filter:drop-shadow(0 0 1px #fff7d9)}
+.og-medal:after{background:linear-gradient(125deg,transparent 34%,#fff5 49%,transparent 60%);background-size:300% 100%;background-position:65% 0;pointer-events:none}
+.og-medal svg{position:absolute;width:42%;height:42%;right:-4%;bottom:0;border-radius:30%;padding:4%;box-sizing:border-box;box-shadow:0 0 0 1px #ffe6ae,0 2px 4px #0006;background:linear-gradient(35deg,#ffc342,#f12559 44%,#9b2bd4 80%,#4c64ee);z-index:1}
+.og-youtube svg{background:#e61324}
+.ac-chip .og-medal{width:32px}
+@media(prefers-reduced-motion:no-preference){
+  .og-medal:after{animation:og-glint 6s ease-in-out infinite}
+  @keyframes og-glint{0%,77%{background-position:100% 0}100%{background-position:0 0}}
+}
