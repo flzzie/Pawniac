@@ -3,6 +3,27 @@
   var scr = document.createElement('div');
   scr.id = 'screen-home'; scr.style.display = 'none';
   (function(){ var w = document.querySelector('.wrap'), f = document.getElementById('pnFooter'); if(f && f.parentNode === w) w.insertBefore(scr, f); else w.appendChild(scr); })();
+  // The route builder supplies the same visible content before JavaScript loads.
+  var intro = document.getElementById('analysis-intro');
+  if(intro){
+    scr.appendChild(intro);
+    intro.querySelector('#review-login').onclick = function(){ openAuth('login'); };
+    intro.querySelector('#review-signup').onclick = function(){ openAuth('signup'); };
+    var start = intro.querySelector('[data-square="e1"]');
+    var end = intro.querySelector('[data-square="e8"]');
+    var caption = intro.querySelector('figcaption'), question = caption.textContent;
+    var grid = intro.querySelector('.hm-grid'), position = grid.getAttribute('aria-label');
+    intro.querySelector('#review-example-move').onclick = function(){
+      var reveal = !!start.firstChild;
+      if(reveal) end.appendChild(start.firstChild);
+      else start.appendChild(end.firstChild);
+      start.classList.toggle('h', reveal);
+      end.classList.toggle('h', reveal);
+      grid.setAttribute('aria-label', reveal ? position.replace('e1', 'e8') : position);
+      caption.textContent = reveal ? 'Re8# — The rook covers the back rank. Black’s own pawns block every escape.' : question;
+      this.textContent = reveal ? 'Try again' : 'Show the move';
+    };
+  }
   var modalOn = false;
   var IMG = function(c, t){ return '/images/' + c + t + '.svg'; };
 
@@ -21,7 +42,9 @@
 
   function show(){
     modalOn = false;
-    render();
+    var analysis = intro && PW.hash() === '#/analyze';
+    if(analysis) scr.replaceChildren(intro);
+    else render();
     showScreen('home');
     var ub = document.getElementById('userbox');
     if(ub){
@@ -29,7 +52,7 @@
       document.getElementById('hmLogin').onclick = function(){ openAuth('login'); };
       document.getElementById('hmSign').onclick = function(){ openAuth('signup'); };
     }
-    loadStats();
+    if(!analysis) loadStats();
   }
   function openAuth(mode){
     try{ authMode = mode; }catch(e){}
