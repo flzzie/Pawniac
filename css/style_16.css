@@ -91,3 +91,9 @@
 .an-hbar div{height:100%;border-radius:4px;}
 .an-hspark{display:flex;align-items:flex-end;gap:3px;height:60px;margin-top:6px;}
 .an-hspark i{flex:1;background:#5f9ea0;border-radius:2px 2px 0 0;min-width:4px;}
+
+#anBoard .an-pawn-control{
+  position:absolute; inset:12%; display:grid; place-items:center;
+  border-radius:50%; background:#8c302c; color:white; font:bold clamp(11px,2vw,16px) system-ui;
+  pointer-events:none;
+}
