@@ -118,7 +118,7 @@
   var wrap = document.querySelector('.wrap'); if(!wrap) return;
   var scr = document.createElement('div'); scr.id = 'screen-' + KEY; scr.style.display = 'none'; wrap.appendChild(scr);
   function ref(p){ return db.ref('hb/tour' + (p ? '/' + p : '')); }
-  function stopAll(){ S.unsub.forEach(function(f){ try{ f(); }catch(e){} }); S.unsub = []; if(S.tick){ clearInterval(S.tick); S.tick = null; } }
+  function stopAll(){ if(S.pairing) stopPairing(true); S.unsub.forEach(function(f){ try{ f(); }catch(e){} }); S.unsub = []; if(S.tick){ clearInterval(S.tick); S.tick = null; } }
   function listen(r, fn){ var cb = r.on('value', fn, function(){}); S.unsub.push(function(){ r.off('value', cb); }); }
   function frame(h){ scr.innerHTML = '<div class="tp">' + h + '</div>'; }
 
@@ -203,8 +203,10 @@
     var m = T.meta, players = Object.keys(T.players || {}), results = resultsOf(T), byId = {}; results.forEach(function(r){ byId[r.id] = r; });
     var table;
     if(m.type === 'arena'){
-      var extra = {}; results.forEach(function(r){ [r.w, r.b].forEach(function(u){ if(u && players.indexOf(u) < 0 && !extra[u]){ extra[u] = 1; } }); });
-      table = arenaStandings(players, results.filter(function(r){ return players.indexOf(r.w) >= 0 || players.indexOf(r.b) >= 0; }));
+      // Old clients could remove an arena registration after a scored game.
+      var entrants = new Set(players);
+      results.forEach(function(r){ entrants.add(r.w); entrants.add(r.b); });
+      table = arenaStandings(Array.from(entrants), results);
     } else {
       var adj = T.adj || {}, rounds = normRounds(T.rounds);
       table = swissScores(players, rounds, function(R, i, p){
@@ -215,7 +217,7 @@
     return {rows:rank(table), table:table, results:results, byId:byId, rounds:normRounds(T.rounds)};
   }
   function open(id){
-    stopAll(); S.view = 'one'; if(S.pairId !== id) S.pairing = false; S.id = id; S.T = null; S.lastK = null;
+    stopAll(); S.view = 'one'; S.id = id; S.T = null; S.lastK = null;
     try{ window.scrollTo(0, 0); PW.replace('#/tournaments/' + id); }catch(e){}
     S.sig = null;
     listen(ref(id), function(s){
@@ -241,7 +243,7 @@
     var m = T.meta, C = compute(T), me = ME.username, joined = !!(T.players && T.players[me]), ss = statusOf(m, T), isA = m.type === 'arena';
     var done = m.status === 'finished', rc = C.rounds.length, regOpen = !done && (isA || !rc);
     function resTxt(r){ return r === 'w' ? '1-0' : r === 'b' ? '0-1' : r === 'x' ? '0-0' : '1/2'; }
-    var np = Object.keys(T.players || {}).length, chips = [lab(VARS, m.variant), lab(TCS, m.tc), 'Rated', isA ? durationLabel(m.dur) : m.rounds + ' rounds', np + ' player' + (np === 1 ? '' : 's')];
+    var np = C.rows.length, chips = [lab(VARS, m.variant), lab(TCS, m.tc), 'Rated', isA ? durationLabel(m.dur) : m.rounds + ' rounds', np + ' player' + (np === 1 ? '' : 's')];
     var big = isA ? '' : (done ? 'Final standings' : rc ? 'Round ' + rc + ' of ' + m.rounds : 'Waiting for round 1');
     var h = '<div class="th"><div class="row" style="justify-content:space-between"><div class="row"><span class="k">' + (isA ? 'Arena' : 'Swiss') + '</span><span class="bg ' + (ss.k === 'live' ? 'live' : '') + '">' + esc(ss.t) + '</span></div><button id="tBack" class="secondary">All tournaments</button></div>' +
       '<h1>' + esc(m.name) + '</h1><div class="chips">' + chips.map(function(c){ return '<span class="chip">' + esc(c) + '</span>'; }).join('') + '</div>' +
@@ -263,7 +265,7 @@
     h += '<div class="c"><div class="k">Standings</div>' + (C.rows.length ? '<table><thead><tr><th>#</th><th>Player</th><th>Pts</th><th>Games</th>' + (isA ? '' : '<th>Tie-break</th>') + '</tr></thead><tbody>' +
       C.rows.map(function(t, i){ return '<tr class="' + (t.u === me ? 'me' : '') + '"><td class="rk r' + (i < 3 ? i + 1 : 0) + '">' + (i + 1) + '</td><td>' + esc(t.u) + (t.hot ? ' <span class="bg live">double points</span>' : '') + '</td><td><b>' + t.pts + '</b></td><td>' + t.g + '</td>' + (isA ? '' : '<td>' + t.bh + '</td>') + '</tr>'; }).join('') + '</tbody></table>' : '<p class="hint">Nobody has joined yet. Be the first.</p>') + '</div></div><div class="col">';
     h += '<div class="c"><div class="k">How it works</div><p class="hint">' + (isA
-      ? 'Press Play and you are paired with whoever else is waiting. A win scores 2 points, a draw 1 and a loss 0. Two wins in a row make your next result count double. Play as many games as you can before the clock ends. You can join late.'
+      ? 'Press Play to find an opponent. After each game the search starts again automatically. Pause to take a break and keep your points. A win scores 2 points, a draw 1 and a loss 0. Two wins in a row make your next result count double. Play as many games as you can before the clock ends. You can join late.'
       : 'One game per round against a player with a similar score. A win scores 1 point, a draw half a point, and a bye counts as 1. Ties are broken by Buchholz, the total score of your opponents. The organizer starts each round, and registration closes when round 1 starts.') + '</p></div>';
     var gl = T.gl || {}, ids = Object.keys(gl).sort(function(a, b){ return gl[b].at - gl[a].at; }).slice(0, 12);
     h += '<div class="c"><div class="k">Games</div>' + (ids.length ? ids.map(function(id){ var g = gl[id], r = C.byId[id];
@@ -285,10 +287,13 @@
     else {
       if(isA){
         if(ss.k === 'live'){
-          if(S.pairing) box.appendChild(btn('tStop', 'Stop looking for a game', function(){ stopPairing(true); }));
+          if(S.pairing){
+            box.appendChild(document.createTextNode('Searching for an opponent… '));
+            box.appendChild(btn('tStop', 'Pause', function(){ stopPairing(true); }));
+          }
           else box.appendChild(btn('tPlay', 'Play', startPairing));
         } else if(ss.k === 'soon') box.appendChild(document.createTextNode('You are in. Play opens at the start time.'));
-        if(ss.k !== 'ended') box.appendChild(btn('tLeave', 'Leave', leave, 'secondary'));
+        if(ss.k === 'soon') box.appendChild(btn('tLeave', 'Withdraw', leave, 'secondary'));
       } else {
         var mp = mePair(C);
         if(!mp) box.appendChild(btn('tLeave', 'Leave', leave, 'secondary')), box.appendChild(document.createTextNode(' You are in. Wait for round 1.'));
@@ -320,7 +325,9 @@
 
   // ---------------------------------------------------------------------------------------------------------------- join / leave
   async function join(){ try{ await ref(S.id + '/players/' + ME.username).set({at:now()}); db.ref('hb/tidx/' + ME.username + '/' + S.id).set(true).catch(function(){}); }catch(e){ console.error(e); msg("Couldn't join."); } }
-  async function leave(){ stopPairing(true); try{ await ref(S.id + '/players/' + ME.username).remove(); db.ref('hb/tidx/' + ME.username + '/' + S.id).remove().catch(function(){}); }catch(e){ console.error(e); msg("Couldn't leave."); } }
+  async function leave(){
+    if(S.T.meta.type === 'arena' && statusOf(S.T.meta, S.T).k !== 'soon') return;
+    stopPairing(true); try{ await ref(S.id + '/players/' + ME.username).remove(); db.ref('hb/tidx/' + ME.username + '/' + S.id).remove().catch(function(){}); }catch(e){ console.error(e); msg("Couldn't leave."); } }
 
   // ---------------------------------------------------------------------------------------------------------------- game creation
   async function busyNow(){
@@ -366,9 +373,9 @@
   }
 
   // ---------------------------------------------------------------------------------------------------------------- arena pairing
-  function startPairing(){ S.pairing = true; S.pairId = S.id; S.keep = S.id; S.hb = 0; S.pairT = 0; drawActions(S.T, compute(S.T), true, statusOf(S.T.meta, S.T), true); beat(); }
+  function startPairing(){ S.pairing = true; S.hb = 0; S.pairT = 0; drawActions(S.T, compute(S.T), true, statusOf(S.T.meta, S.T), true); beat(); }
   async function stopPairing(removeWait){
-    S.pairing = false; if(removeWait) S.keep = null;
+    S.pairing = false; if(removeWait) S.autoId = null;
     if(removeWait && S.id && ME){ try{ await ref(S.id + '/wait/' + ME.username).remove(); }catch(e){} }
     if(S.view === 'one' && S.T) drawActions(S.T, compute(S.T), !!(S.T.players && S.T.players[ME.username]), statusOf(S.T.meta, S.T), true);
   }
@@ -378,11 +385,12 @@
     try{ await ref(S.id + '/wait/' + ME.username).update({at:now()}); }catch(e){ console.error(e); }
   }
   async function pairLoop(T){
-    var m = T.meta, n = now(); if(m.type !== 'arena' || n >= m.start + m.dur * 60000){ stopPairing(true); return; }
+    var tid = S.id, m = T.meta, n = now(); if(m.type !== 'arena' || statusOf(m, T).k !== 'live'){ stopPairing(true); return; }
     if(Date.now() - S.hb > BEAT){ await beat(); }
+    if(!S.pairing || S.id !== tid) return;
     if(Date.now() - S.pairT < 3000 || S.busy) return; S.pairT = Date.now();
     var me = ME.username, w = T.wait || {}, mine = w[me];
-    if(mine && mine.gid){ S.busy = true; try{ var gid = mine.gid; S.pairing = false; await ref(S.id + '/wait/' + me).remove(); enter(gid); }finally{ S.busy = false; } return; }
+    if(mine && mine.gid){ S.busy = true; try{ var gid = mine.gid; S.pairing = false; await ref(tid + '/wait/' + me).remove(); enter(gid); }finally{ S.busy = false; } return; }
     if(!mine) return;
     var fresh = Object.keys(w).filter(function(u){ return w[u] && !w[u].gid && n - w[u].at < FRESH; }).sort(function(a, b){ return (w[a].at - w[b].at) || (a < b ? -1 : 1); });
     var i = fresh.indexOf(me); if(i < 0 || i % 2 !== 0) return;               // the earlier of each pair makes the game
@@ -390,13 +398,19 @@
     var last = S.last || {}, cand = cands.filter(function(u){ return last[u] !== true; })[0] || cands[0];
     S.busy = true;
     try{
-      var cur = await busyNow(); if(cur){ S.pairing = false; await ref(S.id + '/wait/' + me).remove(); enter(cur); return; }
+      var cur = await busyNow();
+      if(!S.pairing || S.id !== tid || statusOf(m, T).k !== 'live') return;
+      if(cur){ S.pairing = false; await ref(tid + '/wait/' + me).remove(); enter(cur); return; }
       var white = Math.random() < .5 ? me : cand, black = white === me ? cand : me;
-      var code = await makeGame(m, S.id, white, black); if(!code) return;
-      var res = await ref(S.id + '/wait/' + cand + '/gid').transaction(function(c){ return c ? undefined : code; });
+      var code = await makeGame(m, tid, white, black); if(!code) return;
+      if(!S.pairing || S.id !== tid || statusOf(m, T).k !== 'live'){
+        await db.ref('hb/game/' + code).remove();
+        return;
+      }
+      var res = await ref(tid + '/wait/' + cand + '/gid').transaction(function(c){ return c ? undefined : code; });
       if(res && res.committed){
-        await logGame(S.id, code, white, black); S.last = {}; S.last[cand] = true;
-        S.pairing = false; try{ await ref(S.id + '/wait/' + me).remove(); }catch(e){} enter(code);
+        await logGame(tid, code, white, black); S.last = {}; S.last[cand] = true;
+        S.pairing = false; try{ await ref(tid + '/wait/' + me).remove(); }catch(e){} enter(code);
       } else { try{ await db.ref('hb/game/' + code).remove(); }catch(e){} }
     }catch(e){ console.error(e); }
     finally{ S.busy = false; }
@@ -424,37 +438,36 @@
     S.recorded[id] = 1;
     try{ await ref(tid + '/games/' + id).set({w:g.seats.white, b:g.seats.black, res:res}); }catch(e){ console.error(e); S.recorded[id] = 0; }
   }
-  // finishing a tournament game in the board: count it right away (the board's own button leads on)
-  document.addEventListener('click', async function(e){
-    var t = e.target && e.target.closest && e.target.closest('#btnTourNext'); if(!t) return;
-    var tid = t.dataset.tid, g = window.gameState, gid = currentGameId;
-    try{ if(g && g.tour && g.status === 'finished' && gid && !S.recorded[gid]) await recordGame(tid, gid, g); }catch(x){ console.error(x); }
-    try{ if(typeof stopPoll === 'function') stopPoll(); if(typeof clearLastGame === 'function') clearLastGame(); }catch(x){}
-    currentGameId = null; S.autoId = (S.keep === tid) ? tid : null; window.renderTournaments(tid);
+  // gameState is a top-level let in script_02, not a property of window.
+  function returnToTournament(tid, search){
+    var g = gameState, gid = currentGameId;
+    if(!gid || !g || !g.tour || g.tour.id !== tid || g.status !== 'finished' || !ME || !myRole(g)) return;
+    if(!S.recorded[gid] && !(BAR.T && BAR.T.games && BAR.T.games[gid])) recordGame(tid, gid, g);
+    clearLastGame();
+    currentGameId = null;
+    S.autoId = search ? tid : null;
+    barHide();
+    barFollow(null);
+    window.renderTournaments(tid);
+  }
+  document.addEventListener('click', function(e){
+    var t = e.target && e.target.closest && e.target.closest('#btnTourNext');
+    if(t) returnToTournament(t.dataset.tid, !!(gameState && gameState.tour && gameState.tour.next === 'arena'));
   });
-  setInterval(async function(){
-    try{
-      var g = window.gameState; if(!g || !g.tour || !g.tour.id || g.status !== 'finished' || !ME || !currentGameId) return;
-      var key = g.tour.id + '/' + currentGameId; if(S.recorded[key]) return; S.recorded[key] = 1;
-      var r = myRole(g); if(!r) return;
-      await recordGame(g.tour.id, currentGameId, g);
-    }catch(e){ console.error(e); }
-  }, 3000);
-
 
   // ---- tournament bar on the board: rank, points, time left, and the way on after a game ------------------------------------------------
-  var BAR = {tid:null, T:null, off:null, el:null, count:0, cancelled:null};
+  var BAR = {tid:null, T:null, off:null, el:null, count:0};
   function barFollow(tid){
     if(BAR.tid === tid) return;
     if(BAR.off){ try{ BAR.off(); }catch(e){} BAR.off = null; }
     BAR.tid = tid; BAR.T = null; BAR.count = 0; if(!tid) return;
-    var r = ref(tid), cb = r.on('value', function(sn){ BAR.T = sn.val(); }, function(){});
+    var r = ref(tid), cb = r.on('value', function(sn){ if(BAR.tid === tid) BAR.T = sn.val(); }, function(){});
     BAR.off = function(){ r.off('value', cb); };
   }
   function barHide(){ if(BAR.el){ BAR.el.remove(); BAR.el = null; } }
   setInterval(function(){
     try{
-      var g = window.gameState, gs = $('screen-game'), on = g && g.tour && g.tour.id && ME && gs && gs.style.display === 'block';
+      var g = gameState, gs = $('screen-game'), on = currentGameId && g && g.tour && g.tour.id && ME && myRole(g) && gs && gs.style.display === 'block';
       if(!on){ barHide(); barFollow(null); return; }
       var tid = g.tour.id; barFollow(tid);
       var T = BAR.T; if(!T || !T.meta) return;
@@ -466,11 +479,12 @@
         (isA ? '<span>' + (liveA ? left(end - n) + ' left' : 'Arena ended') + '</span>' : '<span>Round ' + C.rounds.length + ' of ' + m.rounds + '</span>');
       var acts = '';
       if(fin){
-        if(isA && liveA && S.keep === tid && BAR.cancelled !== currentGameId){
-          if(!BAR.count || BAR.gid !== currentGameId){ BAR.count = 6; BAR.gid = currentGameId; BAR.last = Date.now(); }
+        if(!S.recorded[currentGameId] && !(T.games && T.games[currentGameId])) recordGame(tid, currentGameId, g);
+        if(liveA && T.players && T.players[me]){
+          if(!BAR.count || BAR.gid !== currentGameId){ BAR.count = 2; BAR.gid = currentGameId; BAR.last = Date.now(); }
           if(Date.now() - BAR.last >= 1000){ BAR.count--; BAR.last = Date.now(); }
-          if(BAR.count <= 0){ BAR.count = 0; BAR.cancelled = currentGameId; S.autoId = tid; window.renderTournaments(tid); return; }
-          acts = '<span>Next game in ' + BAR.count + '</span><button id="tbNow">Play now</button><button class="secondary" id="tbStop">Stop</button>';
+          if(BAR.count <= 0){ returnToTournament(tid, true); return; }
+          acts = '<span>Searching again in ' + BAR.count + 's</span><button id="tbNow">Play now</button><button class="secondary" id="tbStop">Pause</button>';
         } else if(isA && liveA) acts = '<button id="tbNow">Find next game</button>';
         acts += '<button class="secondary" id="tbStand">Standings</button>';
       }
@@ -478,9 +492,9 @@
       if(BAR.el.getAttribute('data-h') !== h){
         BAR.el.setAttribute('data-h', h); BAR.el.innerHTML = h;
         var q = function(i){ return BAR.el.querySelector(i); };
-        if(q('#tbNow')) q('#tbNow').onclick = function(){ BAR.cancelled = currentGameId; S.keep = tid; S.autoId = tid; window.renderTournaments(tid); };
-        if(q('#tbStop')) q('#tbStop').onclick = function(){ BAR.cancelled = currentGameId; S.keep = null; BAR.el.removeAttribute('data-h'); };
-        if(q('#tbStand')) q('#tbStand').onclick = function(){ BAR.cancelled = currentGameId; S.autoId = null; window.renderTournaments(tid); };
+        if(q('#tbNow')) q('#tbNow').onclick = function(){ returnToTournament(tid, true); };
+        if(q('#tbStop')) q('#tbStop').onclick = function(){ returnToTournament(tid, false); };
+        if(q('#tbStand')) q('#tbStand').onclick = function(){ returnToTournament(tid, false); };
       }
     }catch(e){ console.error(e); }
   }, 500);
