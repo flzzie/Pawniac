@@ -18,7 +18,7 @@ with sync_playwright() as pw:
   function genCode(){return 'newgame'}
   function freshClock(){return {}}
   function Chess(){this.fen=()=>''}
-  var db={ref:path=>({on:(e,f)=>{f({val:()=>T});return f},off(){},transaction:async fn=>{
+  var db={ref:path=>({once:async()=>({exists:()=>false}),on:(e,f)=>{if(path.startsWith('hb/bannedPublic/')){f({exists:()=>false});return f}f({val:()=>T});return f},off(){},transaction:async fn=>{
     if(path.endsWith('/Other/gid')){
       if(!T.wait.Other || T.wait.Me) throw Error('invalid queue');
       T.wait.Other.gid=fn(null);return {committed:true};

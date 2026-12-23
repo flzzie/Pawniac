@@ -118,7 +118,7 @@
   var wrap = document.querySelector('.wrap'); if(!wrap) return;
   var scr = document.createElement('div'); scr.id = 'screen-' + KEY; scr.style.display = 'none'; wrap.appendChild(scr);
   function ref(p){ return db.ref('hb/tour' + (p ? '/' + p : '')); }
-  function stopAll(){ if(S.pairing) stopPairing(true); S.unsub.forEach(function(f){ try{ f(); }catch(e){} }); S.unsub = []; if(S.tick){ clearInterval(S.tick); S.tick = null; } }
+  function stopAll(){ clearBans(S); if(S.pairing) stopPairing(true); S.unsub.forEach(function(f){ try{ f(); }catch(e){} }); S.unsub = []; if(S.tick){ clearInterval(S.tick); S.tick = null; } }
   function listen(r, fn){ var cb = r.on('value', fn, function(){}); S.unsub.push(function(){ r.off('value', cb); }); }
   function frame(h){ scr.innerHTML = '<div class="tp">' + h + '</div>'; }
 
@@ -199,22 +199,124 @@
     Object.keys(g).forEach(function(id){ var x = g[id]; if(x && x.res) out.push({id:id, w:x.w, b:x.b, res:x.res, at:(gl[id] && gl[id].at) || 0}); });
     return out;
   }
+  // The public flag carries no private moderation details. Only admins can
+  // persist a DQ or certify a fair-play violation under the tournament.
+  function entrantsOf(T){
+    var names = new Set(Object.keys(T.players || {}));
+    [T.gl,T.games].forEach(function(map){
+      Object.values(map || {}).forEach(function(g){ if(g){ names.add(g.w); names.add(g.b); } });
+    });
+    return Array.from(names).filter(Boolean);
+  }
+  function clearBans(ctx){
+    if(ctx.flags) ctx.flags.forEach(function(off){ off(); });
+    ctx.flags = new Map(); ctx.banned = new Set();
+  }
+  function watchBans(ctx, tid, T){
+    if(!T || !T.meta || T.meta.status === 'finished'){ clearBans(ctx); return; }
+    if(!ctx.flags) clearBans(ctx);
+    var flags = ctx.flags;
+    entrantsOf(T).forEach(function(u){
+      if(flags.has(u) || T.dq?.[u]) return;
+      var r = db.ref('hb/bannedPublic/' + u);
+      function changed(sn){
+        if(ctx.flags !== flags || !sn.exists() || ctx.banned.has(u)) return;
+        ctx.banned.add(u);
+        if(ctx === S) drawOne();
+        if(admin()) ref(tid).update({['dq/'+u]:true,['wait/'+u]:null}).catch(console.error);
+      }
+      flags.set(u, function(){ r.off('value', changed); });
+      r.on('value', changed, console.error);
+    });
+  }
+  function disqualified(T,u){
+    var ctx = T === S.T ? S : T === BAR.T ? BAR : null;
+    return !!(T.dq?.[u] || (T.meta.status !== 'finished' && ctx?.banned?.has(u)));
+  }
+  async function checkRoster(id){
+    var T = (await ref(id).once('value')).val();
+    if(!T || T.meta.status === 'finished') throw Error('Tournament closed');
+    var dq = Object.assign({}, T.dq);
+    await Promise.all(entrantsOf(T).map(async function(u){
+      if((await db.ref('hb/bannedPublic/'+u).once('value')).exists()) dq[u] = true;
+    }));
+    if(S.id !== id || S.view !== 'one') throw Error('Tournament changed');
+    T.dq = dq;
+    // The game log is only an index. Check actual seats and status before
+    // crediting an unfinished game, including forfeits before move four.
+    var updates = {};
+    Object.keys(dq).forEach(function(u){ updates['dq/'+u] = true; });
+    await Promise.all(Object.keys(T.gl || {}).map(async function(gid){
+      var entry = T.gl[gid];
+      if(T.games?.[gid] || !(dq[entry.w] || dq[entry.b])) return;
+      var game = (await db.ref('hb/game/'+gid).once('value')).val();
+      if(!game || game.tour?.id !== id || !game.seats) return;
+      var pair = {w:game.seats.white,b:game.seats.black};
+      var outcome = adjusted(T,pair,null);
+      if(!outcome || outcome === 'x') return;
+      if(game.status === 'finished'){
+        if(T.meta.type === 'arena' && !game.moveLog?.[3] && game.statusNote !== 'won by disqualification') return;
+        outcome = game.winner === 'draw' ? 'd' : game.winner;
+      } else if(!['active','auction'].includes(game.status)) return;
+      if(!['w','b','d'].includes(outcome)) return;
+      pair.res = outcome;
+      if(!T.games) T.games = {};
+      T.games[gid] = updates['games/'+gid] = pair;
+    }));
+    if(Object.keys(updates).length) await ref(id).update(updates);
+    if(S.id !== id || S.view !== 'one') throw Error('Tournament changed');
+    return T;
+  }
+  function adjusted(T,p,res){
+    var w = disqualified(T,p.w), b = disqualified(T,p.b);
+    if(!w && !b) return res;
+    if(w && b) return 'x';
+    var bannedSide = w ? 'w' : 'b';
+    if(!res || (res === bannedSide && T.fairPlay?.[p[bannedSide]])) return w ? 'b' : 'w';
+    return res;
+  }
+  function roundResult(T, byId, R, i, p){
+    var a = T.adj?.['r'+R.n+'_'+i];
+    return adjusted(T,p,a?.res || byId[p.game]?.res);
+  }
+  var forfeiting = new Set();
+  async function forfeit(T,tid,id,g){
+    if(forfeiting.has(id) || !g.seats || T.meta.status === 'finished') return;
+    var w = g.seats.white, b = g.seats.black;
+    var winner = adjusted(T,{w:w,b:b},null);
+    if(!winner || winner === 'x' || ME.username !== (winner === 'w' ? w : b)) return;
+    forfeiting.add(id);
+    try{
+      await db.ref('hb/game/'+id).transaction(function(cur){
+        if(!cur || !['active','auction'].includes(cur.status) || cur.tour?.id !== tid ||
+           cur.seats?.white !== w || cur.seats?.black !== b) return;
+        return Object.assign({},cur,{status:'finished',winner:winner,statusNote:'won by disqualification'});
+      },null,false);
+    }catch(e){ console.error(e); }
+    finally{ forfeiting.delete(id); }
+  }
   function compute(T){
-    var m = T.meta, players = Object.keys(T.players || {}), results = resultsOf(T), byId = {}; results.forEach(function(r){ byId[r.id] = r; });
+    var m = T.meta, players = Object.keys(T.players || {}), results = resultsOf(T), byId = {}; var dq = entrantsOf(T).filter(function(u){ return disqualified(T,u); });
+    players = players.filter(function(u){ return !disqualified(T,u); });
+    results.forEach(function(r){
+      var score = adjusted(T,r,r.res);
+      r.adjusted = score !== r.res;
+      r.res = score; byId[r.id] = r;
+    });
     var table;
     if(m.type === 'arena'){
       // Old clients could remove an arena registration after a scored game.
       var entrants = new Set(players);
       results.forEach(function(r){ entrants.add(r.w); entrants.add(r.b); });
+      dq.forEach(function(u){ entrants.delete(u); });
       table = arenaStandings(Array.from(entrants), results);
     } else {
-      var adj = T.adj || {}, rounds = normRounds(T.rounds);
+      var rounds = normRounds(T.rounds);
       table = swissScores(players, rounds, function(R, i, p){
-        var a = adj['r' + R.n + '_' + i]; if(a && a.res) return a.res;
-        if(p.game && byId[p.game]) return byId[p.game].res; return null;
+        return roundResult(T,byId,R,i,p);
       });
     }
-    return {rows:rank(table), table:table, results:results, byId:byId, rounds:normRounds(T.rounds)};
+    return {dq:dq, rows:rank(table), table:table, results:results, byId:byId, rounds:normRounds(T.rounds)};
   }
   function open(id){
     stopAll(); S.view = 'one'; S.id = id; S.T = null; S.lastK = null;
@@ -224,7 +326,7 @@
       var v = s.val(), c = v ? Object.assign({}, v) : v; if(c) delete c.wait;
       var sig = JSON.stringify(c); S.T = v;
       if(sig === S.sig){ tickOne(); return; }                 // only the waiting list moved: no redraw
-      S.sig = sig; drawOne();
+      S.sig = sig; watchBans(S,id,v); drawOne();
     });
     S.tick = setInterval(function(){ if(S.view === 'one' && S.T) tickOne(); }, 1000);
   }
@@ -234,8 +336,7 @@
     return null;
   }
   function pairDone(T, C, R, i, p){
-    if(p.bye) return true; var a = (T.adj || {})['r' + R.n + '_' + i]; if(a && a.res) return true;
-    return !!(p.game && C.byId[p.game]);
+    return p.bye || !!roundResult(T,C.byId,R,i,p);
   }
   function drawOne(){
     var T = S.T; if(S.view !== 'one') return;
@@ -248,11 +349,12 @@
     var h = '<div class="th"><div class="row" style="justify-content:space-between"><div class="row"><span class="k">' + (isA ? 'Arena' : 'Swiss') + '</span><span class="bg ' + (ss.k === 'live' ? 'live' : '') + '">' + esc(ss.t) + '</span></div><button id="tBack" class="secondary">All tournaments</button></div>' +
       '<h1>' + esc(m.name) + '</h1><div class="chips">' + chips.map(function(c){ return '<span class="chip">' + esc(c) + '</span>'; }).join('') + '</div>' +
       '<div class="big" id="tClock">' + esc(big) + '</div><div class="row" id="tAct"></div><p class="hint" id="tMsg"></p></div><div class="tg"><div class="col">';
+    if(C.dq.length) h += '<div class="c">Disqualified · 0 pts · ' + C.dq.map(function(u){ return esc(u); }).join(', ') + '</div>';
     // swiss: this round's pairings
     if(!isA && rc && !done){
       var R = C.rounds[rc - 1];
       h += '<div class="c"><div class="k">Round ' + rc + ' pairings</div>' + R.pairs.map(function(p, i){
-        var mine = p.w === me || p.b === me, a = (T.adj || {})['r' + R.n + '_' + i], r = p.bye ? null : (a && a.res) || (p.game && C.byId[p.game] && C.byId[p.game].res);
+        var mine = p.w === me || p.b === me, r = p.bye ? null : roundResult(T,C.byId,R,i,p);
         var txt = p.bye ? esc(p.w) + ' has a bye (1 point)' : esc(p.w) + ' vs ' + esc(p.b);
         var st2 = p.bye ? '' : (r ? resTxt(r) : p.game ? '<a href="#/watch/' + esc(p.game) + '">Watch</a>' : 'not started');
         var adm = admin() && !p.bye && !r ? ' <select data-adj="' + i + '"><option value="">Set result</option><option value="w">White wins</option><option value="b">Black wins</option><option value="d">Draw</option><option value="x">Both lose</option></select>' : '';
@@ -269,7 +371,7 @@
       : 'One game per round against a player with a similar score. A win scores 1 point, a draw half a point, and a bye counts as 1. Ties are broken by Buchholz, the total score of your opponents. The organizer starts each round, and registration closes when round 1 starts.') + '</p></div>';
     var gl = T.gl || {}, ids = Object.keys(gl).sort(function(a, b){ return gl[b].at - gl[a].at; }).slice(0, 12);
     h += '<div class="c"><div class="k">Games</div>' + (ids.length ? ids.map(function(id){ var g = gl[id], r = C.byId[id];
-      return '<div class="pr"><span>' + esc(g.w) + ' vs ' + esc(g.b) + '</span><span>' + (r ? resTxt(r.res) + ' ' : 'live ') + '<a href="#/watch/' + esc(id) + '">Watch</a></span></div>'; }).join('') : '<p class="hint">No games yet.</p>') + '</div>';
+      return '<div class="pr"><span>' + esc(g.w) + ' vs ' + esc(g.b) + '</span><span>' + (r ? resTxt(r.res) + (r.adjusted ? ' (adjusted) ' : ' ') : 'live ') + '<a href="#/watch/' + esc(id) + '">Watch</a></span></div>'; }).join('') : '<p class="hint">No games yet.</p>') + '</div>';
     if(admin()) h += '<div class="c"><div class="k">Admin</div><div class="row" id="tAdm"></div></div>';
     h += '</div></div>';
     frame(h);
@@ -283,6 +385,7 @@
   function drawActions(T, C, joined, ss, regOpen){
     var m = T.meta, isA = m.type === 'arena', box = $('tAct'), me = ME.username, done = m.status === 'finished'; if(!box) return; box.innerHTML = '';
     if(done){ box.appendChild(document.createTextNode('This tournament is over.')); }
+    else if(disqualified(T,me)) box.textContent = 'Disqualified';
     else if(!joined){ if(regOpen) box.appendChild(btn('tJoin', 'Join', join)); else box.appendChild(document.createTextNode('Registration is closed.')); }
     else {
       if(isA){
@@ -316,6 +419,15 @@
     }
     var adm = $('tAdm'); if(adm){
       adm.innerHTML = '';
+      if(!done) C.dq.forEach(function(u,i){
+        if(T.fairPlay?.[u]) return;
+        adm.appendChild(btn('dq'+i,'Confirm cheating · '+u,async function(){
+          var id = S.id;
+          if(!confirm('Confirm cheating by '+u+'? Their previous wins will count as wins for their opponents. Draws stay unchanged.')) return;
+          try{ await ref(id).update({['dq/'+u]:true,['fairPlay/'+u]:true}); }
+          catch(e){ msg('Could not save correction.'); }
+        }));
+      });
       if(!done && !isA){
         var rc = C.rounds.length, open_ = 0;
         if(rc){ var R = C.rounds[rc - 1]; R.pairs.forEach(function(p, i){ if(!pairDone(T, C, R, i, p)) open_++; }); }
@@ -352,6 +464,11 @@
   async function makeGame(m, tid, white, black){
     var std = m.variant === 'standard', lbp = std ? 'hb:leaderboardStd:' : 'hb:leaderboard:';
     var wp = (await kget(lbp + white, true)) || {rating:1200}, bp = (await kget(lbp + black, true)) || {rating:1200};
+    var flags = await Promise.all([white,black].map(function(u){
+      return db.ref('hb/bannedPublic/'+u).once('value');
+    }));
+    if(flags.some(function(sn){ return sn.exists(); })) return null;
+    if(!S.T || S.id !== tid || disqualified(S.T,white) || disqualified(S.T,black)) return null;
     var code = genCode();
     var game = {mode:'random', status:'active', fen:new Chess().fen(), turn:'w', announced:std ? 'std' : null, moveLog:[], winner:null, drawOffer:'', clock:freshClock(m.tc),
       seats:{white:white, black:black}, ratingSnapshot:{white:wp.rating, black:bp.rating}, wantAuction:m.variant === 'auction', wantDouble:m.variant === 'double', tour:{id:tid, next:m.type}};
@@ -370,7 +487,7 @@
 
   // swiss: the first of the two to press Play makes the game, the other joins it
   async function swissPlay(mp){
-    if(S.busy) return; S.busy = true;
+    if(S.busy || disqualified(S.T,mp.p.w) || disqualified(S.T,mp.p.b)) return; S.busy = true;
     try{
       var cur = await busyNow(); if(cur){ enter(cur); return; }
       var m = S.T.meta, p = mp.p, pr = ref(S.id + '/rounds/' + mp.R.n + '/pairs/' + mp.i + '/game');
@@ -401,6 +518,7 @@
       drawActions(S.T, compute(S.T), !!(S.T.players && S.T.players[ME.username]), statusOf(S.T.meta, S.T), true);
   }
   function startPairing(){
+    if(!S.T || disqualified(S.T,ME.username)) return;
     if(S.stopping || S.committing || S.pairing || S.pauseError === S.id) return;
     setPause(S.id, false); generation++; S.pairing = true; S.hb = 0; S.pairT = 0;
     redrawSearch(); beat();
@@ -446,6 +564,7 @@
   }
   async function pairLoop(T){
     var tid = S.id, m = T.meta, n = now(); if(m.type !== 'arena' || statusOf(m, T).k !== 'live'){ stopPairing(true); return; }
+    if(disqualified(T,ME.username)){ stopPairing(true); return; }
     var turn = generation;
     function current(){ return turn === generation && S.pairing && S.id === tid && !paused(tid) && statusOf(m, T).k === 'live'; }
     if(S.busy || !current()) return;
@@ -462,7 +581,7 @@
       return;
     }
     if(!mine) return;
-    var fresh = Object.keys(w).filter(function(u){ return w[u] && !w[u].gid && n - w[u].at < FRESH; }).sort(function(a, b){ return (w[a].at - w[b].at) || (a < b ? -1 : 1); });
+    var fresh = Object.keys(w).filter(function(u){ return !disqualified(T,u) && w[u] && !w[u].gid && n - w[u].at < FRESH; }).sort(function(a, b){ return (w[a].at - w[b].at) || (a < b ? -1 : 1); });
     var i = fresh.indexOf(me); if(i < 0 || i % 2 !== 0) return;               // the earlier of each pair makes the game
     var cands = fresh.slice(i + 1); if(!cands.length) return;
     var last = S.last || {}, cand = cands.filter(function(u){ return last[u] !== true; })[0] || cands[0];
@@ -481,7 +600,7 @@
         var out = await withdraw(slot);
         if(!out.committed || !current()) return;
         var other = S.T && S.T.wait && S.T.wait[cand];
-        if(!other || other.gid || other.at !== w[cand].at || now() - other.at >= FRESH) return;
+        if(disqualified(S.T,cand) || disqualified(S.T,me) || !other || other.gid || other.at !== w[cand].at || now() - other.at >= FRESH) return;
         S.committing = tid; redrawSearch();
         var res = await ref(tid + '/wait/' + cand + '/gid').transaction(function(c){ return c ? undefined : code; }, null, false);
         if(!res.committed) return;
@@ -507,20 +626,25 @@
   // any signed-in player can write a result: the rules check it against the finished game itself
   var recBusy = false;
   async function reconcile(T){
-    if(recBusy) return; var gl = T.gl || {}, done = T.games || {};
+    if(recBusy || T.meta.status === 'finished') return; var gl = T.gl || {}, done = T.games || {}, tid = S.id;
     var todo = Object.keys(gl).filter(function(id){ return !done[id] && !S.recorded[id]; }).slice(0, 6); if(!todo.length) return;
     recBusy = true;
     try{
       for(var i = 0; i < todo.length; i++){
         var id = todo[i], g = (await db.ref('hb/game/' + id).once('value')).val();
         if(!g) continue;
+        if(g.status !== 'finished' && S.T === T) await forfeit(T,S.id,id,g);
         if(g.status !== 'finished' || !g.winner) continue;
-        await recordGame(S.id, id, g);
+        await recordGame(tid, id, g);
       }
     }catch(e){ console.error(e); }
     finally{ recBusy = false; }
   }
   async function recordGame(tid, id, g){
+    // Short arena games require an admin to record the DQ at roster review.
+    if(g.statusNote === 'won by disqualification' && g.tour.next === 'arena' && !g.moveLog?.[3] && !admin()){
+      S.recorded[id] = 1; return;
+    }
     var res = g.winner === 'draw' ? 'd' : g.winner; if(res !== 'w' && res !== 'b' && res !== 'd') return;
     S.recorded[id] = 1;
     try{ await ref(tid + '/games/' + id).set({w:g.seats.white, b:g.seats.black, res:res}); }catch(e){ console.error(e); S.recorded[id] = 0; }
@@ -550,8 +674,8 @@
   function barFollow(tid){
     if(BAR.tid === tid) return;
     if(BAR.off){ try{ BAR.off(); }catch(e){} BAR.off = null; }
-    BAR.tid = tid; BAR.T = null; BAR.count = 0; if(!tid) return;
-    var r = ref(tid), cb = r.on('value', function(sn){ if(BAR.tid === tid) BAR.T = sn.val(); }, function(){});
+    clearBans(BAR); BAR.tid = tid; BAR.T = null; BAR.count = 0; if(!tid) return;
+    var r = ref(tid), cb = r.on('value', function(sn){ if(BAR.tid === tid){ BAR.T = sn.val(); watchBans(BAR,tid,BAR.T); } }, function(){});
     BAR.off = function(){ r.off('value', cb); };
   }
   function barHide(){ if(BAR.el){ BAR.el.remove(); BAR.el = null; } }
@@ -563,6 +687,7 @@
       var T = BAR.T; if(!T || !T.meta) return;
       var m = T.meta, me = ME.username, C = compute(T), n = now(), isA = m.type === 'arena', fin = g.status === 'finished';
       var idx = -1; C.rows.forEach(function(t, i){ if(t.u === me) idx = i; });
+      if(!fin) forfeit(T,tid,currentGameId,g);
       var row = idx >= 0 ? C.rows[idx] : null, end = isA ? m.start + m.dur * 60000 : 0, liveA = isA && n >= m.start && n < end && m.status !== 'finished';
       if(!BAR.el){ BAR.el = document.createElement('div'); BAR.el.id = 'tourBar'; document.body.appendChild(BAR.el); }
       var info = '<b>' + esc(m.name) + '</b> <span>' + (row ? 'Rank ' + (idx + 1) + ' of ' + C.rows.length + ' &middot; ' + row.pts + ' pts' + (row.hot ? ' &middot; double points' : '') : 'No points yet') + '</span>' +
@@ -570,7 +695,8 @@
       var acts = '';
       if(fin){
         if(!S.recorded[currentGameId] && !(T.games && T.games[currentGameId])) recordGame(tid, currentGameId, g);
-        if(liveA && !paused(tid) && T.players && T.players[me]){
+        if(disqualified(T,me)) acts = '<span>Disqualified</span>';
+        else if(liveA && !paused(tid) && T.players && T.players[me]){
           if(!BAR.count || BAR.gid !== currentGameId){ BAR.count = 2; BAR.gid = currentGameId; BAR.last = Date.now(); }
           if(Date.now() - BAR.last >= 1000){ BAR.count--; BAR.last = Date.now(); }
           if(BAR.count <= 0){ returnToTournament(tid, true); return; }
@@ -601,10 +727,13 @@
     return o;
   }
   async function nextRound(T, C){
-    var m = T.meta, players = Object.keys(T.players || {}); if(players.length < 2){ msg('At least 2 players are needed.'); return; }
+    var id = S.id;
+    try{ T = await checkRoster(id); C = compute(T); }
+    catch(e){ msg('Could not verify eligibility. Try again.'); return; }
+    var m = T.meta, players = Object.keys(C.table); if(players.length < 2){ msg('At least 2 players are needed.'); return; }
     try{
       var ratings = await ratingsFor(m, players), pairs = swissPair(players, C.table, ratings), n = C.rounds.length + 1;
-      await ref(S.id + '/rounds/' + n).set({at:now(), pairs:pairs.map(function(p){ return p.bye ? {w:p.w, b:'', bye:true} : {w:p.w, b:p.b}; })});
+      await ref(id + '/rounds/' + n).set({at:now(), pairs:pairs.map(function(p){ return p.bye ? {w:p.w, b:'', bye:true} : {w:p.w, b:p.b}; })});
     }catch(e){ console.error(e); msg("Couldn't start the round."); }
   }
   async function setAdj(i, val){
@@ -614,7 +743,16 @@
   async function finalize(T, C){
     var m = T.meta; if(!confirm('Finalize "' + m.name + '"? Standings become final.')) return;
     try{
+      var id = S.id, displayed = JSON.stringify([C.rows,C.dq]);
+      T = await checkRoster(id); C = compute(T);
+      if(displayed !== JSON.stringify([C.rows,C.dq])){
+        msg('Results changed. Review corrected standings before finalizing.'); return;
+      }
       var up = {}, rows = C.rows;
+      C.dq.forEach(function(u){
+        up['hb/tour/'+id+'/dq/'+u] = true;
+        up['hb/tstats/'+u+'/'+id] = null;
+      });
       rows.forEach(function(t, i){ up['hb/tstats/' + t.u + '/' + S.id] = {rank:i + 1, n:rows.length, pts:t.pts, g:t.g, win:t.win, name:m.name}; });
       up['hb/tour/' + S.id + '/meta/status'] = 'finished';
       up['hb/tour/' + S.id + '/final'] = rows.map(function(t){ return {u:t.u, pts:t.pts}; });

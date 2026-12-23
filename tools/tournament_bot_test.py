@@ -26,7 +26,7 @@ with sync_playwright() as pw:
           document.querySelectorAll('.sq').forEach(el=>el.onclick=()=>calls.push(el.dataset.sq));
           window.T={meta:{type:'arena',name:'Test',start:nowMs-10,dur:60,status:'open'},players:{},games:{}};
           window.db={ref:path=>({
-            on:(e,f)=>{window.draw=()=>f({val:()=>T});draw();return f},off(){},
+            on:(e,f)=>{if(path.startsWith('hb/bannedPublic/')){f({exists:()=>false});return f}window.draw=()=>f({val:()=>T});draw();return f},off(){},
             once:async()=>({val:()=>active}),
             set:async v=>{calls.push(path);if(path.endsWith('/players/Bot')){T.players.Bot=v;draw()}},
             transaction:async fn=>({committed:fn({at:nowMs})===null}),update:async()=>calls.push('queue'),remove:async()=>{}
