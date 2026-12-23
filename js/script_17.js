@@ -2454,7 +2454,10 @@
   function boardTabHtml(){
     return '<div class="card"><div class="an-main"><div><div class="an-boardcol"><div id="anEvalBar" class="an-evalbar"><div></div></div><div id="anBoard"></div></div>' +
       '<div class="an-graphstrip" id="anGraphBox"></div>' +
-      '<div class="an-ctrl"><button class="secondary" id="anFirst">&laquo;</button><button class="secondary" id="anPrev">&lsaquo;</button><button class="secondary" id="anNext">&rsaquo;</button><button class="secondary" id="anLast">&raquo;</button><button class="secondary" id="anFlip">Flip</button></div></div>' +
+      '<div class="an-ctrl"><button class="secondary" id="anFirst">&laquo;</button><button class="secondary" id="anPrev">&lsaquo;</button><button class="secondary" id="anNext">&rsaquo;</button><button class="secondary" id="anLast">&raquo;</button><button class="secondary" id="anFlip">Flip</button></div>' +
+      '<div class="an-guide"><label>Arrow <select id="anArrowMode"><option value="next">Best now</option><option value="instead">Alternative</option><option value="off">Off</option></select></label>' +
+      '<label><input type="checkbox" id="anBadges"> Badges</label><label><input type="checkbox" id="anMotion"> Animate</label></div>' +
+      '<div id="anHintText" aria-live="polite"></div></div>' +
       '<div class="an-side"><div id="anPanel"></div><div class="an-moves" id="anMoves"></div></div></div></div>';
   }
 
@@ -2484,6 +2487,7 @@
     var tp = document.getElementById('anToPractice');
     if(tp) tp.onclick = function(){ activeTab = 'practice'; renderResults(); };
     document.getElementById('anFirst').onclick = function(){ goto(0); };
+    bindGuide();
     document.getElementById('anPrev').onclick = function(){ goto(A.sel - 1); };
     document.getElementById('anNext').onclick = function(){ goto(A.sel + 1); };
     document.getElementById('anLast').onclick = function(){ goto(A.moves.length); };
@@ -2493,18 +2497,101 @@
     paintSel();
     if(activeTab === 'practice') renderPractice();
   }
-  function goto(k){ if(!A) return; A.sel = Math.max(0, Math.min(A.moves.length, k)); paintSel(); }
+  // Review-only settings. Practice and Try a line manage their own hints.
+  var guide = {arrow:'next', badges:true, motion:true};
+  try{
+    var savedGuide = JSON.parse(localStorage.getItem('pawniac.review.guide') || '{}');
+    if(['next','instead','off'].includes(savedGuide.arrow)) guide.arrow = savedGuide.arrow;
+    guide.badges = savedGuide.badges !== false;
+    guide.motion = savedGuide.motion !== false;
+  }catch(e){}
+  function bindGuide(){
+    var arrow = document.getElementById('anArrowMode'), badges = document.getElementById('anBadges'), motion = document.getElementById('anMotion');
+    arrow.value = guide.arrow; badges.checked = guide.badges; motion.checked = guide.motion;
+    arrow.onchange = badges.onchange = motion.onchange = function(){
+      guide.arrow = arrow.value; guide.badges = badges.checked; guide.motion = motion.checked;
+      try{ localStorage.setItem('pawniac.review.guide', JSON.stringify(guide)); }catch(e){}
+      paintSel();
+    };
+  }
+  function reviewHint(){
+    var instead = guide.arrow === 'instead', i = A.sel - (instead ? 1 : 0);
+    if(guide.arrow === 'off' || i < 0 || !A.ev[i] || !A.ev[i].best) return null;
+    var uci = A.ev[i].best;
+    if(instead && uci === A.stats[i].uci) return null;
+    var move = tryMove(A.fens[i], uci);
+    if(!move) return null;
+    var text = (instead ? 'Alternative · ' : 'Best now · ') + (move.color === 'w' ? 'White ' : 'Black ') +
+      NAMES[move.piece] + ' from ' + move.from + ' to ' + move.to;
+    if(move.promotion) text += ', promote to ' + NAMES[move.promotion];
+    return {from:move.from, to:move.to, color:instead ? '#168755' : '#eda51b', text:text};
+  }
+  // Shared vector marks keep punctuation aligned even on small boards.
+  var bang = '<path d="M10 4h4l-.6 10h-2.8z"/><circle cx="12" cy="18.5" r="2"/>';
+  var question = '<path fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" d="M7.8 8c.8-5.5 9-5 8.6.1-.2 3.1-4.4 3-4.4 5.8"/><circle cx="12" cy="18.5" r="2"/>';
+  function pairMarks(left,right){
+    return '<g transform="translate(-2 1) scale(.78 .92)">'+left+'</g><g transform="translate(7.4 1) scale(.78 .92)">'+right+'</g>';
+  }
+  var gradeIcons = {
+    brilliant:pairMarks(bang,bang), excellent:bang, mistake:question,
+    blunder:pairMarks(question,question),
+    inaccuracy:'<g transform="translate(-2 1) scale(.78 .92)">'+question+'</g><g transform="translate(7 1) scale(.85 .92)">'+bang+'</g>',
+    best:'<path d="m12 2 3 6.3 7 1-5 4.9 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5-4.9 7-1z"/>',
+    good:'<path d="m4.5 12 5 5 10-11" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+    book:'<path d="M2 5q5-1 9 2v13q-4-3-9-2zm20 0q-5-1-9 2v13q4-3 9-2z"/>'
+  };
+  function reviewBadge(board, move, stat){
+    if(!guide.badges || !move) return;
+    var extra = window.__anHook.reviewChip && window.__anHook.reviewChip(A, A.sel - 1);
+    var label = extra || LABEL[stat.label];
+    if(!label) return;
+    var badge = document.createElement('span');
+    badge.className = 'an-grade';
+    var grade = extra ? 'brilliant' : stat.label;
+    badge.dataset.grade = grade;
+    badge.setAttribute('role','img');
+    badge.setAttribute('aria-label',move.san + ' · ' + label.t);
+    badge.title = label.t;
+    badge.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">'+gradeIcons[grade]+'</svg>';
+    var cell = board.querySelector('[data-sq="'+move.to+'"]');
+    cell.appendChild(badge);
+  }
+  function animateStep(board, previous){
+    if(!guide.motion || Math.abs(previous - A.sel) !== 1 || !board.animate ||
+       window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var forward = previous < A.sel, m = A.moves[Math.min(previous,A.sel)];
+    function slide(from,to){
+      var start = board.querySelector('[data-sq="'+(forward ? from : to)+'"]');
+      var end = board.querySelector('[data-sq="'+(forward ? to : from)+'"]');
+      var piece = end.querySelector('.piece-img');
+      if(!piece) return;
+      var a = start.getBoundingClientRect(), b = end.getBoundingClientRect();
+      piece.animate([{transform:'translate('+(a.left-b.left)+'px,'+(a.top-b.top)+'px)'},{transform:'none'}],
+        {duration:180,easing:'cubic-bezier(.22,.65,.32,1)'});
+    }
+    slide(m.from,m.to);
+    var rank = m.from[1];
+    if(m.flags.includes('k')) slide('h'+rank,'f'+rank);
+    if(m.flags.includes('q')) slide('a'+rank,'d'+rank);
+    board.querySelectorAll('.an-grade,.an-arrows').forEach(function(el){
+      el.animate([{opacity:0},{opacity:1}],{delay:120,duration:85,fill:'backwards'});
+    });
+  }
+  function goto(k){ if(!A) return; var previous = A.sel; A.sel = Math.max(0, Math.min(A.moves.length, k)); paintSel(previous); }
 
-  function paintSel(){
+  function paintSel(previous){
     if(!A || !document.getElementById('anBoard')) return;
     var fen = A.fens[A.sel], last = null, arrows = [];
     if(A.sel > 0){
       var m = A.moves[A.sel - 1], S = A.stats[A.sel - 1];
       last = {from:m.from, to:m.to};
-      var bad = ['good', 'inaccuracy', 'mistake', 'blunder'].indexOf(S.label) >= 0, bu = A.ev[A.sel - 1].best;
-      if(m.color === A.me && bad && bu) arrows.push({from:bu.slice(0, 2), to:bu.slice(2, 4), color:'#1f9d55'});
     }
-    document.getElementById('anBoard').innerHTML = boardHtml(fen, last, arrows, A.flip);
+    var board = document.getElementById('anBoard'), hint = reviewHint();
+    if(hint) arrows.push(hint);
+    board.innerHTML = boardHtml(fen, last, arrows, A.flip);
+    document.getElementById('anHintText').textContent = hint ? hint.text : '';
+    reviewBadge(board, m, S);
+    animateStep(board,previous);
     var bar = document.querySelector('#anEvalBar div');
     if(bar){
       bar.style.height = winPct(A.ev[A.sel].cp) + '%';

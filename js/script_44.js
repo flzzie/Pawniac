@@ -607,6 +607,7 @@
 
   // ---------------- put it into the page ----------------
   function ul(arr){ return '<ul>' + arr.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>'; }
+  H.reviewChip = function(A,i){ return gen(A,i).chip; };
   window.__c45Html = function(A, k, txt){
     try{
       var i = k - 1, m = A.moves[i], mine = m.color === A.me, o = gen(A, i);
