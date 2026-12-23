@@ -97,3 +97,15 @@
   border-radius:50%; background:#8c302c; color:white; font:bold clamp(11px,2vw,16px) system-ui;
   pointer-events:none;
 }
+
+/* Board review aids */
+.an-guide{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:13px}
+.an-guide label{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
+.an-guide select{font:inherit;color:inherit;background:transparent;border:1px solid #968d7c;border-radius:6px;padding:4px}
+.an-guide option{color:#24221d;background:white}
+.an-guide input{accent-color:#187861;margin:0}
+#anHintText{min-height:1.5em;font-size:13px;margin-top:6px}
+#anBoard .piece-img{position:relative;z-index:1}
+#anBoard .an-arrows{z-index:2}
+#anBoard .an-grade{position:absolute;z-index:3;right:1%;top:1%;display:grid;place-items:center;width:39%;aspect-ratio:1;border-radius:50%;color:white;font:bold calc(var(--sq)*.24)/1 Arial,sans-serif;box-shadow:0 0 0 1px #fff9,0 1px 3px #0005;pointer-events:none}
+#anBoard .an-grade svg{width:76%}
