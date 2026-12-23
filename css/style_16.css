@@ -108,15 +108,27 @@
 #anBoard .piece-img{position:relative;z-index:1}
 #anBoard .an-arrows{z-index:2}
 #anBoard .an-grade{
-  position:absolute;z-index:3;right:0;top:0;transform:translate(17%,-17%);
-  display:grid;place-items:center;width:max(16px,36%);aspect-ratio:1;border-radius:50%;
-  color:#fff;pointer-events:none;background-image:linear-gradient(#fff2,transparent 40%,#0002);
-  box-shadow:0 0 0 1px #fff,0 2px 4px #23170550;
+  position:absolute;z-index:3;right:0;top:0;transform:translate(19%,-19%);
+  display:grid;place-items:center;width:max(16px,38%);aspect-ratio:1;border-radius:32%;
+  color:var(--mark);pointer-events:none;
+  background:linear-gradient(150deg,#343241,#13121b 73%);
+  box-shadow:inset 0 0 0 1px #ffffff40,0 1px 1px #16112088,0 2px 4px #18102247;
 }
-#anBoard .an-grade svg{width:86%;height:86%;display:block}
-#anBoard .an-grade[data-grade=brilliant]{background-image:linear-gradient(145deg,#24c6bb,#00797e)}
-#anBoard .an-grade[data-grade=inaccuracy]{background-image:linear-gradient(145deg,#ffcf49,#f2ab12);color:#482900}
-#anBoard .an-grade[data-grade=book]{background-image:linear-gradient(145deg,#9276cc,#6444a1)}
-#anBoard .an-grade[data-grade=blunder]{background-image:linear-gradient(145deg,#ff5860,#bd153c)}
-#anBoard .sq:nth-child(-n+8) .an-grade{top:10%}
-#anBoard .sq:nth-child(8n) .an-grade{right:10%}
+#anBoard .an-grade svg{width:88%;height:88%;display:block}
+#anBoard [data-grade=excellent]{--mark:#83f3a0}
+#anBoard [data-grade=good]{--mark:#8cdcff}
+#anBoard [data-grade=inaccuracy]{--mark:#ffda63}
+#anBoard [data-grade=mistake]{--mark:#ff994c}
+#anBoard [data-grade=blunder]{--mark:#ff6579}
+#anBoard [data-grade=book]{--mark:#d6baff}
+#anBoard .an-grade[data-grade=best]{
+  --mark:#ffdc74;border-radius:50%;box-shadow:inset 0 0 0 1.5px #ffe09b,0 2px 4px #39270366;
+}
+#anBoard .an-grade[data-grade=brilliant]{
+  --mark:#062834;transform:translate(15%,-15%) rotate(45deg);border-radius:24%;
+  background:conic-gradient(from 45deg,#78fff6,#13c9cd 25%,#0ab7bd 25%,#5dfff0 50%,#21dfcf 50%,#b0fff4 75%,#efffff 75%,#78fff6);
+  box-shadow:0 0 0 1.5px #072934,0 2px 5px #06283470;
+}
+#anBoard [data-grade=brilliant] svg{transform:rotate(-45deg)}
+#anBoard .sq:nth-child(-n+8) .an-grade{top:18%}
+#anBoard .sq:nth-child(8n) .an-grade{right:18%}

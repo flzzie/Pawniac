@@ -2549,7 +2549,6 @@
     badge.className = 'an-grade';
     var grade = extra ? 'brilliant' : stat.label;
     badge.dataset.grade = grade;
-    badge.style.backgroundColor = label.c;
     badge.setAttribute('role','img');
     badge.setAttribute('aria-label',move.san + ' · ' + label.t);
     badge.title = label.t;
