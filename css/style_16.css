@@ -108,27 +108,22 @@
 #anBoard .piece-img{position:relative;z-index:1}
 #anBoard .an-arrows{z-index:2}
 #anBoard .an-grade{
-  position:absolute;z-index:3;right:0;top:0;transform:translate(19%,-19%);
-  display:grid;place-items:center;width:max(16px,38%);aspect-ratio:1;border-radius:32%;
-  color:var(--mark);pointer-events:none;
-  background:linear-gradient(150deg,#343241,#13121b 73%);
-  box-shadow:inset 0 0 0 1px #ffffff40,0 1px 1px #16112088,0 2px 4px #18102247;
+  position:absolute;z-index:3;right:0;top:0;transform:translate(17%,-17%);
+  display:grid;place-items:center;width:max(16px,38%);aspect-ratio:1;
+  background:radial-gradient(ellipse at 29% 12%,var(--hi),var(--mid) 52%,var(--lo) 102%);
+  color:ivory;border-radius:49% 51% 50% 48%;isolation:isolate;
+  box-shadow:0 1.4px 0 var(--lo),0 2px 3px #180c0044,inset 0 1px 1px #ffffff45;
 }
-#anBoard .an-grade svg{width:88%;height:88%;display:block}
-#anBoard [data-grade=excellent]{--mark:#83f3a0}
-#anBoard [data-grade=good]{--mark:#8cdcff}
-#anBoard [data-grade=inaccuracy]{--mark:#ffda63}
-#anBoard [data-grade=mistake]{--mark:#ff994c}
-#anBoard [data-grade=blunder]{--mark:#ff6579}
-#anBoard [data-grade=book]{--mark:#d6baff}
-#anBoard .an-grade[data-grade=best]{
-  --mark:#ffdc74;border-radius:50%;box-shadow:inset 0 0 0 1.5px #ffe09b,0 2px 4px #39270366;
-}
-#anBoard .an-grade[data-grade=brilliant]{
-  --mark:#062834;transform:translate(15%,-15%) rotate(45deg);border-radius:24%;
-  background:conic-gradient(from 45deg,#78fff6,#13c9cd 25%,#0ab7bd 25%,#5dfff0 50%,#21dfcf 50%,#b0fff4 75%,#efffff 75%,#78fff6);
-  box-shadow:0 0 0 1.5px #072934,0 2px 5px #06283470;
-}
-#anBoard [data-grade=brilliant] svg{transform:rotate(-45deg)}
+#anBoard .an-grade svg{transform:rotate(-4deg);filter:drop-shadow(0 1px 0 #26180a33);width:86%}
+#anBoard .an-grade:before{content:'';position:absolute;inset:0;border-radius:inherit;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.18 .55' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");mix-blend-mode:overlay;transform:rotate(-32deg);opacity:.86}
+#anBoard .an-grade:after{content:'';position:absolute;inset:5% 8% 10% 6%;border-radius:50%;border-top:1.4px solid #ffffff60;transform:rotate(-33deg);clip-path:polygon(0 0,65% 0,20% 50%,0 50%)}
+#anBoard .an-grade[data-grade=brilliant]{--hi:#5be6ce;--mid:#0daea6;--lo:#00696c}
+#anBoard .an-grade[data-grade=best]{--hi:#99db64;--mid:#59a747;--lo:#2d7038}
+#anBoard .an-grade[data-grade=excellent]{--hi:#86c4ff;--mid:#4e92d9;--lo:#325293}
+#anBoard .an-grade[data-grade=good]{--hi:#98cdbc;--mid:#559c88;--lo:#31695d}
+#anBoard .an-grade[data-grade=book]{--hi:#e7b985;--mid:#bc835a;--lo:#805236}
+#anBoard .an-grade[data-grade=inaccuracy]{--hi:#ffdf69;--mid:#eab121;--lo:#b0780c}
+#anBoard .an-grade[data-grade=mistake]{--hi:#ffb060;--mid:#ed7629;--lo:#b34816}
+#anBoard .an-grade[data-grade=blunder]{--hi:#ff8680;--mid:#e7414c;--lo:#a81b32}
 #anBoard .sq:nth-child(-n+8) .an-grade{top:18%}
 #anBoard .sq:nth-child(8n) .an-grade{right:18%}
