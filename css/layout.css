@@ -189,3 +189,46 @@ body .card .modebtn {flex:1 1 145px;min-width:0}
   #anBoardTab .an-mrow {grid-template-columns:24px minmax(0,1fr) minmax(0,1fr)}
   #anBoardTab .an-m {padding:6px 3px;gap:3px}
 }
+
+/* Keep the optional sixth action on the navigation row. */
+#anBoardTab .an-main .an-ctrl:has(#tlOpen) {
+  grid-template-columns:repeat(4,minmax(0,1fr)) 1.35fr minmax(78px,2fr);
+}
+#anBoardTab .an-ctrl #tlOpen {font-size:14px}
+@media (min-width: 901px) {
+  #anBoardTab .an-main .an-guide {
+    margin-top:6px;
+    gap:6px clamp(20px,3vw,40px);
+    justify-content:flex-start;
+    font-size:14px;
+  }
+  #anBoardTab .an-guide label {gap:9px}
+  #anBoardTab .an-guide label:first-child {margin-right:auto}
+  #anBoardTab .an-guide input[type=checkbox] {
+    appearance:none;
+    width:34px;
+    height:20px;
+    border-radius:12px;
+    background:#736f68;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    padding:3px;
+    box-sizing:border-box;
+    border:0;
+  }
+  #anBoardTab .an-guide input:checked {background:#187861}
+  #anBoardTab .an-guide input::before {
+    content:"";
+    width:14px;
+    height:14px;
+    border-radius:50%;
+    background:white;
+  }
+  #anBoardTab .an-guide input:checked::before {margin-left:auto}
+  #anBoardTab .an-guide input:focus-visible {outline:2px solid currentColor;outline-offset:3px}
+}
+@media (forced-colors:active) {
+  #anBoardTab .an-guide input[type=checkbox] {appearance:auto}
+  #anBoardTab .an-guide input::before {content:none}
+}
