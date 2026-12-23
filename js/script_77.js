@@ -1,7 +1,7 @@
 // TEMPORARY test bot, for testing the cheat detection. Delete this file and its <script> tag in index.html after the test.
 // Open the site once with  ?testbot=1  while logged in as the test account. After that the panel comes back by itself in that browser.
 // It accepts challenges (from the listed usernames, or from anyone if the list is empty), and can also send challenges to the listed
-// usernames. It also joins anyone searching in the lobby (Find opponent), whatever the variant and time control. It plays standard, Hand & Brain, Double Move (with the site's own Double Move search) and Piece Auction. Standard-style play is Stockfish limited to about 1740. It never joins the random queue.
+// usernames. It also joins anyone searching in the lobby (Find opponent), whatever the variant and time control. It plays standard, Hand & Brain, Double Move (with the site's own Double Move search) and Piece Auction. Standard-style play is a 1600-style preset by default. It never joins the random queue.
 (function(){
   var KEY = 'pawniac-testbot-allow', LIM = 'pawniac-testbot-limit', AUTO = 'pawniac-testbot-auto', RUN = 'pawniac-testbot-run',
       ELO = 'pawniac-testbot-elo', CH = 'pawniac-testbot-ch', CHV = 'pawniac-testbot-chv', CHT = 'pawniac-testbot-cht';
@@ -36,13 +36,13 @@
   function init(){
     if(tournament) box.dataset.tournament = tournament;
     $('tbAllow').value = get(KEY, ''); $('tbLimit').value = get(LIM, '10');
-    $('tbCh').checked = get(CH, '0') === '1'; $('tbVar').value = get(CHV, 'standard'); $('tbTc').value = get(CHT, '5+3'); $('tbElo').value = get(ELO, '1740');
+    $('tbCh').checked = get(CH, '0') === '1'; $('tbVar').value = get(CHV, 'standard'); $('tbTc').value = get(CHT, '5+3'); $('tbElo').value = get(ELO, '1600');
     $('tbGo').onclick = function(){ on ? stop('Stopped.') : start(); };
     if(get(RUN, '') === '1') start();
   }
   async function start(){
     put(KEY, $('tbAllow').value); put(LIM, $('tbLimit').value); put(RUN, '1');
-    put(CH, $('tbCh').checked ? '1' : '0'); put(CHV, $('tbVar').value); put(CHT, $('tbTc').value || '5+3'); put(ELO, $('tbElo').value || '1740');
+    put(CH, $('tbCh').checked ? '1' : '0'); put(CHV, $('tbVar').value); put(CHT, $('tbTc').value || '5+3'); put(ELO, $('tbElo').value || '1600');
     on = true; games = 0; wasInGame = false; outTo = null;
     $('tbGo').textContent = 'Stop';
     try{ if(navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); }catch(e){}
@@ -56,49 +56,98 @@
   }
 
   // ---- engine: best move from the site's Stockfish, optionally only among some moves ----
+  // Use one completed MultiPV depth. Mixing partial iterations can make
+  // a losing move from an earlier search look like a close alternative.
+  function choose(lines, elo, random){
+    var ranked = lines.slice().sort(function(a,b){ return b.score - a.score; });
+    var top = ranked[0];
+    if(!top) return null;
+    lastInfo = {gap:ranked.length > 1 ? top.score - ranked[1].score : 9999,
+      close:ranked.filter(function(x){ return top.score - x.score <= 40; }).length};
+    if(Math.abs(top.score) >= 9000 || elo >= 2400) return top.move;
+    var scale = Math.max(0.1, (2400 - elo) / 800);
+    var choices = ranked.filter(function(x){
+      return x.score > -9000 && top.score - x.score <= 90 * scale;
+    });
+    var weights = choices.map(function(x){ return Math.exp((x.score - top.score) / (38 * scale)); });
+    var pick = random() * weights.reduce(function(a,b){ return a+b; }, 0);
+    for(var i=0; i<choices.length; i++){
+      pick -= weights[i];
+      if(pick <= 0) return choices[i].move;
+    }
+    return top.move;
+  }
   async function best(fen, only, mt){
+    lastInfo = null;
     var SF = window.PawniacSF; if(!SF) return null;
+    var elo = Math.max(1320, Math.min(3190, parseInt(get(ELO, '1600'), 10) || 1600));
+    var depth = Math.max(5, Math.round(7 + (elo - 1600) / 160));
+    var count = Math.min(5, only ? only.length : new Chess(fen).moves().length);
+    if(!count) return null;
     var w = await SF.get();
     return SF.queue(function(){
       return new Promise(function(res){
-        var sc = {}, done = false;
-        // if the engine never answers (odd custom positions), give up after 4 s so the queue is not blocked for good
-        var to = setTimeout(function(){ if(done) return; done = true; w.removeEventListener('message', h); try{ w.postMessage('stop'); }catch(e){} res(null); }, 4000);
-        var h = function(e){
-          var s = String(e.data), m = /multipv (\d+) .*?score (cp|mate) (-?\d+)/.exec(s);
-          if(m && s.indexOf(' pv ') > -1) sc[m[1]] = m[2] === 'mate' ? (m[3] > 0 ? 10000 - +m[3] : -10000 - +m[3]) : +m[3];
-          if(s.indexOf('bestmove') === 0){
-            if(done) return; done = true; clearTimeout(to);
-            w.removeEventListener('message', h); w.postMessage('setoption name UCI_LimitStrength value false');
-            var v = Object.keys(sc).map(function(k){ return sc[k]; }).sort(function(a, b){ return b - a; });
-            lastInfo = {n: v.length, gap: v.length > 1 ? v[0] - v[1] : 9999, close: v.filter(function(x){ return v[0] - x <= 40; }).length};
-            res(s.split(' ')[1]);
+        var batches = {}, complete = [], latest = 0;
+        function finish(move){
+          clearTimeout(timer);
+          w.removeEventListener('message', h);
+          w.postMessage('setoption name MultiPV value 1');
+          res(choose(complete, elo, Math.random) || move);
+        }
+        var timer = setTimeout(function(){
+          w.postMessage('stop');
+          finish(null);
+        }, (mt || 500) + 700);
+        function h(e){
+          var s = String(e.data);
+          if(s.indexOf('bestmove ') === 0){ finish(s.split(' ')[1]); return; }
+          var m = /\bdepth (\d+) .*?multipv (\d+) .*?score (cp|mate) (-?\d+) .*?\bpv ([a-h][1-8][a-h][1-8][qrbn]?)(?: |$)/.exec(s);
+          if(!m || /lowerbound|upperbound/.test(s)) return;
+          var d = +m[1], score = +m[4];
+          if(m[3] === 'mate') score = (score > 0 ? 10000 : -10000) - score;
+          var batch = batches[d] || (batches[d] = {});
+          batch[m[2]] = {score:score, move:m[5]};
+          var lines = Object.values(batch);
+          if(d >= latest && lines.length === count && new Set(lines.map(function(x){ return x.move; })).size === count){
+            complete = lines; latest = d;
           }
-        };
+        }
         w.addEventListener('message', h);
-        var elo = Math.max(1320, Math.min(3190, parseInt(get(ELO, '1740'), 10) || 1600));
-        w.postMessage('setoption name MultiPV value 3');
-        w.postMessage('setoption name UCI_LimitStrength value ' + (elo < 3190 ? 'true' : 'false'));
-        w.postMessage('setoption name UCI_Elo value ' + elo);
+        // Limit calculation depth and sample once, avoiding a second random
+        // selection by Stockfish's built-in skill handicap.
+        w.postMessage('setoption name MultiPV value ' + count);
+        w.postMessage('setoption name UCI_LimitStrength value false');
+        w.postMessage('setoption name Skill Level value 20');
         w.postMessage('position fen ' + fen);
-        w.postMessage('go movetime ' + (mt || 500) + (only && only.length ? ' searchmoves ' + only.join(' ') : ''));
+        w.postMessage('go depth ' + depth + ' movetime ' + (mt || 500) + (only && only.length ? ' searchmoves ' + only.join(' ') : ''));
       });
     });
   }
   var lastInfo = null;
-  // Backup when the engine gives nothing or an illegal move: take the biggest capture, else a random legal move.
+  // On engine failure, check the opponent's immediate reply before grabbing material.
   function fallbackMove(fen, only){
     try{
-      var ms = new Chess(fen).moves({verbose:true});
-      if(only && only.length) ms = ms.filter(function(m){ return only.indexOf(uciOf(m)) > -1; });
-      if(!ms.length) return null;
-      var top = null, tv = -1;
-      ms.forEach(function(m){ var v = (m.captured ? VAL[m.captured] || 1 : 0) + Math.random(); if(v > tv){ top = m; tv = v; } });
-      return uciOf(top);
+      var board = new Chess(fen), moves = board.moves({verbose:true});
+      if(moves.length === 1 && (!only || only.includes(uciOf(moves[0])))) return uciOf(moves[0]);
+      var top = null, bestScore = -Infinity;
+      function gain(m){
+        return (VAL[m.captured] || 0) + (m.promotion ? VAL[m.promotion] - 1 : 0);
+      }
+      for(var m of moves){
+        if(only && only.indexOf(uciOf(m)) < 0) continue;
+        if(m.san.endsWith('#')) return uciOf(m);
+        board.move(m);
+        var risk = 0;
+        for(var reply of board.moves({verbose:true})){
+          risk = Math.max(risk, reply.san.endsWith('#') ? 1000 : gain(reply));
+        }
+        board.undo();
+        var score = gain(m) - risk + Math.random() * 0.1;
+        if(score > bestScore){ top = m; bestScore = score; }
+      }
+      return top && uciOf(top);
     }catch(e){ return null; }
   }
-  // Thinking time like a person: obvious captures and forced moves are quick, clear positions take a few seconds, and from about
-  // move 15 a position with 2 or 3 close options takes 5 to 6 seconds. The engine search itself already took about 0.5 s of it.
   function thinkMs(fen, uci, ply, g, side){
     var r = function(a, b){ return a + Math.random() * (b - a); };
     var ch = null; try{ ch = new Chess(fen); }catch(e){}
@@ -114,7 +163,7 @@
     else if(ply >= 30 && i.close >= 2) t = r(3500, 5000);
     else if(i.close >= 2) t = r(2000, 3200);
     else t = r(1200, 2200);
-    return t * k;
+    return Math.min(t * k, left > 0 ? left / 25 : Infinity);
   }
   // search time and pace: under 15 s on the clock it moves almost instantly, bullet (2 minutes or less) is quick all game
   function pace(g, side){
@@ -153,7 +202,7 @@
     var B = window.PawniacDoubleBot, PD = window.PawniacDouble; if(!B || !PD) return null;
     var key = g.fen + '|' + (g.movesLeft || 1) + '|' + (g.moveLog || []).length;
     if(key === lastDbl) return null;   // already sent a move for this position, wait for the database to catch up
-    var elo = parseInt(get(ELO, '1740'), 10) || 1600, skill = elo < 1300 ? 5 : elo < 1500 ? 10 : elo < 1900 ? 15 : 20;
+    var elo = parseInt(get(ELO, '1600'), 10) || 1600, skill = elo < 1300 ? 5 : elo < 1500 ? 10 : elo < 1900 ? 15 : 20;
     var game = {
       fen: function(){ return g.fen; }, turn: function(){ return g.turn; }, left: function(){ return g.movesLeft || 1; },
       moves: function(o){ return new PD.Chess(g.fen).moves(o); }
@@ -222,7 +271,7 @@
       var announced = g.variant === 'auction' ? 'std' : g.announced;   // Piece Auction is normal chess once the armies are placed: nothing to announce
       if(team && r.role === 'brain'){
         if(g.turn !== r.side || announced){ status('In a game: waiting for the Hand.'); return; }
-        var b0 = await best(fen, null); if(!b0 || b0 === '(none)') return;
+        var b0 = await best(fen, null).catch(function(){ return null; }) || fallbackMove(fen, null); if(!b0 || b0 === '(none)') return;
         var pc = new Chess(fen).get(b0.slice(0, 2));
         var btn = pc && document.querySelector('#screen-game [data-type="' + pc.type + '"]:not([disabled])');
         if(btn){ btn.click(); status('In a game: announced ' + pc.type); }
@@ -235,7 +284,7 @@
       var only = announced === 'std' ? null : legal.filter(function(m){ return m.piece === announced; }).map(uciOf);
       if(only && !only.length) return;
       pc2 = pace(g, r.side);
-      uci = await best(fen, only, pc2.mt);
+      uci = await best(fen, only, pc2.mt).catch(function(){ return null; });
       var okMove = false;
       try{ okMove = !!uci && uci !== '(none)' && new Chess(fen).moves({verbose:true}).some(function(m){ return uciOf(m) === uci; }); }catch(e){}
       if(!okMove){ uci = fallbackMove(fen, only); if(uci) status('In a game: the engine gave no usable move, playing a backup move.'); else { status('In a game: no legal move found (' + fen + ')'); return; } }
