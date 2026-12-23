@@ -7,13 +7,18 @@ if (!BOT_EMAIL || !BOT_PASSWORD) {
   process.exit(1);
 }
 
+const target = (process.env.BOT_TOURNAMENT || '').trim();
+const match = /^(?:https:\/\/pawniac\.fun\/(?:#\/)?tournaments\/)?([a-z0-9_-]{1,80})\/?(?:[?#].*)?$/i.exec(target);
+if (target && !match) throw Error('Enter a Pawniac tournament link or ID.');
+const tournament = target ? match[1] : '';
 const end = Date.now() + (parseInt(RUN_MINUTES, 10) || 330) * 60000;
 
-(async () => {
+async function run() {
   const b = await chromium.launch();
   try {
     const ctx = await b.newContext();
     const ch = {
+      tournament,
       on: process.env.BOT_CHALLENGE === '1' ? '1' : '0',
       v: process.env.BOT_VARIANT || 'standard',
       tc: process.env.BOT_TC || '5+3',
@@ -21,7 +26,9 @@ const end = Date.now() + (parseInt(RUN_MINUTES, 10) || 330) * 60000;
     };
 
     await ctx.addInitScript(([allow, config]) => {
+      if (location.origin !== 'https://pawniac.fun' || window.top !== window) return;
       try {
+        localStorage.setItem('pawniac-testbot-tournament', config.tournament);
         localStorage.setItem('pawniac-testbot-auto', '1');
         localStorage.setItem('pawniac-testbot-allow', allow);
         localStorage.setItem('pawniac-testbot-limit', '999');
@@ -35,7 +42,7 @@ const end = Date.now() + (parseInt(RUN_MINUTES, 10) || 330) * 60000;
 
     const p = await ctx.newPage();
     p.on('dialog', d => d.accept().catch(() => {}));
-  p.on('pageerror', e => console.log('[PAGE ERROR]', e.message));
+    p.on('pageerror', e => console.log('[PAGE ERROR]', e.message));
     p.on('console', msg => {
       if (msg.type() === 'error') console.log('[BROWSER ERROR]', msg.text());
     });
@@ -50,7 +57,7 @@ const end = Date.now() + (parseInt(RUN_MINUTES, 10) || 330) * 60000;
     try {
       await p.waitForFunction(
         () => typeof doLogin === 'function' && typeof renderAuthScreen === 'function',
-        { timeout: 30000 }
+        null, { timeout: 30000 }
       );
     } catch (e) {
       const diagnostic = await p.evaluate(() => ({
@@ -68,6 +75,13 @@ const end = Date.now() + (parseInt(RUN_MINUTES, 10) || 330) * 60000;
       throw new Error('Pawniac auth scripts did not become available. Browser state: ' + JSON.stringify(diagnostic));
     }
 
+    if (tournament) {
+      const supported = await p.evaluate(id =>
+        document.getElementById('tbPanel')?.dataset.tournament === id &&
+        typeof window.testBotTournamentStep === 'function', tournament);
+      if (!supported) throw Error('Tournament bot is not deployed yet. Refusing lobby fallback.');
+      console.log('Target tournament:', tournament);
+    }
     // An existing session may already be signing in. Give it a moment before showing login.
     await p.waitForTimeout(3000);
     const signedIn = await p.evaluate(() => typeof ME !== 'undefined' && !!ME && !!ME.username);
@@ -79,18 +93,19 @@ const end = Date.now() + (parseInt(RUN_MINUTES, 10) || 330) * 60000;
         if (window.PawniacHome && window.PawniacHome.openAuth) window.PawniacHome.openAuth('login');
         else renderAuthScreen();
       });
-    }
-    await p.waitForSelector('#authEmail', { state: 'visible', timeout: 15000 });
+      await p.waitForSelector('#authEmail', { state: 'visible', timeout: 15000 });
 
-    console.log('Submitting test-account login...');
-    await p.fill('#authEmail', BOT_EMAIL);
-    await p.fill('#authPassword', BOT_PASSWORD);
-    await p.evaluate(() => doLogin());
+      console.log('Submitting test-account login...');
+      await p.fill('#authEmail', BOT_EMAIL);
+      await p.fill('#authPassword', BOT_PASSWORD);
+      await p.evaluate(() => doLogin());
+
+    }
 
     try {
       await p.waitForFunction(
         () => typeof ME !== 'undefined' && !!ME && !!ME.username,
-        { timeout: 90000 }
+        null, { timeout: 90000 }
       );
     } catch (e) {
       const authText = await p.locator('#screen-auth').innerText().catch(() => '(auth screen unavailable)');
@@ -107,14 +122,45 @@ const end = Date.now() + (parseInt(RUN_MINUTES, 10) || 330) * 60000;
     await p.waitForSelector('#tbStatus', { timeout: 30000 });
     console.log('Test bot status:', await p.textContent('#tbStatus'));
 
+    let lastMessage = '', lastLog = 0;
     while (Date.now() < end) {
-      await p.waitForTimeout(60000);
-      console.log(new Date().toISOString(), await p.textContent('#tbStatus').catch(() => 'no panel'));
+      await p.waitForTimeout(tournament ? 5000 : 60000);
+      // Give the current game the last 15 minutes of a full session to finish.
+      if (tournament && !RUN_MINUTES && end - Date.now() < 15 * 60000) {
+        await p.evaluate(() => { document.getElementById('tbPanel').dataset.handoff = '1'; });
+      }
+      const state = await p.evaluate(() => ({
+        message: document.getElementById('tbStatus')?.textContent,
+        result: document.getElementById('tbPanel')?.dataset.result,
+        signedIn: typeof ME !== 'undefined' && !!ME,
+        connected: navigator.onLine
+      }));
+      if (state.message !== lastMessage || Date.now() - lastLog >= 60000) {
+        console.log(new Date().toISOString(), state.message);
+        lastLog = Date.now();
+        lastMessage = state.message;
+      }
+      if (state.result === 'finished' || state.result === 'ready') return;
+      if (state.result) throw Error('Tournament unavailable: ' + state.result);
+      if (tournament && (!state.message || !state.signedIn || !state.connected)) {
+        throw Error('Tournament session disconnected');
+      }
     }
   } finally {
-    await b.close();
+    await b.close().catch(() => {});
+  }
+}
+
+(async () => {
+  for (let attempt = 1; Date.now() < end; attempt++) {
+    try { await run(); return; }
+    catch (e) {
+      if (!tournament || attempt >= 4 || e.message.startsWith('Tournament unavailable:')) throw e;
+      console.warn('Restarting tournament session:', e.message);
+      await new Promise(resolve => setTimeout(resolve, 15000));
+    }
   }
 })().catch(e => {
-  console.error('[TEST BOT FAILED]', e.stack || e.message || e);
+  console.error('[TEST BOT FAILED]', e.message);
   process.exit(1);
 });

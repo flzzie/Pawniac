@@ -7,6 +7,8 @@
       ELO = 'pawniac-testbot-elo', CH = 'pawniac-testbot-ch', CHV = 'pawniac-testbot-chv', CHT = 'pawniac-testbot-cht';
   try{ if(/[?&]testbot=1(&|$)/.test(location.search)) localStorage.setItem(AUTO, '1'); }catch(e){}
   try{ if(localStorage.getItem(AUTO) !== '1') return; }catch(e){ return; }
+  var tournament = get('pawniac-testbot-tournament', '');
+  var nextTourCheck = 0;
   var on = false, busy = false, wasInGame = false, games = 0, timer = null, lock = null, outTo = null, outAt = 0, outRef = null, chIdx = 0, tried = [], idleKey = '', idleAt = Date.now();
   function $(id){ return document.getElementById(id); }
   function get(k, d){ try{ return localStorage.getItem(k) || d; }catch(e){ return d; } }
@@ -32,6 +34,7 @@
   function allowed(){ return String($('tbAllow').value || '').split(',').map(function(s){ return s.trim().toLowerCase(); }).filter(Boolean); }
   function raw(){ return String($('tbAllow').value || '').split(',').map(function(s){ return s.trim(); }).filter(Boolean); }
   function init(){
+    if(tournament) box.dataset.tournament = tournament;
     $('tbAllow').value = get(KEY, ''); $('tbLimit').value = get(LIM, '10');
     $('tbCh').checked = get(CH, '0') === '1'; $('tbVar').value = get(CHV, 'standard'); $('tbTc').value = get(CHT, '5+3'); $('tbElo').value = get(ELO, '1740');
     $('tbGo').onclick = function(){ on ? stop('Stopped.') : start(); };
@@ -308,6 +311,26 @@
       if(typeof ME === 'undefined' || !ME){ status('Log in as the test account first.'); return; }
       var g = (typeof gameState !== 'undefined') ? gameState : null, sc = $('screen-game');
       var inGame = !!(g && (g.status === 'active' || g.status === 'auction') && sc && sc.style.display === 'block' && myRole(g));
+      if(tournament){
+        if(inGame && (!g.tour || g.tour.id !== tournament)){
+          status('Waiting for unrelated game to close.'); return;
+        }
+        if(!inGame){
+          if(Date.now() < nextTourCheck) return;
+          nextTourCheck = Date.now() + 1500;
+          if(sc && sc.style.display === 'block' && (!g || g.status === 'waiting')) return;
+          busy = true;
+          try{
+            var state = await window.testBotTournamentStep(tournament, box.dataset.handoff === '1');
+            status('Tournament ' + tournament + ' · ' + state);
+            if(state === 'ready' || state === 'finished' || state === 'registration closed' || state === 'not found'){
+              box.dataset.result = state;
+              stop('Tournament ' + tournament + ' · ' + state);
+            }
+          }finally{ busy = false; }
+          return;
+        }
+      }
       if(inGame){
         wasInGame = true;
         var r = myRole(g);
@@ -315,7 +338,7 @@
         var sk = currentGameId + '|' + g.fen + '|' + (g.moveLog || []).length + '|' + (g.movesLeft || '') + '|' + (g.turn || '');
         if(sk !== idleKey){ idleKey = sk; idleAt = Date.now(); }
         var cw = $('abWin'); if(cw){ status('Opponent left: claiming the win.'); cw.click(); return; }
-        if(Date.now() - idleAt > 360000){
+        if(!tournament && Date.now() - idleAt > 360000){
           var ab = $('btnAbort'), rs = $('btnResign');
           if(ab){ status('Opponent is gone: aborting the game.'); ab.click(); idleAt = Date.now(); return; }
           if(rs && typeof resignGame === 'function'){ status('Opponent is gone: resigning to free the bot.'); idleAt = Date.now(); resignGame(r.side); return; }
