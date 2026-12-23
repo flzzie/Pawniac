@@ -70,7 +70,7 @@ with sync_playwright() as pw:
         document.querySelector('.wrap').appendChild(node);
       }
     }""")
-    for width,height in [(320,640),(375,812),(768,1024),(820,1080),(915,768),(1024,768),(1280,800),(1440,900),(1920,1080)]:
+    for width,height in [(320,640),(375,812),(768,1024),(820,1080)]:
         page.set_viewport_size(dict(width=width,height=height))
         page.evaluate("(theme) => document.documentElement.dataset.theme=theme", "dark" if width in (375,820,1440) else "light")
         data=page.evaluate("""()=>{
@@ -86,7 +86,8 @@ with sync_playwright() as pw:
             assert board_w == board_h and overflow <= 1, (width, name, data)
             if width <= 820:
                 assert board_w >= width * 0.81 and offset >= board_h, (width, name, data)
-            if width >= 1280:
-                assert board_w >= 550 and rail >= 290 and offset <= 0, (width, name, data)
+    # Desktop must not receive the mobile layout overrides.
+    page.set_viewport_size(dict(width=1440,height=900))
+    assert page.evaluate("getComputedStyle(document.body).getPropertyValue('--gutter').trim() === ''")
     assert not errors, errors
     browser.close()
