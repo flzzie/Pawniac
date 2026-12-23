@@ -1,0 +1,191 @@
+/* Shared spacing and surfaces. Keep the existing piece, board and theme choices. */
+body {
+  --surface:#fffefa;
+  --line:#e4ded2;
+  --quiet:#6e695e;
+  --gutter:clamp(12px,2vw,28px);
+  padding:clamp(14px,2.5vh,30px) var(--gutter);
+}
+[data-theme=dark] body, body[data-theme=dark] {
+  --surface:#262522;
+  --line:#423f39;
+  --quiet:#bdb7ad;
+}
+html body .wrap {max-width:1320px}
+body header {margin-bottom:clamp(16px,2vw,26px);gap:12px;flex-wrap:wrap}
+body .card, [data-theme=dark] .card {
+  padding:clamp(16px,2vw,26px);
+  border:1px solid var(--line);
+  border-radius:16px;
+  background:var(--surface);
+  box-shadow:0 2px 5px #28170006,0 8px 28px #241c1010;
+  margin-bottom:18px;
+}
+body .card:hover, [data-theme=dark] .card:hover {border-color:var(--line)}
+body .card > .hint, body .card p.desc {color:var(--quiet)}
+body .card .hint {line-height:1.5}
+body .card .row {flex-wrap:wrap}
+body .card .row input {min-width:0}
+body .card :is(.modebtn,.tcbtn) {border-radius:10px}
+body .card .modes {flex-wrap:wrap}
+body .card .modebtn {flex:1 1 145px;min-width:0}
+#screen-home {max-width:1180px}
+#screen-home .hm-grid {max-width:495px}
+#screen-home .hm-hero {padding:clamp(18px,3vw,42px);gap:clamp(20px,4vw,60px)}
+#screen-home :is(.hm-stat,.hm-mode) {margin:0}
+#screen-home .hm-stat {padding:16px 18px}
+#screen-home .hm-modes {grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:975px){
+  #screen-home .hm-modes {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+  #screen-home .hm-stats {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:26px}
+  #screen-home .hm-stat {padding:14px 10px;overflow-wrap:anywhere}
+  #screen-home .hm-stat:last-child:nth-child(odd) {grid-column:1/-1}
+  #screen-home .hm-modes {grid-template-columns:1fr;gap:10px}
+  #screen-home .hm-btns button {flex:auto;padding-inline:10px}
+  .wrap .header-right:has(.hm-top) {width:100%;justify-content:space-between}
+}
+#screen-analyze .an-compact {padding:12px 16px;overflow-wrap:anywhere}
+#screen-analyze .an-compact span:last-child {display:flex;flex-wrap:wrap;gap:6px}
+#screen-analyze .an-compact button {margin:0;padding:9px 12px}
+#screen-analyze .an-modebar {gap:6px}
+#screen-analyze .an-modebtn {padding:10px 12px}
+
+/* Put the match controls before the lists, including when a lobby card is absent. */
+#screen-lobby .lobby-cols {align-items:stretch;gap:16px}
+#screen-lobby .lobby-left {order:-2}
+#screen-lobby #watchCard {order:1;margin:0}
+#screen-lobby #ogCard {margin:0}
+#screen-lobby .lobby-right .live-row {white-space:normal}
+@media(min-width:1040px){
+  #screen-lobby .lobby-cols {display:grid;grid-template-columns:minmax(0,1fr) minmax(350px,33%);grid-template-rows:auto auto 1fr;align-items:start;gap:16px 22px}
+  #screen-lobby .lobby-left {grid-column:1;grid-row:1 / 4}
+  #screen-lobby :is(.lobby-right,#ogCard,#watchCard) {grid-column:2;min-width:0}
+  #screen-lobby .lobby-right .card:not(.quote-card) {display:grid;gap:12px;padding:18px}
+  #screen-lobby .lobby-right .quote-card {margin-bottom:0}
+  #screen-lobby #ogCard .og-tr {font-size:13px;padding-inline:0;gap:4px}
+}
+#screen-lobby .lobby-left {grid-template-columns:minmax(0,1fr);row-gap:14px}
+#screen-lobby .lobby-left > .modes {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+#screen-lobby .lobby-left > .card {min-width:0;margin-bottom:0}
+#screen-lobby .lobby-left > .modes {margin-bottom:0}
+#screen-lobby #lobbyRating {margin:0!important;color:var(--quiet)}
+#screen-lobby #quickHint:empty {display:none}
+@media(min-width:761px){
+  #screen-lobby .lobby-left .card:has(#btnQuick) {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 22px;align-items:center}
+  #screen-lobby .card:has(#btnQuick) > * {grid-column:1;margin:0}
+  #screen-lobby .lobby-left .card #btnQuick {grid-column:2;grid-row:1 / 4;align-self:center;margin:0}
+}
+#screen-lobby .lobby-right .card {flex-wrap:wrap;gap:10px 24px;padding:12px 18px}
+#screen-lobby .lobby-right .quote-card {background:none;border:0;box-shadow:none;margin:0 0 12px;padding:4px}
+#screen-lobby .lobby-left > .card:has(#btnCreate) {display:flex;flex-direction:column;gap:0}
+#screen-lobby #btnCreate, #screen-lobby #btnQuick {width:100%;min-height:44px}
+#screen-lobby .lobby-left .card:has(#btnCreate) > .row {margin-top:12px!important}
+#screen-lobby .tcbtn {padding:10px 14px}
+#screen-lobby .modebtn .hint {color:inherit;opacity:.8}
+@media(max-width:900px){
+  #screen-lobby .lobby-left > .modes {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Measure the space inside each card so extra columns (e.g. puzzle streaks)
+   and the review evaluation bar are accounted for before sizing the board. */
+@supports (width:1cqw) {
+  .wrap :is(.board-wrap,.an-main,.ps-grid,.tl-main):has(.board) {
+    container:play-area / inline-size;
+    display:flex;
+    gap:24px;
+    justify-content:center;
+    flex-wrap:wrap;
+  }
+  .wrap :is(.board-wrap,.an-main,.ps-grid,.tl-main):has(.board) > * {
+    --rail:clamp(300px,34cqw,430px);
+    --meter:0px;
+    --edge:min(800px,max(var(--board-floor,560px),calc(100svh - 226px)),calc(100cqw - var(--rail) - 24px - var(--meter)));
+    --sq:calc(var(--edge) / 8);
+    min-width:0;
+  }
+  .wrap .board-wrap:has(.board) > * {--board-floor:672px}
+  #anBoardTab :is(.an-main,.tl-main) > * {--meter:22px}
+  .wrap .ps-grid .ps-boardx {--sq:calc(var(--edge) / 8)}
+  .wrap :is(.board-wrap,.an-main,.ps-grid,.tl-main):has(.board) > :first-child {
+    flex:none;
+    width:calc(var(--edge) + var(--meter));
+  }
+  .wrap :is(.board-wrap,.an-main,.ps-grid,.tl-main):has(.board) > :is(.panel,.an-side,.ps-side,.tl-side) {
+    flex:1 1 0;
+    max-width:540px;
+    min-width:0;
+    overflow-wrap:anywhere;
+  }
+  #anBoardTab .an-main .an-side {
+    display:flex;flex-direction:column;height:auto;max-height:calc(var(--edge) + 152px);
+  }
+  #anBoardTab #anPanel {min-height:0;overflow:auto;flex:0 1 auto;padding-right:8px}
+  #anBoardTab .an-moves {max-height:clamp(156px,26vh,260px);flex:none;margin-top:20px;padding-top:14px}
+  #anBoardTab .an-title {font-size:21px;letter-spacing:-.4px}
+  #anBoardTab .an-sec {margin-top:18px}
+  #anBoardTab .an-sec :is(li,p) {font-size:14px;line-height:1.65}
+  #anBoardTab .an-mrow {font-size:14px;align-items:center}
+  #anBoardTab .an-m {padding:8px}
+  #anBoardTab .an-pc {grid-template-columns:repeat(auto-fit,minmax(min(192px,100%),1fr))}
+  #anBoardTab .an-pc > div {padding:12px 14px;border-radius:10px}
+  #tlCard .an-ctrl button {flex:auto;font-size:13px;padding:10px}
+  @media(orientation:portrait){
+    .wrap :is(.board-wrap,.an-main,.ps-grid,.tl-main):has(.board) > * {--rail:280px}
+  }
+  #anBoardTab .an-main .an-ctrl {display:grid;grid-template-columns:repeat(4,1fr) 1.35fr;gap:6px}
+  #anBoardTab .an-main .an-ctrl button {padding:8px 2px;min-height:40px;font-size:21px}
+  #anBoardTab #anFlip {font-size:14px}
+  #anBoardTab .an-guide {justify-content:space-between}
+  #anBoardTab .an-guide label {min-height:32px}
+  #anBoardTab #anHintText {color:var(--quiet);line-height:1.5}
+  .wrap .board {border-radius:6px}
+  .wrap .board-wrap .clock {font-size:clamp(18px,2vw,25px);font-variant-numeric:tabular-nums}
+  .wrap .board-wrap .panel .movelog-wrap {scrollbar-width:thin}
+  .wrap .board-wrap .panel .game-actions button {min-height:42px}
+  .wrap .an-bw {vertical-align:top}
+  .wrap .panel .game-actions {flex-wrap:wrap}
+  #screen-puzzle .dp-wrap {display:grid;grid-template-columns:minmax(0,1fr);gap:0 18px}
+  @media(min-width:1210px){
+    #screen-puzzle .dp-wrap {grid-template-columns:minmax(0,1fr) 250px}
+  }
+  @container play-area (width < 800px) {
+    .wrap :is(.board-wrap,.an-main,.ps-grid,.tl-main):has(.board) > * {
+      --edge:calc(100cqw - var(--meter));
+    }
+    .wrap :is(.board-wrap,.an-main,.ps-grid,.tl-main):has(.board) > :is(.panel,.an-side,.ps-side,.tl-side) {
+      flex:0 0 100%;width:100%;max-width:none!important;
+    }
+    #anBoardTab .an-main .an-side {max-height:none}
+    #anBoardTab #anPanel {overflow:visible;padding:0}
+  }
+  body #anBoardTab .an-main,body #screen-puzzle .an-main {flex-wrap:wrap}
+}
+@media(max-width:760px){
+  body {padding:12px 8px}
+  body .card, [data-theme=dark] .card {padding:14px;border-radius:13px;margin-bottom:14px}
+  body .card:has(> .board-wrap,> .an-main,> .tl-main) {padding:8px}
+  .wrap :is(.board-wrap,.an-main,.ps-grid,.tl-main):has(.board) {gap:16px}
+  .wrap :is(.board-wrap,.an-main) > :is(.panel,.an-side) {padding:4px 6px 8px}
+  body .header-right {gap:8px;min-width:0}
+  body .brand {gap:8px}
+  body .brand h1 {font-size:23px}
+  body .brand .sub {font-size:12px}
+  body .card .modebtn {padding:11px 7px;flex-basis:120px}
+  #screen-lobby .modes {gap:8px}
+  #screen-lobby .tc-row {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+  #screen-lobby #qmToggle {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #screen-lobby .tcbtn {text-align:center;padding:11px 3px}
+  #screen-analyze .an-modebar {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #screen-analyze .an-modebtn {padding:9px 4px;min-height:42px}
+  #anBoardTab :is(.an-main,.tl-main) > * {--meter:14px}
+  #anBoardTab .an-evalbar {width:10px}
+  #anBoardTab .an-boardcol {gap:4px}
+  #anRes .an-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:10px}
+  #anRes .an-tabbtn {padding:10px 1px;font-size:12px}
+  #anBoardTab .an-guide {gap:4px;font-size:12px}
+  #anBoardTab .an-guide select {padding:5px 0}
+  #anBoardTab .an-mrow {grid-template-columns:24px minmax(0,1fr) minmax(0,1fr)}
+  #anBoardTab .an-m {padding:6px 3px;gap:3px}
+}
