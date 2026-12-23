@@ -2526,21 +2526,34 @@
     if(move.promotion) text += ', promote to ' + NAMES[move.promotion];
     return {from:move.from, to:move.to, color:instead ? '#168755' : '#eda51b', text:text};
   }
+  // Shared vector marks keep punctuation aligned even on small boards.
+  var bang = '<path d="M10 4h4l-.6 10h-2.8z"/><circle cx="12" cy="18.5" r="2"/>';
+  var question = '<path fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" d="M7.8 8c.8-5.5 9-5 8.6.1-.2 3.1-4.4 3-4.4 5.8"/><circle cx="12" cy="18.5" r="2"/>';
+  function pairMarks(left,right){
+    return '<g transform="translate(-2 1) scale(.78 .92)">'+left+'</g><g transform="translate(7.4 1) scale(.78 .92)">'+right+'</g>';
+  }
+  var gradeIcons = {
+    brilliant:pairMarks(bang,bang), excellent:bang, mistake:question,
+    blunder:pairMarks(question,question),
+    inaccuracy:'<g transform="translate(-2 1) scale(.78 .92)">'+question+'</g><g transform="translate(7 1) scale(.85 .92)">'+bang+'</g>',
+    best:'<path d="m12 2 3 6.3 7 1-5 4.9 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5-4.9 7-1z"/>',
+    good:'<path d="m4.5 12 5 5 10-11" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+    book:'<path d="M2 5q5-1 9 2v13q-4-3-9-2zm20 0q-5-1-9 2v13q4-3 9-2z"/>'
+  };
   function reviewBadge(board, move, stat){
     if(!guide.badges || !move) return;
     var extra = window.__anHook.reviewChip && window.__anHook.reviewChip(A, A.sel - 1);
     var label = extra || LABEL[stat.label];
     if(!label) return;
-    var symbols = {best:'★', excellent:'!', good:'✓', inaccuracy:'?!', mistake:'?', blunder:'??'};
     var badge = document.createElement('span');
     badge.className = 'an-grade';
+    var grade = extra ? 'brilliant' : stat.label;
+    badge.dataset.grade = grade;
     badge.style.backgroundColor = label.c;
     badge.setAttribute('role','img');
     badge.setAttribute('aria-label',move.san + ' · ' + label.t);
     badge.title = label.t;
-    if(stat.label === 'book'){
-      badge.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M2 4q5-1 9 2v15q-4-3-9-2zm20 0q-5-1-9 2v15q4-3 9-2z"/></svg>';
-    } else badge.textContent = extra ? '!!' : symbols[stat.label];
+    badge.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">'+gradeIcons[grade]+'</svg>';
     var cell = board.querySelector('[data-sq="'+move.to+'"]');
     cell.appendChild(badge);
   }
