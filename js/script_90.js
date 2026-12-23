@@ -628,6 +628,61 @@
     showScreen(KEY);
     if(id) open(id); else drawList();
   };
+  // The workflow uses the same registration, matchmaking and result paths as a player.
+  if(/[?&]testbot=1(&|$)/.test(location.search)){
+    var recovered = false, openedAt = 0;
+    window.testBotTournamentStep = async function(id, handoff){
+      if(!ME || !/^[A-Za-z0-9_-]{1,80}$/.test(id)) return 'not found';
+      var user = ME.username;
+      if(S.busy || S.stopping || S.committing) return 'pairing';
+      if(currentGameId && gameState && gameState.status === 'finished' &&
+         gameState.tour && gameState.tour.id === id && myRole(gameState)){
+        returnToTournament(id, !handoff);
+        return 'returning after game';
+      }
+      if(scr.style.display !== 'block' || S.id !== id || S.view !== 'one'){
+        openedAt = Date.now();
+        window.renderTournaments(id);
+        return 'opening';
+      }
+      var T = S.T;
+      if(!T || !T.meta){
+        if(Date.now() - openedAt > 30000){
+          if(!(await ref(id + '/meta').once('value')).exists()) return 'not found';
+          openedAt = Date.now(); open(id);
+        }
+        return 'loading';
+      }
+      // A replacement Actions runner has no previous browser's local last-game key.
+      if(!recovered){
+        var pending = Object.keys(T.gl || {}).filter(function(code){
+          var entry = T.gl[code];
+          return !(T.games && T.games[code]) && (entry.w === user || entry.b === user);
+        }).sort(function(a,b){ return T.gl[b].at - T.gl[a].at; });
+        for(var code of pending){
+          var game = (await db.ref('hb/game/' + code).once('value')).val();
+          if(game && game.tour && game.tour.id === id && myRole(game) &&
+             (game.status === 'active' || game.status === 'auction')){
+            recovered = true; enter(code); return 'resuming game';
+          }
+        }
+        recovered = true;
+      }
+      var phase = statusOf(T.meta, T).k;
+      if(phase === 'done' || phase === 'ended') return 'finished';
+      if(handoff){
+        if(S.pairing){ await pauseSearch(id); return 'leaving queue'; }
+        return S.pauseError === id ? 'waiting for queue confirmation' : 'ready';
+      }
+      if(!T.players || !T.players[user]){
+        if(!$('tJoin')) return 'registration closed';
+        await join(); return 'joining';
+      }
+      if(phase === 'soon') return 'waiting for start';
+      if($('tPlay')){ $('tPlay').click(); return 'starting play'; }
+      return S.pairing ? 'searching' : 'waiting for next round';
+    };
+  }
   window.pawniacTournamentLogic = {arenaStandings:arenaStandings, swissScores:swissScores, swissPair:swissPair, rank:rank};
   var prevShow = window.showScreen;
   window.showScreen = function(n){
