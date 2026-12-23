@@ -4,6 +4,7 @@
   var VAL = C.VAL, NAMES = C.NAMES, FL = 'abcdefgh';
   var KN = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
   var ORTH = [[1,0],[-1,0],[0,1],[0,-1]], DIAG = [[1,1],[1,-1],[-1,1],[-1,-1]];
+  var BRILLIANT_LIMIT_CP = 500; // Advantage before the move, from the mover’s perspective.
   var BEST = ['You played the best move possible in this position.', 'Spot on, this is exactly what the engine wanted.', 'The best move here, and you found it.', 'Exactly right: no other move does better.', "That is the engine's number one choice."];
 
   // ---------------- small helpers ----------------
@@ -183,7 +184,7 @@
       // Count only the piece just offered, after accounting for legal recaptures.
       var direct = offers.some(function(w){ return w.to === m.to && w.piece === m.piece; });
       var close = best || S.loss <= 3;
-      if(direct && close && cpA >= -75 && (cpB < 350 || mating && best) &&
+      if(direct && close && cpA >= -75 && (cpB < BRILLIANT_LIMIT_CP || mating && best) &&
          (evA.pv || []).length && ['best','excellent','good'].indexOf(S.label) >= 0){
         o.chip = {t:'Brilliant', c:'#1baca6'};
         o.f.brill = 1;
@@ -200,7 +201,7 @@
       var last = L.d.length % 2 ? L.d.length - 1 : L.d.length - 2, fin = L.d[last];
       if(dip > -2 || fin < 0) return;
       var lost = NAMES[L.cap[k0]] || 'piece';
-      if((best || S.loss < 2) && cpB < 350 && fin >= 1){
+      if((best || S.loss < 2) && cpB < BRILLIANT_LIMIT_CP && fin >= 1){
         o.chip = {t:'Brilliant', c:'#1baca6'};
         o.f.brill = 1;
         o.pros.push('You gave up a ' + lost + ' here, but the line shows you win it back with interest.');

@@ -32,6 +32,8 @@
   check('ordinary trade',false,{fen:gift.replace('ppp2ppp','ppp2ppb'),san:'Bxh7+',pv:['g8h7']});
   check('book',false,{label:'book'});
   check('recapture',false,{recapture:true,fen:gift.replace('2ppp/','2ppr/')});
+  check('old cutoff',true,{before:350,after:350});
+  check('just below cutoff',true,{before:499,after:499});
   check('already winning',false,{before:500,after:500});
   check('too costly',false,{loss:4,label:'good'});
   check('losing',false,{before:-200,after:-200});
