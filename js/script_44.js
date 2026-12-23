@@ -4,6 +4,7 @@
   var VAL = C.VAL, NAMES = C.NAMES, FL = 'abcdefgh';
   var KN = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
   var ORTH = [[1,0],[-1,0],[0,1],[0,-1]], DIAG = [[1,1],[1,-1],[-1,1],[-1,-1]];
+  var BRILLIANT_LIMIT_CP = 500; // Advantage before the move, from the mover’s perspective.
   var BEST = ['You played the best move possible in this position.', 'Spot on, this is exactly what the engine wanted.', 'The best move here, and you found it.', 'Exactly right: no other move does better.', "That is the engine's number one choice."];
 
   // ---------------- small helpers ----------------
@@ -164,24 +165,52 @@
     var castle = fl.indexOf('k') >= 0 || fl.indexOf('q') >= 0;
     var o = {pros:[], cons:[], notes:[], tips:[], chip:null, f:{}};
     A.c45[i] = o;
-    if(isM(cpB) || isM(cpA)) return o;
     function good(a, b){ if(mine) o.pros.push(a); else o.notes.push(b || a); }
     function bad(a, b){ if(mine) o.cons.push(a); else o.notes.push(b || a); }
     var pv0 = [S.uci].concat(evA.pv || []);
 
     // ---- sacrifice / brilliant (mine)
     T(function(){
-      if(!mine || S.label === 'book') return;
-      var L = lineMat(fenB, pv0, 7, col); if(L.d.length < 3) return; /* 7 plies: sacrifices that pay off later are seen */
-      var dip = 0, k0 = -1, k;
-      for(k = 1; k < L.d.length; k += 2) if(L.d[k] < dip){ dip = L.d[k]; k0 = k; }
+      if(!mine || !S.uci || S.label === 'book' || !(S.loss < 4) || !(cpA > -150)) return;
+      var prev = A.moves[i - 1];
+      if(prev && prev.captured && m.captured && prev.to === m.to) return;
+      var best = S.uci === evB.best, mating = isM(cpA) && cpA > 0;
+      if(isM(cpB) && !(cpB > 0 && mating && best)) return;
+      var captured = VAL[m.captured] || 0;
+      var offers = C.winsFor(fenA, oc).filter(function(w){ return w.net - captured >= 2; });
+      if(!offers.length) return;
+
+      // A playable sacrifice need not be accepted or win material back immediately.
+      // Count only the piece just offered, after accounting for legal recaptures.
+      var direct = offers.some(function(w){ return w.to === m.to && w.piece === m.piece; });
+      var close = best || S.loss <= 3;
+      if(direct && close && cpA >= -75 && (cpB < BRILLIANT_LIMIT_CP || mating && best) &&
+         (evA.pv || []).length && ['best','excellent','good'].indexOf(S.label) >= 0){
+        o.chip = {t:'Brilliant', c:'#1baca6'};
+        o.f.brill = 1;
+        o.pros.push('You offer your ' + NAMES[m.piece] + ' on ' + m.to +
+          (mating ? ' and force checkmate.' : '. The engine rates this among the strongest moves.'));
+        return;
+      }
+      if(isM(cpB) || isM(cpA)) return;
+      // Keep the original line-based test for indirect sacrifices.
+      var L = lineMat(fenB, pv0, 7, col);
+      if(L.d.length < 3) return;
+      var dip = 0, k0 = -1;
+      for(var k = 1; k < L.d.length; k += 2) if(L.d[k] < dip){ dip = L.d[k]; k0 = k; }
       var last = L.d.length % 2 ? L.d.length - 1 : L.d.length - 2, fin = L.d[last];
-      var __thr = C.winsFor(fenA, oc).filter(function(w){ return w.net >= 2; }); var __pm = i >= 1 ? A.moves[i - 1] : null; var __rec = !!(__pm && __pm.color !== col && __pm.captured && m.captured && m.to === __pm.to); if(dip <= -2 && fin >= 0 && S.loss < 4 && cpA > -150 && __thr.length && !__rec && (__thr[0].net - (m.captured ? VAL[m.captured] : 0)) >= 2){
-        var lost = NAMES[L.cap[k0]] || 'piece';
-        /* top move or an 'excellent' one; not already clearly winning (+3.5) */ if((S.uci === evB.best || S.loss < 2) && cpB < 350 && fin >= 1){ o.chip = {t:'Brilliant', c:'#1baca6'}; o.f.brill = 1; o.pros.push('You gave up a ' + lost + ' here, but the line shows you win it back with interest.'); }
-        else { o.f.sac = 1; o.pros.push('Sacrifice that works: you give up a ' + lost + ', and the engine line shows it pays back.'); }
+      if(dip > -2 || fin < 0) return;
+      var lost = NAMES[L.cap[k0]] || 'piece';
+      if((best || S.loss < 2) && cpB < BRILLIANT_LIMIT_CP && fin >= 1){
+        o.chip = {t:'Brilliant', c:'#1baca6'};
+        o.f.brill = 1;
+        o.pros.push('You gave up a ' + lost + ' here, but the line shows you win it back with interest.');
+      } else {
+        o.f.sac = 1;
+        o.pros.push('Sacrifice that works: you give up a ' + lost + ', and the engine line shows it pays back.');
       }
     });
+    if(isM(cpB) || isM(cpA)) return o;
     // ---- only move (mine)
     T(function(){
       if(!mine || S.uci !== evB.best || !evB.alts || !evB.alts.length || Math.abs(cpB) >= 350) return;
@@ -247,7 +276,7 @@
     T(function(){
       var nx = A.moves[i + 1];
       if((m.piece === 'n' || m.piece === 'b') && m.captured === 'r') good('Wins the exchange: a rook for a minor piece.', 'They win the exchange: a rook for a minor piece.');
-      else if(m.piece === 'r' && (m.captured === 'n' || m.captured === 'b') && nx && nx.captured === 'r' && nx.to === m.to && S.label !== 'best' && S.label !== 'excellent') bad('Loses the exchange: you give a rook for a minor piece.', 'They lose the exchange: a rook for a minor piece.');
+      else if(!o.f.brill && m.piece === 'r' && (m.captured === 'n' || m.captured === 'b') && nx && nx.captured === 'r' && nx.to === m.to && S.label !== 'best' && S.label !== 'excellent') bad('Loses the exchange: you give a rook for a minor piece.', 'They lose the exchange: a rook for a minor piece.');
     });
     // ---- passive piece activated
     T(function(){
