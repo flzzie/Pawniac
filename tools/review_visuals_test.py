@@ -12,9 +12,10 @@ with sync_playwright() as pw:
     page.route('https://test.invalid/**', lambda r: r.fulfill(path=r.request.url.split('invalid/')[1])
                if '/images/' in r.request.url else r.fulfill(body='<nav id="navbar"></nav><div class="wrap"></div>',content_type='text/html'))
     page.goto('https://test.invalid/')
-    for n in ('01','16','17'):
+    for n in ('01','16','17','23','39'):
         css = Path(f'css/style_{n}.css').read_text()
         page.add_style_tag(content='\n'.join(line for line in css.splitlines() if not line.startswith('@import')))
+    page.add_style_tag(path='css/layout.css')
     page.add_script_tag(path=sys.argv[1])
     page.add_script_tag(content="""var PIECE_UNICODE={w:{},b:{}};
         function pieceImgUrl(c,t){return '/images/'+c+t.toUpperCase()+'.svg'}""")
@@ -56,5 +57,36 @@ with sync_playwright() as pw:
     page.check('#anMotion')
     page.emulate_media(reduced_motion='reduce')
     assert slides('anNext.click()') == 0
+    # Exercise shared layouts using the rendered review board and representative panels.
+    page.evaluate("""()=>{
+      const board=anBoard.querySelector('.board').outerHTML;
+      const clock='<div class="clock">Player <b>05:00</b></div>';
+      const side='<div class="panel"><h2>White to move</h2><div class="game-actions"><button>Resign</button><button>New game</button></div></div>';
+      for(const id of ['game','bot','watch','quiz','gamepage','puzzle']){
+        const node=document.createElement('div');
+        node.id='screen-'+id;
+        node.innerHTML=id==='puzzle'?'<div class="dp-wrap"><div class="card"><div class="an-main"><div>'+board+'</div><div class="an-side">White to move</div></div></div><div class="dp-side">Streak</div></div>':
+          '<div class="card"><div class="board-wrap">'+(id==='quiz'?board:'<div>'+clock+board+clock+'</div>')+side+'</div></div>';
+        document.querySelector('.wrap').appendChild(node);
+      }
+    }""")
+    for width,height in [(320,640),(375,812),(768,1024),(820,1080),(915,768),(1024,768),(1280,800),(1440,900),(1920,1080)]:
+        page.set_viewport_size(dict(width=width,height=height))
+        page.evaluate("(theme) => document.documentElement.dataset.theme=theme", "dark" if width in (375,820,1440) else "light")
+        data=page.evaluate("""()=>{
+          const rect=e=>e.getBoundingClientRect();
+          return [...document.querySelectorAll('.board')].filter(b=>b.clientWidth).map(b=>{
+            const wrap=b.closest('.board-wrap,.an-main'), rail=rect(wrap.lastElementChild), area=rect(b);
+            return [b.closest('[id^=screen-]').id,Math.round(area.width),Math.round(area.height),Math.round(rail.width),Math.round(rail.top-area.top),Math.round(wrap.scrollWidth-wrap.clientWidth)]
+          })
+        }""")
+        assert len(data) == 7, data
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+        for name, board_w, board_h, rail, offset, overflow in data:
+            assert board_w == board_h and overflow <= 1, (width, name, data)
+            if width <= 820:
+                assert board_w >= width * 0.81 and offset >= board_h, (width, name, data)
+            if width >= 1280:
+                assert board_w >= 550 and rail >= 290 and offset <= 0, (width, name, data)
     assert not errors, errors
     browser.close()
