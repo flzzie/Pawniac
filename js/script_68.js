@@ -107,24 +107,27 @@
 
   function actions(){
     if(loggedIn()) return '';
-    return '<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="impSign">Sign up free</button><button class="secondary" id="impLogin">Log in</button></div>';
+    return '<button id="impLogin">Log in to train</button><button class="secondary" id="impSign">Sign up free</button>';
   }
   // Also rendered in the initial HTML by build_routes.py.
   var tour = `
     <main class="imp-tour">
-      <a class="tour-brand" href="/">Pawniac <span>Improve</span></a>
-      <div class="tour-hero">
-        <div>
-          <h1>What should you <span>practise next?</span></h1>
-          <p>Take a free 10-minute chess Check-Up to see where you lose points. Practise five positions a day and track your progress over 28 days.</p>
-          <div data-tour-actions><a href="/">Join Pawniac</a></div>
+      <section class="hm-hero card">
+        <div class="hm-copy">
+          <span class="hm-chip">Pawniac Improve</span>
+          <h1>Free personalised chess training</h1>
+          <p>Take a 10-minute Check-Up to see how you do across six chess skills. Practise five positions a day and follow your progress over 28 days.</p>
+          <div class="hm-btns"><a href="/">Join Pawniac</a></div>
+          <a href="/">Back to Pawniac</a>
         </div>
         <figure>
         <a href="/images/improve/training.png" target="_blank" rel="noopener"><img src="/images/improve/training.png" width="810" height="813" alt="Endgame training plan and six skill estimates after a Check-Up"></a>
-          <figcaption>Sample training plan · Select a screenshot to enlarge</figcaption>
+          <figcaption>Sample training plan · Open full size</figcaption>
         </figure>
-      </div>
-      <div class="tour-grid">
+      </section>
+      <section class="opera-preview card">
+        <h2 class="hm-h">Inside Improve</h2>
+        <div class="opera-choices"></div>
       <article><div><h2>Game reports</h2><p>See how your openings perform and spot recurring habits in your Chess.com and Lichess games. Explore individual moves in <a href="/analyze/">Game Review</a>.</p></div>
         <a href="/images/improve/reports.png" target="_blank" rel="noopener"><img src="/images/improve/reports.png" width="810" height="331" alt="Game report with Lichess and Chess.com options" loading="lazy"></a>
       </article>
@@ -134,12 +137,30 @@
       <article><div><h2>Community reviews</h2><p>Use training credits to ask a volunteer about a game or position. Share a PGN or FEN and explain what you were considering.</p></div>
         <a href="/images/improve/reviews.png" target="_blank" rel="noopener"><img src="/images/improve/reviews.png" width="810" height="952" alt="Community review request for a game or position" loading="lazy"></a>
       </article>
-      </div>
+      </section>
     </main>`;
   function visitorHtml(note){
     return tour.replace('<a href="/">Join Pawniac</a>', actions()) + (note || '');
   }
   function bind(root){
+    // With no JavaScript all three examples remain readable.
+    var choices = root.querySelector('.opera-choices');
+    var examples = root.querySelectorAll('.opera-preview article');
+    function select(index){
+      examples.forEach(function(article, i){
+        article.hidden = i !== index;
+        choices.children[i].classList.toggle('secondary', i !== index);
+        choices.children[i].setAttribute('aria-pressed', String(i === index));
+      });
+    }
+    examples.forEach(function(article, i){
+      var button = document.createElement('button');
+      button.textContent = article.querySelector('h2').textContent;
+      article.querySelector('h2').hidden = true;
+      button.onclick = function(){ select(i); };
+      choices.appendChild(button);
+    });
+    select(0);
 
     function goAuth(mode){
       if(root.id === 'improvePublic') root.style.display = 'none';
@@ -199,7 +220,8 @@
     box.id = 'impAnnouncement';
     box.dataset.key = key;
     box.setAttribute('aria-label','Pawniac Improve announcement');
-    box.innerHTML = '<strong>Improve is live!</strong><p>Find out where you lose points and get five chess positions to practise each day.</p><button>Try Improve</button> <button class="secondary">Dismiss</button>';
+    box.className = 'card';
+    box.innerHTML = '<h2>Improve is live!</h2><p class="desc">Take a free chess Check-Up and get five positions to practise each day.</p><button>Try Improve</button><button class="secondary">Dismiss</button>';
     box.querySelector('button').onclick = function(){ box.remove(); window.renderImprove(); };
     box.lastElementChild.onclick = function(){ box.remove(); };
     document.body.appendChild(box);

@@ -1,59 +1,21 @@
-/* The announcement lives outside the public tour, including on signed-in routes. */
+/* Reuse the home and Game Review components, including their theme rules. */
 #impAnnouncement {
   position:fixed;right:16px;bottom:16px;z-index:800;
-  width:min(372px,calc(100vw - 32px));padding:22px;
-  color:#fffaf0;background:#103f36;border:1px solid #ffffff30;
-  border-radius:18px;box-shadow:0 10px 40px #0004;
+  width:min(350px,calc(100vw - 32px));margin:0;padding:20px;
+  box-shadow:0 6px 24px #0002;
 }
-#impAnnouncement strong {display:flex;align-items:center;gap:10px;font-size:21px;letter-spacing:-.5px}
-#impAnnouncement strong::before {
-  content:"";width:36px;height:36px;border-radius:10px;
-  background:#ffffff20 url(/images/wN.svg) center/29px no-repeat;
-}
-#impAnnouncement p {color:#d6e9df;font-size:15px;line-height:1.5;margin:14px 0 20px}
-#impAnnouncement button,.imp-tour button {
-  border:0;border-radius:9px;padding:12px 17px;font-size:14px;
-  font-weight:700;min-height:44px;cursor:pointer;
-}
-#impAnnouncement button {background:#ecf9eb;color:#103f36}
-#impAnnouncement button.secondary {color:white;background:transparent;margin-left:6px}
-#impAnnouncement button.secondary:hover {background:#ffffff18}
-#impAnnouncement button:focus-visible {outline:2px solid white;outline-offset:3px}
-#improvePublic {background:#f6f3ec;color:#24231e}
-.imp-tour {
-  --paper:#fffdf8;--copy:#57594f;--green:#176751;--rule:#dedcd2;
-  max-width:1120px;margin:auto;padding:0 0 48px;
-}
-[data-theme=dark] #improvePublic {background:#191a17;color:#f8f6ef}
-[data-theme=dark] .imp-tour {--paper:#242622;--copy:#c4c7bd;--green:#79d5b4;--rule:#42453e}
-.imp-tour .tour-brand {display:flex;align-items:center;gap:9px;color:inherit;text-decoration:none;font-weight:750;font-size:20px;margin-bottom:22px}
-.imp-tour .tour-brand::before {content:"";width:34px;height:34px;background:#154f42 url(/images/wN.svg) center/27px no-repeat;border-radius:9px}
-.imp-tour .tour-brand span {color:var(--green);font-weight:500}
-.imp-tour .tour-hero {
-  display:grid;grid-template-columns:1fr 44%;gap:5%;align-items:center;
-  padding:clamp(24px,4vw,56px);border-radius:22px;
-  background:radial-gradient(ellipse at 96% 0%,#28755e,transparent 65%),#103f36;color:#fffdf6;
-}
-.imp-tour h1 {font-size:clamp(38px,4.5vw,64px);letter-spacing:-.05em;line-height:1.04;color:inherit;margin:0 0 20px}
-.imp-tour h1 span {display:block;color:#a2e6bf}
-.imp-tour .tour-hero p {font-size:17px;line-height:1.6;color:#d6e9df;max-width:44ch;margin:0 0 24px}
-.imp-tour #impSign {background:#ecf9eb;color:#103f36}
-.imp-tour #impLogin {background:transparent;border:1px solid #ffffff70;color:white}
-.imp-tour img {display:block;width:100%;height:auto;border-radius:10px}
-.imp-tour figure {margin:0;min-width:0}
-.imp-tour figure img {box-shadow:0 12px 30px #0003}
-.imp-tour figcaption {font-size:13px;color:#d6e9df;text-align:center;margin-top:12px}
-.imp-tour .tour-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:24px}
-.imp-tour article {background:var(--paper);border:1px solid var(--rule);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:18px}
-.imp-tour h2 {font-size:22px;letter-spacing:-.6px;line-height:1.2;margin:0 0 10px}
-.imp-tour article p {font-size:15px;line-height:1.55;color:var(--copy)}
-.imp-tour article a {color:var(--green)}
-.imp-tour article > a {margin-top:auto;border:1px solid var(--rule);border-radius:10px;overflow:hidden}
-.imp-tour article img {aspect-ratio:2.45;object-fit:cover;object-position:top}
-.imp-tour img {cursor:zoom-in}
-@media(max-width:800px){
-  .imp-tour .tour-hero,.imp-tour .tour-grid {grid-template-columns:1fr;gap:22px}
-  .imp-tour figure {max-width:440px;margin:auto}
-  .imp-tour .tour-hero p {font-size:15px}
-  .imp-tour article img {aspect-ratio:auto}
+#impAnnouncement .secondary {margin-left:6px}
+.imp-tour {max-width:1060px;margin:auto;padding-bottom:20px}
+.imp-tour figure {flex:1 1 290px;max-width:360px;margin:auto;min-width:0}
+.imp-tour figcaption {margin-top:10px;text-align:center;font-size:13px}
+.imp-tour a {color:inherit;text-underline-offset:3px}
+.imp-tour img {display:block;width:100%;height:auto;border-radius:10px;cursor:zoom-in}
+.imp-tour .opera-choices {display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.imp-tour .opera-choices button {padding:10px 14px}
+.imp-tour article:not([hidden]) {display:grid;grid-template-columns:1fr 55%;gap:24px;align-items:center}
+.imp-tour article p {font-size:15px;line-height:1.6;margin-top:8px}
+@media(max-width:760px){
+  .imp-tour article:not([hidden]) {grid-template-columns:1fr;gap:16px}
+  .imp-tour .opera-choices button {flex:auto;padding-inline:9px}
+  .imp-tour .opera-preview {padding:18px}
 }
