@@ -59,7 +59,7 @@
   var improve = document.createElement('a');
   improve.href = '/improve/';
   improve.dataset.nav = 'improve';
-  improve.textContent = 'Improve (Beta)';
+  improve.textContent = 'Improve';
   improve.onclick = function(e){
     if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     e.preventDefault();

@@ -102,59 +102,54 @@
   var scr = document.createElement('div'); scr.id = 'screen-improve'; scr.style.display = 'none';
   document.querySelector('.wrap').insertBefore(scr, $('pnFooter') || null);
   // for people who are not logged in: the same page on its own, no login needed
-  var pub = document.createElement('div'); pub.id = 'improvePublic'; pub.style.cssText = 'display:none;position:fixed;inset:0;z-index:9000;overflow:auto;padding:24px 16px';
+  var pub = $('improvePublic') || document.createElement('div'); pub.id = 'improvePublic'; pub.style.cssText = 'display:none;position:fixed;inset:0;z-index:9000;overflow:auto;padding:24px 16px';
   document.body.appendChild(pub);
 
   function actions(){
     if(loggedIn()) return '';
     return '<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="impSign">Sign up free</button><button class="secondary" id="impLogin">Log in</button></div>';
   }
-  // a real position where a natural-looking move (…g6) is a mistake: Black thinks, plays it, red question mark, rewind (engine: -0.5 before, +2.1 for White after)
-  var FEN = 'rn1qkbnr/ppp2ppp/3p4/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R';
-  function boardHtml(){
-    var sq = '', pcs = '', rows = FEN.split('/');
-    for(var y = 0; y < 8; y++) for(var x = 0; x < 8; x++) sq += '<i class="' + ((x + y) % 2 ? 'd' : 'l') + '"></i>';
-    rows.forEach(function(r, y){
-      var x = 0;
-      r.split('').forEach(function(c){
-        if(/\d/.test(c)){ x += +c; return; }
-        var w = c === c.toUpperCase(), code = (w ? 'w' : 'b') + c.toUpperCase(), cls = 'pc';
-        if(x === 6 && y === 1) cls += ' mv';       // black pawn on g7: the one that moves (g6 is a real mistake)
-        pcs += '<img class="' + cls + '" src="/images/' + code + '.svg" alt="" style="left:' + x * 12.5 + '%;top:' + y * 12.5 + '%">';
-        x++;
-      });
-    });
-    return '<div class="ibd" aria-hidden="true"><div class="ibg8">' + sq + '</div>' + pcs +
-      '<div class="itk"><span></span><span></span><span></span></div>' +
-      '<div class="ibad"></div><div class="ibq">?</div></div>';
-  }
-  function bgPieces(){
-    var ps = [['bK',6,8,30],['wQ',78,14,36],['bN',12,70,26],['wR',86,64,30],['wP',46,86,22],['bB',60,4,24]];
-    return '<div class="ibgp" aria-hidden="true">' + ps.map(function(p, i){
-      return '<img src="/images/' + p[0] + '.svg" alt="" style="left:' + p[1] + '%;top:' + p[2] + '%;width:' + p[3] + 'vw;max-width:' + (p[3] * 8) + 'px;animation-delay:-' + (i * 3.3).toFixed(1) + 's">';
-    }).join('') + '</div>';
-  }
-  function statsHtml(){ return '<div class="istats" id="impStats"></div>'; }
+  // Also rendered in the initial HTML by build_routes.py.
+  var tour = `
+    <style>
+      .imp-tour{max-width:1000px;margin:auto;padding:20px 0 48px;line-height:1.6}
+      .imp-tour .tour-head{max-width:680px;margin:0 auto 32px;text-align:center}
+      .imp-tour h1{font-size:clamp(30px,5vw,52px);letter-spacing:-.04em;line-height:1.08;margin:16px 0}
+      .imp-tour h2{font-size:24px;line-height:1.2;margin:0 0 10px}
+      .imp-tour article{display:grid;grid-template-columns:2fr 3fr;gap:5%;align-items:center;padding:32px 0;border-top:1px solid var(--line)}
+      .imp-tour img{width:100%;height:auto;border-radius:12px;display:block}
+      .imp-tour .tour-head div{justify-content:center}
+      .imp-tour p,#impAnnouncement p{margin:12px 0 18px;line-height:1.55}
+      [data-theme=dark] #impAnnouncement{background:#282621!important;color:#f5f1e7!important}
+      .imp-tour a{color:var(--accent);text-decoration:underline}
+      @media(max-width:680px){.imp-tour article{display:block;padding:24px 0}}
+    </style>
+    <main class="imp-tour">
+      <div class="tour-head"><strong>Pawniac Improve</strong>
+        <h1>Free chess training based on how you play</h1>
+        <p>Where are you losing points? Solve 12 to 18 positions in a ten-minute Check-Up to see how you handle tactics, calculation, strategy, openings, king safety and endgames.</p>
+        <div data-tour-actions><a href="/">Join Pawniac</a></div>
+        <p><small>Sign in to save your progress. Screenshots below show a sample account. Select any image to enlarge it.</small></p>
+      </div>
+      <article><div><h2>Practise five positions a day</h2><p>Your skill chart points to a focus area. If endgames are your weakest area, start there and track your progress over a 28-day sprint.</p></div>
+        <a href="/images/improve/training.png" target="_blank" rel="noopener"><img src="/images/improve/training.png" width="810" height="813" alt="Endgame training plan and six skill estimates after a Check-Up"></a>
+      </article>
+      <article><div><h2>Explore your Chess.com and Lichess games</h2><p>Open More and choose a chess site to see how your openings perform and which habits keep showing up in your games. For a move-by-move breakdown, try <a href="/analyze/">Game Review</a>.</p></div>
+        <a href="/images/improve/reports.png" target="_blank" rel="noopener"><img src="/images/improve/reports.png" width="810" height="331" alt="Game report with Lichess and Chess.com options" loading="lazy"></a>
+      </article>
+      <article><div><h2>Find a chess training partner</h2><p>After your Check-Up, opt in and add your availability. Look for a player whose strengths match what you want to practise and help them with a skill you know well.</p></div>
+        <a href="/images/improve/partners.png" target="_blank" rel="noopener"><img src="/images/improve/partners.png" width="810" height="590" alt="Partner matching with strengths, weaknesses and playing times" loading="lazy"></a>
+      </article>
+      <article><div><h2>Ask a volunteer to review your game</h2><p>Share a PGN or FEN and explain what you were thinking. Use training credits to ask a volunteer about the move or plan you were unsure of. Responses depend on reviewer availability.</p></div>
+        <a href="/images/improve/reviews.png" target="_blank" rel="noopener"><img src="/images/improve/reviews.png" width="810" height="952" alt="Community review request for a game or position" loading="lazy"></a>
+      </article>
+      <a href="/">Back to Pawniac</a>
+    </main>`;
   function visitorHtml(note){
-    return '<div class="imp wide">' + bgPieces() +
-      '<div class="itop"><span class="imp-pill">Public beta</span></div>' +
-      '<div class="ih"><div><h2>Pawniac <em>Improve</em></h2>' +
-      '<p class="lead">Take a free Check-Up to find your strengths and build a daily training plan. Explore game reports, find training partners and request feedback from volunteers. Sign in to save your progress.</p>' +
-      actions() + '</div>' + boardHtml() + '</div>' + statsHtml() +
-      (note ? '<div style="margin-top:18px;display:flex;gap:12px;align-items:center">' + note + '</div>' : '') + '</div>';
-  }
-  function num(path){
-    return db.ref(path).once('value').then(function(x){ return x.exists() ? Number(x.val()) || 0 : 0; }, function(){ return 0; });
-  }
-  function loadStats(root){
-    var el = root.querySelector('#impStats'); if(!el) return;
-    Promise.all([num('hb/counters/played/total'), num('hb/gameCount'), num('hb/counters/played/bot'), num('hb/counters/analyzed/total'), num('hb/counters/players/total')]).then(function(a){
-      var items = [[Math.max(a[0], a[1]) + a[2], 'games played on Pawniac'], [a[3], 'games analyzed by players'], [a[4], 'players have joined']].filter(function(x){ return x[0] > 0; });
-      el.innerHTML = items.map(function(x){ return '<div class="istat"><b>' + x[0].toLocaleString() + '</b><span>' + x[1] + '</span></div>'; }).join('');
-    });
+    return tour.replace('<a href="/">Join Pawniac</a>', actions()) + (note || '');
   }
   function bind(root){
-    loadStats(root);
+
     function goAuth(mode){
       if(root.id === 'improvePublic') root.style.display = 'none';
       try{ window.PawniacHome.openAuth(mode); }catch(e){ location.href = '/'; }
@@ -164,12 +159,12 @@
     if(bs) bs.onclick = function(){ goAuth('signup'); };
   }
   function staffHtml(){
-    return '<div class="imp wide stf"><div class="imp-bar"><span class="imp-pill">Public beta · Staff</span><button class="secondary" id="impAs">View as visitor</button></div>' +
+    return '<div class="imp wide stf"><div class="imp-bar"><span class="imp-pill">Free for everyone · Staff</span><button class="secondary" id="impAs">View as visitor</button></div>' +
       '<h2>Improve</h2><div id="impLab" class="stf-app"></div></div>';
   }
   function playerHtml(){
-    return '<div class="imp wide stf"><div class="imp-bar"><span class="imp-pill">Public beta</span></div>' +
-      '<div class="stf-hero"><div><div class="kick">Pawniac</div><h2>Improve</h2><p class="sub">Start with your Check-Up to unlock daily training, partners, game reports and community reviews.</p></div></div>' +
+    return '<div class="imp wide stf"><div class="imp-bar"><span class="imp-pill">Free for everyone</span></div>' +
+      '<div class="stf-hero"><div><div class="kick">Pawniac</div><h2>Improve</h2><p class="sub">Take the Check-Up for a training plan, or open More for your game report.</p></div></div>' +
       '<div id="impLab" class="stf-app"></div></div>';
   }
   function draw(){
@@ -179,7 +174,7 @@
       var lab = $('impLab'); if(lab && window.ImproveHub) window.ImproveHub.mount(lab);
     }else if(loggedIn() && !asVisitor){
       scr.innerHTML = playerHtml();
-      var lab2 = $('impLab'); if(lab2 && window.ImproveHub) window.ImproveHub.mount(lab2, {checkupFirst:true});
+      var lab2 = $('impLab'); if(lab2 && window.ImproveHub) window.ImproveHub.mount(lab2);
     }else{
       scr.innerHTML = visitorHtml(admin() ? '<button class="secondary" id="impBack" style="align-self:flex-start">Back to staff view</button>' : '');
       var bb = $('impBack'); if(bb) bb.onclick = function(){ asVisitor = false; draw(); };
@@ -196,9 +191,35 @@
     draw();
     window.scrollTo(0, 0);
   };
+  // Per account on this browser. Never cover a timed game.
+  var seen = new Set();
+  function announce(){
+    var old = $('impAnnouncement');
+    if(!loggedIn() || !['lobby','leaderboard','profile','achievements','friends','settings','analyze'].some(function(id){ var el = $('screen-'+id); return el && el.getClientRects().length; }) ||
+       (typeof gameState !== 'undefined' && gameState && gameState.status === 'active')){
+      if(old) old.remove();
+      return;
+    }
+    var key = 'pawniac:improve-launch:1:' + ME.username;
+    if(old && old.dataset.key !== key) old.remove();
+    if(seen.has(key)) return;
+    try{ if(localStorage.getItem(key)) return; }catch(e){}
+    var box = document.createElement('aside');
+    box.id = 'impAnnouncement';
+    box.dataset.key = key;
+    box.setAttribute('aria-label','Pawniac Improve announcement');
+    box.style.cssText = 'position:fixed;right:16px;bottom:16px;width:min(360px,calc(100vw - 32px));box-sizing:border-box;padding:20px;z-index:800;background:var(--card,#fffdf8);color:var(--ink,#24221d);border-radius:16px;box-shadow:0 6px 36px #0004;border:1px solid #8885';
+    box.innerHTML = '<strong style="font-size:20px">Improve is live!</strong><p>Try the free chess Check-Up, get a daily training plan or explore your Chess.com and Lichess games.</p><button>Try Improve</button> <button class="secondary">Dismiss</button>';
+    box.querySelector('button').onclick = function(){ box.remove(); window.renderImprove(); };
+    box.lastElementChild.onclick = function(){ box.remove(); };
+    document.body.appendChild(box);
+    seen.add(key);
+    try{ localStorage.setItem(key,'1'); }catch(e){}
+  }
   var prevShow = window.showScreen;
   window.showScreen = function(n){
     prevShow(n);
+    requestAnimationFrame(announce);
     scr.style.display = (n === KEY) ? 'block' : 'none';
     var link = document.querySelector('[data-nav="improve"]');
     if(link) link.classList.toggle('active', n === KEY);
@@ -210,7 +231,7 @@
   function loggedIn(){ return typeof ME !== 'undefined' && !!ME && !!ME.username; }
   function ready(){ document.documentElement.classList.remove('imp-route'); }
   function showPublic(){
-    pub.innerHTML = visitorHtml('<a href="/" style="align-self:flex-start">Go to Pawniac</a>');
+    pub.innerHTML = visitorHtml();
     pub.style.display = 'block'; bind(pub); ready();
   }
   function check(){ if(RT.test(PW.hash()) && !loggedIn()) showPublic(); }
@@ -221,6 +242,7 @@
     var h = PW.hash(); pub.style.display = 'none';
     var r = await prevAfter.apply(this, arguments);
     try{ if(RT.test(h) && loggedIn() && $('screen-game').style.display !== 'block') window.renderImprove(); }catch(e){ console.error(e); }
+    requestAnimationFrame(announce);
     return r;
   };
   window.addEventListener('hashchange', function(){
