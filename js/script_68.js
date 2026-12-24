@@ -121,7 +121,7 @@
           <a href="/">Back to Pawniac</a>
         </div>
         <figure>
-        <a href="/images/improve/training.png" target="_blank" rel="noopener"><img src="/images/improve/training.png" width="810" height="1042" alt="Endgame training plan and six skill estimates after a Check-Up"></a>
+        <a href="/images/improve/training.png" target="_blank" rel="noopener"><img src="/images/improve/training.png" width="810" height="1061" alt="Endgame training plan and six skill estimates after a Check-Up"></a>
           <figcaption>Sample endgame sprint · Day 12 of 28</figcaption>
         </figure>
       </section>
@@ -129,13 +129,13 @@
         <h2 class="hm-h">Inside Improve</h2>
         <div class="opera-choices"></div>
       <article><div><h2>Game reports</h2><p>See how your openings perform and spot recurring habits in your Chess.com and Lichess games. Explore individual moves in <a href="/analyze/">Game Review</a>.</p></div>
-        <a href="/images/improve/reports.png" target="_blank" rel="noopener"><img src="/images/improve/reports.png" width="810" height="331" alt="Game report with Lichess and Chess.com options" loading="lazy"></a>
+        <a href="/images/improve/reports.png" target="_blank" rel="noopener"><img src="/images/improve/reports.png" width="810" height="337" alt="Game report with Lichess and Chess.com options" loading="lazy"></a>
       </article>
       <article><div><h2>Training partners</h2><p>After your Check-Up, find someone who’s strong where you need practice. Choose when you’re free to play.</p></div>
-        <a href="/images/improve/partners.png" target="_blank" rel="noopener"><img src="/images/improve/partners.png" width="810" height="590" alt="Partner matching with strengths, weaknesses and playing times" loading="lazy"></a>
+        <a href="/images/improve/partners.png" target="_blank" rel="noopener"><img src="/images/improve/partners.png" width="810" height="598" alt="Partner matching with strengths, weaknesses and playing times" loading="lazy"></a>
       </article>
       <article><div><h2>Community reviews</h2><p>Use training credits to ask a volunteer about a game or position. Share a PGN or FEN and explain what you were considering.</p></div>
-        <a href="/images/improve/reviews.png" target="_blank" rel="noopener"><img src="/images/improve/reviews.png" width="810" height="952" alt="Community review request for a game or position" loading="lazy"></a>
+        <a href="/images/improve/reviews.png" target="_blank" rel="noopener"><img src="/images/improve/reviews.png" width="810" height="964" alt="Community review request for a game or position" loading="lazy"></a>
       </article>
       </section>
     </main>`;
