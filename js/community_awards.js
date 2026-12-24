@@ -10,7 +10,6 @@ window.communityAwards = (function(){
   const date = ms => new Date(ms).toLocaleString(undefined, {dateStyle:'medium', timeStyle:'short'});
   function deadline(id, start){
     const end = start + duration;
-    if(id !== 'insta') return end;
     // Keep the original cutoff's calendar date in India, regardless of viewer timezone.
     const indiaDate = new Date(end + 330 * 60000).toISOString().slice(0, 10);
     return Date.parse(indiaDate+'T22:00:00+05:30');
@@ -28,7 +27,7 @@ window.communityAwards = (function(){
       ? '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="white" stroke="none"/>'
       : '<path fill="white" stroke="none" d="M7 5L19 12L7 19Z"/>';
     badges['og_'+id] = {
-      name:event.name, desc:'Liked and commented on Pawniac’s '+event.post+(id === 'insta' ? ' before the deadline.' : ' within 72 hours.'),
+      name:event.name, desc:'Liked and commented on Pawniac’s '+event.post+' before the deadline.',
       html:'<span class="og-medal og-'+id+'" aria-hidden="true"><img src="/images/favicon.svg" alt=""><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2">'+symbol+'</svg></span>'
     };
   }
@@ -46,7 +45,6 @@ window.communityAwards = (function(){
       if(!box.isConnected) return;
       for(const [id, event] of Object.entries(events)){
         const owned = !!grants?.[id], start = starts?.[id];
-        if(!owned && !start && id === 'youtube') continue;
         const item = document.createElement('div');
         const key = 'og_'+id;
         item.className = 'card og-award';
@@ -56,9 +54,9 @@ window.communityAwards = (function(){
         title.textContent = event.name+' · Limited Edition';
         const detail = document.createElement('div');
         detail.className = 'hint';
-        detail.textContent = owned ? 'Earned for supporting Pawniac’s '+event.post+(id === 'insta' ? ' before the deadline.' : ' in its first 72 hours.') :
+        detail.textContent = owned ? 'Earned for supporting Pawniac’s '+event.post+' before the deadline.' :
           (start ? period(id, start) : 'Coming soon')+' · Like and comment on Pawniac’s '+event.post+
-          ' with your Pawniac username '+(id === 'insta' ? 'before the deadline.' : 'within 72 hours of publication.')+' Awards are verified manually.';
+          ' with your Pawniac username '+'before the deadline.'+' Awards are verified manually.';
         const body = document.createElement('div');
         body.append(title, detail);
         item.append(body);
