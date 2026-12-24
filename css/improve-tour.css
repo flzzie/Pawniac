@@ -1,0 +1,32 @@
+/* Reuse the home and Game Review components, including their theme rules. */
+#impAnnouncement {
+  position:fixed;right:16px;bottom:16px;z-index:800;
+  width:min(350px,calc(100vw - 32px));margin:0;padding:20px;
+  box-shadow:0 6px 24px #0002;
+}
+#impAnnouncement .secondary {margin-left:6px}
+.imp-tour {max-width:1060px;margin:auto;padding-bottom:20px}
+.imp-tour figure {flex:1 1 290px;max-width:360px;margin:auto;min-width:0}
+.imp-tour figcaption {margin-top:10px;text-align:center;font-size:13px}
+.imp-tour a {color:inherit;text-underline-offset:3px}
+.imp-tour img {display:block;width:100%;height:auto;border-radius:10px;cursor:zoom-in}
+.imp-tour .opera-choices {display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.imp-tour .opera-choices button {padding:10px 14px}
+.imp-tour article:not([hidden]) {display:grid;grid-template-columns:1fr 55%;gap:24px;align-items:center}
+.imp-tour article p {font-size:15px;line-height:1.6;margin-top:8px}
+@media(max-width:760px){
+  .imp-tour article:not([hidden]) {grid-template-columns:1fr;gap:16px}
+  .imp-tour .opera-choices button {flex:auto;padding-inline:9px}
+  .imp-tour .opera-preview {padding:18px}
+}
+.imp-tour .hm-copy h1 {font-size:clamp(29px,3vw,40px);line-height:1.12;letter-spacing:-1px}
+.imp-tour .hm-copy {max-width:470px}
+.imp-tour img {border:1px solid var(--line);transition:border-color .15s}
+.imp-tour a:hover img,.imp-tour a:focus-visible img {border-color:var(--accent)}
+.imp-tour .opera-preview article a[href$=".png"] {display:block;max-width:520px;justify-self:center}
+.imp-tour .opera-preview article p {margin:0}
+@media(max-width:560px){
+  .imp-tour .opera-choices {display:grid;grid-template-columns:1fr 1fr}
+  .imp-tour .opera-choices button:last-child {grid-column:1/-1}
+  .imp-tour .opera-choices button {font-size:13px;padding-inline:3px}
+}
