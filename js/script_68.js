@@ -111,39 +111,30 @@
   }
   // Also rendered in the initial HTML by build_routes.py.
   var tour = `
-    <style>
-      .imp-tour{max-width:1000px;margin:auto;padding:20px 0 48px;line-height:1.6}
-      .imp-tour .tour-head{max-width:680px;margin:0 auto 32px;text-align:center}
-      .imp-tour h1{font-size:clamp(30px,5vw,52px);letter-spacing:-.04em;line-height:1.08;margin:16px 0}
-      .imp-tour h2{font-size:24px;line-height:1.2;margin:0 0 10px}
-      .imp-tour article{display:grid;grid-template-columns:2fr 3fr;gap:5%;align-items:center;padding:32px 0;border-top:1px solid var(--line)}
-      .imp-tour img{width:100%;height:auto;border-radius:12px;display:block}
-      .imp-tour .tour-head div{justify-content:center}
-      .imp-tour p,#impAnnouncement p{margin:12px 0 18px;line-height:1.55}
-      [data-theme=dark] #impAnnouncement{background:#282621!important;color:#f5f1e7!important}
-      .imp-tour a{color:var(--accent);text-decoration:underline}
-      @media(max-width:680px){.imp-tour article{display:block;padding:24px 0}}
-    </style>
     <main class="imp-tour">
-      <div class="tour-head"><strong>Pawniac Improve</strong>
-        <h1>Free chess training based on how you play</h1>
-        <p>Where are you losing points? Solve 12 to 18 positions in a ten-minute Check-Up to see how you handle tactics, calculation, strategy, openings, king safety and endgames.</p>
-        <div data-tour-actions><a href="/">Join Pawniac</a></div>
-        <p><small>Sign in to save your progress. Screenshots below show a sample account. Select any image to enlarge it.</small></p>
-      </div>
-      <article><div><h2>Practise five positions a day</h2><p>Your skill chart points to a focus area. If endgames are your weakest area, start there and track your progress over a 28-day sprint.</p></div>
+      <a class="tour-brand" href="/">Pawniac <span>Improve</span></a>
+      <div class="tour-hero">
+        <div>
+          <h1>What should you <span>practise next?</span></h1>
+          <p>Take a free 10-minute chess Check-Up to see where you lose points. Practise five positions a day and track your progress over 28 days.</p>
+          <div data-tour-actions><a href="/">Join Pawniac</a></div>
+        </div>
+        <figure>
         <a href="/images/improve/training.png" target="_blank" rel="noopener"><img src="/images/improve/training.png" width="810" height="813" alt="Endgame training plan and six skill estimates after a Check-Up"></a>
-      </article>
-      <article><div><h2>Explore your Chess.com and Lichess games</h2><p>Open More and choose a chess site to see how your openings perform and which habits keep showing up in your games. For a move-by-move breakdown, try <a href="/analyze/">Game Review</a>.</p></div>
+          <figcaption>Sample training plan · Select a screenshot to enlarge</figcaption>
+        </figure>
+      </div>
+      <div class="tour-grid">
+      <article><div><h2>Game reports</h2><p>See how your openings perform and spot recurring habits in your Chess.com and Lichess games. Explore individual moves in <a href="/analyze/">Game Review</a>.</p></div>
         <a href="/images/improve/reports.png" target="_blank" rel="noopener"><img src="/images/improve/reports.png" width="810" height="331" alt="Game report with Lichess and Chess.com options" loading="lazy"></a>
       </article>
-      <article><div><h2>Find a chess training partner</h2><p>After your Check-Up, opt in and add your availability. Look for a player whose strengths match what you want to practise and help them with a skill you know well.</p></div>
+      <article><div><h2>Training partners</h2><p>After your Check-Up, find someone who’s strong where you need practice. Choose when you’re free to play.</p></div>
         <a href="/images/improve/partners.png" target="_blank" rel="noopener"><img src="/images/improve/partners.png" width="810" height="590" alt="Partner matching with strengths, weaknesses and playing times" loading="lazy"></a>
       </article>
-      <article><div><h2>Ask a volunteer to review your game</h2><p>Share a PGN or FEN and explain what you were thinking. Use training credits to ask a volunteer about the move or plan you were unsure of. Responses depend on reviewer availability.</p></div>
+      <article><div><h2>Community reviews</h2><p>Use training credits to ask a volunteer about a game or position. Share a PGN or FEN and explain what you were considering.</p></div>
         <a href="/images/improve/reviews.png" target="_blank" rel="noopener"><img src="/images/improve/reviews.png" width="810" height="952" alt="Community review request for a game or position" loading="lazy"></a>
       </article>
-      <a href="/">Back to Pawniac</a>
+      </div>
     </main>`;
   function visitorHtml(note){
     return tour.replace('<a href="/">Join Pawniac</a>', actions()) + (note || '');
@@ -208,8 +199,7 @@
     box.id = 'impAnnouncement';
     box.dataset.key = key;
     box.setAttribute('aria-label','Pawniac Improve announcement');
-    box.style.cssText = 'position:fixed;right:16px;bottom:16px;width:min(360px,calc(100vw - 32px));box-sizing:border-box;padding:20px;z-index:800;background:var(--card,#fffdf8);color:var(--ink,#24221d);border-radius:16px;box-shadow:0 6px 36px #0004;border:1px solid #8885';
-    box.innerHTML = '<strong style="font-size:20px">Improve is live!</strong><p>Try the free chess Check-Up, get a daily training plan or explore your Chess.com and Lichess games.</p><button>Try Improve</button> <button class="secondary">Dismiss</button>';
+    box.innerHTML = '<strong>Improve is live!</strong><p>Find out where you lose points and get five chess positions to practise each day.</p><button>Try Improve</button> <button class="secondary">Dismiss</button>';
     box.querySelector('button').onclick = function(){ box.remove(); window.renderImprove(); };
     box.lastElementChild.onclick = function(){ box.remove(); };
     document.body.appendChild(box);
