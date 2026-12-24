@@ -34,7 +34,10 @@ ARTICLES = [
         h1="Why you keep blundering pieces",
         desc="Why you keep hanging pieces in chess and what to do about it: five kinds of blunder, a four-question check before every move, how to count a square, and a month of practice.",
         lede="Most games are decided by one move that gives material away. If that keeps being yours, here is why it happens and how to catch it before you click.",
-        published="2026-12-02",
+        published="2026-12-02", tag="Blunders", meta=["8 min read", "3 positions", "2 puzzles"],
+        inside=["Five kinds of blunder, and which one is yours", "Four questions to ask before every move",
+                "How to count a square: attackers, defenders, value", "Two puzzles you solve on the page",
+                "A one-month practice plan", "How to review a lost game"],
         toc=[("what", "What goes wrong"), ("kinds", "Five kinds of blunder"), ("check", "Before you move"),
              ("hands", "Hands off the piece"), ("count", "Counting a square"), ("try", "Try it"),
              ("time", "Time and tilt"), ("nothing", "When nothing is hanging"), ("month", "A month of practice"),
@@ -46,6 +49,26 @@ ARTICLES = [
             ("Is engine analysis enough?", "It shows what you should have played. To stop repeating the mistake you also need to know why you missed it, so file each blunder under one of the five kinds."),
             ("What time control should I play?", "15+10 at the shortest while you build the habit, longer if you can, and always with an increment. Games under ten minutes leave no room for the check."),
             ("Should I look at the engine right away?", "No. Go through the game yourself first and write down where you think it went wrong. Then use the engine to check yourself. If it speaks first, you end up agreeing with it without knowing why."),
+        ],
+    ),
+    dict(
+        slug="hand-and-brain-chess",
+        title="Hand and Brain Chess: Rules, Examples and Tips | Pawniac",
+        h1="Hand and Brain chess: rules and tips",
+        desc="How Hand and Brain chess works: a piece type is named before every move. Rules, two worked examples, six tips, and how to play 1v1 or 2v2 for free.",
+        lede="A chess variant where a piece type is named before every move and you have to play one of that type. Here is how it works and how to play it well.",
+        published="2026-12-22", tag="Variants", meta=["5 min read", "2 positions"],
+        inside=["The rules in five steps", "Two worked examples with a board", "What changes when you are in check", "Six tips for playing it well", "How to play it 1v1, 2v2 or against a bot"],
+        cta=("Play Hand and Brain", "Try it against a bot first, then play a rated game.", [("Play a bot", "/bot/"), ("Play online", "/handandbrain/")]),
+        toc=[("what", "What it is"), ("origin", "Where the name comes from"), ("rules", "The rules"), ("example", "An example"),
+             ("tips", "Tips"), ("play", "How to play it here"), ("faq", "Questions")],
+        faq=[
+            ("What is Hand and Brain chess?", "A chess variant where a piece type is named before every move and the player must move a piece of that type."),
+            ("Who names the piece?", "In the classic team game the Brain, one of two teammates, names the type and the Hand chooses which piece of that type to move. In the two-player version on Pawniac, the type is picked for you from the pieces that can move."),
+            ("What if I am in check?", "Only types that have a move that gets you out of check can be named."),
+            ("Can I be given a piece that cannot move?", "No. Only types that have at least one legal move can be named."),
+            ("Is Hand and Brain rated on Pawniac?", "Yes. It has its own rating and leaderboard, and it also covers 2v2 games. Games against the bot are never rated."),
+            ("Is it free?", "Yes, with no ads."),
         ],
     ),
 ]
@@ -191,10 +214,15 @@ def article_page(a):
     body = render_shortcodes((ROOT / "articles" / (a["slug"] + ".html")).read_text(encoding="utf-8"))
     toc = "".join('<a href="#%s">%s</a>' % (i, e(t)) for i, t in a["toc"])
     faq = "".join('<div class="qa"><h3>%s</h3><p>%s</p></div>' % (e(q), e(x)) for q, x in a["faq"])
-    cta = ('<aside class="cta"><div><h3>Try it on Pawniac</h3><p>Play a slow game against a bot, run the questions on every move, '
-           'and look at the analysis afterwards.</p></div><div class="btns"><a class="btn" href="/bot/">Play a bot</a>'
-           '<a class="btn ghost" href="/puzzle/">Puzzles</a></div></aside>')
-    main = ('<article class="art" data-slug="' + a["slug"] + '"><div class="crumb"><a href="/blog/">Learn</a> / Blunders<span class="views" hidden></span></div><h1>%s</h1><p class="lede">%s</p>'
+    ct = a.get("cta")
+    if ct:
+        cta = ('<aside class="cta"><div><h3>%s</h3><p>%s</p></div><div class="btns">%s</div></aside>'
+               % (e(ct[0]), e(ct[1]), "".join('<a class="btn%s" href="%s">%s</a>' % ("" if i == 0 else " ghost", e(u), e(t)) for i, (t, u) in enumerate(ct[2]))))
+    else:
+        cta = ('<aside class="cta"><div><h3>Try it on Pawniac</h3><p>Play a slow game against a bot, run the questions on every move, '
+               'and look at the analysis afterwards.</p></div><div class="btns"><a class="btn" href="/bot/">Play a bot</a>'
+               '<a class="btn ghost" href="/puzzle/">Puzzles</a></div></aside>')
+    main = ('<article class="art" data-slug="' + a["slug"] + '"><div class="crumb"><a href="/blog/">Learn</a> / ' + e(a.get("tag", "Guides")) + '<span class="views" hidden></span></div><h1>%s</h1><p class="lede">%s</p>'
             '<div class="cols"><nav class="toc" aria-label="On this page"><b>On this page</b>%s</nav><div class="txt">%s%s'
             '<h2 id="faq">Questions</h2>%s</div></div></article>' % (e(a["h1"]), e(a["lede"]), toc, body, cta, faq))
     ld = json.dumps([
@@ -224,10 +252,13 @@ def index_page():
     hero = ('<section class="hero2"><div class="h2l"><span class="eyebrow">Pawniac Learn</span><h1>Stop giving pieces away.</h1>'
             '<p class="lede">Short, plain guides with positions you can play on the page. No jargon, no fluff, and free.</p>'
             '<div class="btns"><a class="btn" href="/blog/%s/">Read the first guide</a><a class="btn ghost" href="/puzzle/">Daily puzzle</a></div></div></section>' % f["slug"])
-    inside = "".join("<li>%s</li>" % e(x) for x in INSIDE)
-    guide = ('<section class="guide"><div class="gh"><span class="eyebrow">Guide 1</span><div class="meta"><span>8 min read</span><span>3 positions</span><span>2 puzzles</span></div></div>'
-             '<h2>%s</h2><p class="gl">%s</p><div class="gcols"><div><b class="gb">Inside</b><ul class="gul">%s</ul></div>'
-             '<div class="gcta"><a class="btn" href="/blog/%s/">Start reading</a></div></div></section>' % (e(f["h1"]), e(f["lede"]), inside, f["slug"]))
+    guide = ""
+    for n, g in enumerate(ARTICLES, 1):
+        inside = "".join("<li>%s</li>" % e(x) for x in g.get("inside", INSIDE))
+        meta = "".join("<span>%s</span>" % e(m) for m in g.get("meta", []))
+        guide += ('<section class="guide"><div class="gh"><span class="eyebrow">Guide %d</span><div class="meta">%s</div></div>'
+                  '<h2>%s</h2><p class="gl">%s</p><div class="gcols"><div><b class="gb">Inside</b><ul class="gul">%s</ul></div>'
+                  '<div class="gcta"><a class="btn" href="/blog/%s/">Start reading</a></div></div></section>' % (n, meta, e(g["h1"]), e(g["lede"]), inside, g["slug"]))
     soon = "".join('<li><img src="/images/w%s.svg" alt="" width="46" height="46"><div><b>%s</b><span>%s</span></div><em>Soon</em></li>' % (k, e(t), e(d)) for k, t, d in SOON)
     nxt = '<section class="next"><h2>Coming next</h2><ol class="soonl">%s</ol></section>' % soon
     cta = ('<div class="cta"><div><h3>Put it to work</h3><p>Play a slow game against the bot and ask the questions on every move.</p></div>'

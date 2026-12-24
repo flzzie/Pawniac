@@ -1,0 +1,43 @@
+<h2 id="what">What is Hand and Brain chess?</h2>
+<p>Hand and Brain is a chess variant with one extra rule: <b>before every move, a type of piece is named</b>, and you have to move a piece of that type. If the type is Knight, you move a knight. If it is Pawn, you move a pawn. You still choose which one and where, but you cannot touch anything else.</p>
+<p>That small rule changes how you think. In normal chess you look at the whole board and pick the best move. Here you look at one kind of piece and ask what the best thing is that it can do. Sometimes that is easy and sometimes the named piece forces you into an awkward move, and that is where the fun is.</p>
+
+<h2 id="origin">Where the name comes from</h2>
+<p>In the classic version there are four players, two on each team. One teammate is the <b>Brain</b> and the other is the <b>Hand</b>. The Brain looks at the board and says only the type of piece, such as "knight". The Hand then chooses which knight to move and where. The Brain cannot move pieces and the Hand cannot choose the type, so the two of you have to think alike, and the team that communicates better usually wins.</p>
+<p>On Pawniac you can play it that way, as a <b>2v2 team game</b>, with a quick match or in a room with friends. There is also a version for two players where the type is picked for you.</p>
+
+<h2 id="rules">The rules, step by step</h2>
+<ol>
+<li><b>Normal chess rules apply.</b> Pieces move as usual, and castling, en passant and promotion all work.</li>
+<li><b>A piece type is named before every move.</b> It can be Pawn, Knight, Bishop, Rook, Queen or King.</li>
+<li><b>You must move a piece of that type.</b> Which piece, and where, is up to you.</li>
+<li><b>Only types that can move are named.</b> If you have no legal knight move, Knight will not come up. You are never stuck with a type you cannot play.</li>
+<li><b>If you are in check</b>, only types that have a move that gets you out of check can be named.</li>
+</ol>
+
+<h2 id="example">An example</h2>
+<p>Here is the position after White plays 1.e4. It is Black's turn.</p>
+{{board fen="rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR" arrows="b8c6,b8a6,g8f6,g8h6" turn="Black" alt="Starting position after 1.e4, Black to move, with the black knights on b8 and g8 marked"}}
+Only two types can be named for Black here. If it is <b>Knight</b>, Black has four choices: Nc6, Na6, Nf6 or Nh6. If it is <b>Pawn</b>, Black has sixteen. The bishops, rooks, queen and king are all blocked in, so those types cannot come up.
+{{/board}}
+<p>Now look at what check does. White to move, and the rook on e8 gives check along the open e-file.</p>
+{{board fen="4r1k1/8/8/8/8/2N5/5PPP/4K3" hl="e1:g,e8:a" arrows="c3e2,c3e4" turn="White" alt="White king on e1 in check from a black rook on e8, white knight on c3"}}
+White has only two types to work with. <b>King</b> can step to d1, d2 or f1. <b>Knight</b> can block with Ne2 or Ne4. Pawn, Bishop, Rook and Queen cannot be named, because none of them can deal with the check.
+{{/board}}
+
+<h2 id="tips">Tips for playing it well</h2>
+<p><b>1. Look at the piece before the board.</b> When the type is named, list what that kind of piece can do first: captures, checks, safe squares. Then ask whether any of those is also a good move. Starting from the whole board wastes time.</p>
+<p><b>2. Do not panic when the type is bad.</b> Sometimes every move with the named type makes things a little worse. Pick the least damaging one. Your opponent faces the same problem on their turn.</p>
+<p><b>3. Keep your king safe, because it is easy to run out of useful moves.</b> A king that cannot get checked is a huge asset. A weak king plus a named Pawn can leave you with no good option.</p>
+<p><b>4. Pawn moves are your spare change.</b> When the type is Pawn, you often have many harmless moves. Spend them on useful things like opening a line for a bishop or controlling the centre, and avoid pushing pawns that loosen your king.</p>
+<p><b>5. Count what each type can hit.</b> Your opponent only has the types they are given too. If a piece of yours can only be attacked by a type that is rarely available, it is safer than it looks. In team games, tell the Hand what you see: "Bishop, the c1 one".</p>
+<p><b>6. In team games, talk.</b> The Brain should name the type that gives the Hand the best choices, not the one that makes a single move. A good Brain says "Knight" when both knights have good squares and leaves the choice open.</p>
+
+<h2 id="play">How to play it on Pawniac</h2>
+<ul>
+<li><b>Two players:</b> open <b>Play</b>, choose Hand and Brain and a time control, then press <b>Find opponent</b>. On your turn a piece type is picked for you from the pieces that can actually move. Types with many legal moves come up more often.</li>
+<li><b>2v2 teams:</b> choose <b>2v2 teams</b> under Quick match. When four players are searching, the game starts, teams are balanced by rating, and the Brain and Hand roles are random.</li>
+<li><b>With friends:</b> create a team room, share the code, and each player takes a seat.</li>
+<li><b>Practise first:</b> play the bot at five levels. It can be your Brain and name the piece for you.</li>
+</ul>
+<p>Hand and Brain games are rated and have their own rating and leaderboard.</p>
