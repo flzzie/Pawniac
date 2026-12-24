@@ -142,8 +142,8 @@ ROUTES = [
          text=["Pawniac runs free chess tournaments in two formats. In an Arena you play as many games as you can before the clock runs out and are paired with whoever is waiting. A win scores 2 points, a draw 1, and two wins in a row make your next result count double.",
                "In a Swiss tournament everyone plays the same number of rounds and is paired against players with a similar score. Each round starts when the organizer starts it.",
                "Tournaments can be played in Standard chess, Piece Auction, Double Move or Hand and Brain, at bullet, blitz or rapid time controls. Games are rated, you can join an Arena late, and anyone can watch the games live."]),
-    dict(path="improve", nav="Improve", sitemap=True, title="Pawniac | Improve at Chess with Free Feedback and a Plan",
-         desc="Try the Improve public beta. Take a free Check-Up, follow daily training, find practice partners and request community reviews.", h="Improve at chess",
+    dict(path="improve", nav="Improve", sitemap=True, title="Free Chess Training & Personalised Game Reports | Pawniac Improve",
+         desc="Find your chess strengths with a free Check-Up, practise daily and explore your Chess.com and Lichess games. Meet training partners and request game reviews.", h="Improve at chess",
          text=["Improve starts with a short check-up. It looks at how you play and at your own games to show what you do well and where you struggle, in plain words.",
                "You can request feedback on your games when volunteer reviewers are available. You also get an automatic plan for what to work on, and daily training to follow it.",
                "It is built for players rated under 2000, from beginners up, but anyone who wants to know what to practise next can use it."]),
@@ -310,6 +310,10 @@ def make_shell(base, r):
     s = s[: m.end()] + head_tags(r) + s[m.end():]
     s = RE_ASSET.sub(r"\1/\2/", s)                       # css/x.css -> /css/x.css so it works in a subfolder
     s = re.sub(r"(<!DOCTYPE[^>]*>)", r"\1\n<!-- " + MARK + ": do not edit -->", s, count=1, flags=re.I)
+    if r["path"] == "improve":
+        source = (ROOT / "js/script_68.js").read_text(encoding="utf-8")
+        tour = source.split("var tour = `", 1)[1].split("`;", 1)[0]
+        return insert_block(s, '<div id="improvePublic">' + tour + '</div>')
     if r["path"] == "analyze":
         return insert_block(s, analysis_intro(r))
     return insert_block(s, seo_block(r["h"], r["text"]))
