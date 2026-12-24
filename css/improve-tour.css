@@ -19,3 +19,14 @@
   .imp-tour .opera-choices button {flex:auto;padding-inline:9px}
   .imp-tour .opera-preview {padding:18px}
 }
+.imp-tour .hm-copy h1 {font-size:clamp(29px,3vw,40px);line-height:1.12;letter-spacing:-1px}
+.imp-tour .hm-copy {max-width:470px}
+.imp-tour img {border:1px solid var(--line);transition:border-color .15s}
+.imp-tour a:hover img,.imp-tour a:focus-visible img {border-color:var(--accent)}
+.imp-tour .opera-preview article a[href$=".png"] {display:block;max-width:520px;justify-self:center}
+.imp-tour .opera-preview article p {margin:0}
+@media(max-width:560px){
+  .imp-tour .opera-choices {display:grid;grid-template-columns:1fr 1fr}
+  .imp-tour .opera-choices button:last-child {grid-column:1/-1}
+  .imp-tour .opera-choices button {font-size:13px;padding-inline:3px}
+}

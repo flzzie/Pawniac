@@ -115,14 +115,14 @@
       <section class="hm-hero card">
         <div class="hm-copy">
           <span class="hm-chip">Pawniac Improve</span>
-          <h1>Free personalised chess training</h1>
-          <p>Take a 10-minute Check-Up to see how you do across six chess skills. Practise five positions a day and follow your progress over 28 days.</p>
+          <h1>Personalised chess training</h1>
+          <p>Take a free 10-minute Check-Up to find your strongest and weakest chess skills. Practise five positions a day and track your accuracy over 28 days.</p>
           <div class="hm-btns"><a href="/">Join Pawniac</a></div>
           <a href="/">Back to Pawniac</a>
         </div>
         <figure>
-        <a href="/images/improve/training.png" target="_blank" rel="noopener"><img src="/images/improve/training.png" width="810" height="813" alt="Endgame training plan and six skill estimates after a Check-Up"></a>
-          <figcaption>Sample training plan · Open full size</figcaption>
+        <a href="/images/improve/training.png" target="_blank" rel="noopener"><img src="/images/improve/training.png" width="810" height="1042" alt="Endgame training plan and six skill estimates after a Check-Up"></a>
+          <figcaption>Sample endgame sprint · Day 12 of 28</figcaption>
         </figure>
       </section>
       <section class="opera-preview card">
@@ -142,7 +142,20 @@
   function visitorHtml(note){
     return tour.replace('<a href="/">Join Pawniac</a>', actions()) + (note || '');
   }
+  function syncTourImages(){
+    var dark = document.documentElement.dataset.theme === 'dark';
+    document.querySelectorAll('.imp-tour a > img').forEach(function(img){
+      var base = img.getAttribute('src').replace(/(-dark)?[.]png$/, '');
+      var path = base + (dark ? '-dark.png' : '.png');
+      if(img.getAttribute('src') !== path) img.src = path;
+      img.parentElement.href = path;
+    });
+  }
+  new MutationObserver(syncTourImages).observe(document.documentElement, {
+    attributes:true, attributeFilter:['data-theme']
+  });
   function bind(root){
+    syncTourImages();
     // With no JavaScript all three examples remain readable.
     var choices = root.querySelector('.opera-choices');
     var examples = root.querySelectorAll('.opera-preview article');
