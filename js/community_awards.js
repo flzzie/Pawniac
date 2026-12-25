@@ -5,14 +5,12 @@ window.communityAwards = (function(){
     insta: {name:'Insta OG', post:'Instagram launch reel'},
     youtube: {name:'YouTube OG', post:'YouTube launch video'}
   };
-  const base = 'hb/communityAwards/', duration = 72 * 3600000;
+  const base = 'hb/communityAwards/';
   const read = async path => (await db.ref(path).once('value')).val();
   const date = ms => new Date(ms).toLocaleString(undefined, {dateStyle:'medium', timeStyle:'short'});
   function deadline(id, start){
-    const end = start + duration;
-    // Keep the original cutoff's calendar date in India, regardless of viewer timezone.
-    const indiaDate = new Date(end + 330 * 60000).toISOString().slice(0, 10);
-    return Date.parse(indiaDate+'T22:00:00+05:30');
+    // Both launch awards share the extended cutoff (IST).
+    return Date.parse('2027-01-02T20:00:00+05:30');
   }
   function period(id, start){
     const end = deadline(id, start);
